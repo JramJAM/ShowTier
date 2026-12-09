@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+
+namespace AnimeOrganizer
+{
+    internal sealed class MergePreview
+    {
+        internal readonly List<CoverageLine> Lines = new List<CoverageLine>();
+        internal readonly string Summary;
+
+        internal static List<Row> Peers(Row selected, IEnumerable<Row> rows)
+        {
+            return rows.Where(row => row != selected &&
+                (string.Equals(row.FolderPath, selected.ScanTargetPath, StringComparison.OrdinalIgnoreCase) ||
+                 row.HasDuplicateMergeConflict && string.Equals(row.ScanTargetPath, selected.ScanTargetPath,
+                     StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(row => string.Equals(row.FolderPath, selected.ScanTargetPath, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        private static ILookup<string, Entry> Videos(string folder, CancellationToken token)
+        {
+            return Organizer.Inventory(folder, token).Where(entry => !entry.Directory && Organizer.IsVideo(entry.Relative))
+                .ToLookup(entry => Organizer.IsSupplement(entry.Relative) ? "Bonus: " + entry.Relative :
+                    DuplicateComparison.EpisodeKey(entry.Relative), StringComparer.OrdinalIgnoreCase);
+        }
+
+        internal MergePreview(string left, string right, bool readMetadata, CancellationToken token, IProgress<string> progress)
+        {
+            var a = Videos(left, token);
+            var b = Videos(right, token);
+            var keys = a.Select(group => group.Key).Union(b.Select(group => group.Key), StringComparer.OrdinalIgnoreCase)
+                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase).ToArray();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                string key = keys[i];
+                var first = a[key].ToList();
+                var second = b[key].ToList();
+                var line = new CoverageLine
+                {
+                    Episode = key.StartsWith("~") ? "Filename · " + key.Substring(1) : key,
+                    Left = Describe(first), Right = Describe(second)
+                };
+                if (first.Count == 0) line.Result = "Only on right";
+                else if (second.Count == 0) line.Result = "Only on left";
+                else if (first.Count > 1 || second.Count > 1) line.Result = "Multiple candidates";
+                else
+                {
+                    if (progress != null) progress.Report(string.Format(CultureInfo.CurrentCulture,
+                        "Comparing {0} ({1:N0} of {2:N0})…", line.Episode, i + 1, keys.Length));
+                    try { ComparePair(line, left, first[0], right, second[0], readMetadata, token); }
+                    catch (Exception ex)
+                    {
+                        if (!Organizer.FilesystemError(ex)) throw;
+                        line.Result = "Unverified";
+                        line.Episode += Environment.NewLine + ex.Message;
+                    }
+                }
+                Lines.Add(line);
+            }
+            Summary = Lines.Count == 0 ? "Neither folder contains recognized video files." :
+                string.Join("   ·   ", Lines.GroupBy(line => line.Result)
+                    .Select(group => group.Key + " (" + group.Count().ToString("N0") + ")"));
+        }
+
+        private static string Describe(List<Entry> entries)
+        {
+            return entries.Count == 0 ? "—" : string.Join(Environment.NewLine, entries.Select(entry =>
+                entry.Relative + "  (" + entry.Length.ToString("N0") + " bytes)"));
+        }
+
+        private static void ComparePair(CoverageLine line, string left, Entry first, string right, Entry second,
+            bool readMetadata, CancellationToken token)
+        {
+            string leftPath = Path.Combine(left, first.Relative);
+            string rightPath = Path.Combine(right, second.Relative);
+            using (var a = File.OpenRead(leftPath))
+            using (var b = File.OpenRead(rightPath))
+            {
+                if (a.Length != first.Length || b.Length != second.Length ||
+                    File.GetLastWriteTimeUtc(leftPath) != first.Written || File.GetLastWriteTimeUtc(rightPath) != second.Written)
+                    throw new IOException("A file changed during the preview. Reopen the preview to compare it again.");
+                if (a.Length == b.Length && Organizer.Hash(a, token).SequenceEqual(Organizer.Hash(b, token)))
+                {
+                    line.Result = "Identical";
+                    return;
+                }
+                line.Result = "Different files";
+                if (!readMetadata) return;
+                token.ThrowIfCancellationRequested();
+                var aVideo = MediaMetadata.VideoProperties(leftPath);
+                var bVideo = MediaMetadata.VideoProperties(rightPath);
+                string[] units = { "", " px wide", " px high", "-bit", " video stream bytes" };
+                for (int i = 0; i < units.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(aVideo[i]) || string.IsNullOrEmpty(bVideo[i]) || aVideo[i] == bVideo[i]) continue;
+                    line.Result = "Different encodes";
+                    line.Left += Environment.NewLine + aVideo[i] + units[i];
+                    line.Right += Environment.NewLine + bVideo[i] + units[i];
+                }
+            }
+        }
+    }
+}

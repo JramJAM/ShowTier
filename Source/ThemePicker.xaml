@@ -1,0 +1,70 @@
+<DockPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Margin="20">
+  <Grid DockPanel.Dock="Top" Margin="4,0,4,12">
+    <TextBlock Text="Themes" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryInk}"/>
+    <TextBlock x:Name="CurrentTheme" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+  </Grid>
+  <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" MinWidth="86"
+          HorizontalAlignment="Right" Margin="0,12,4,0"/>
+  <ListBox x:Name="ThemeCards" Background="Transparent" BorderThickness="0" Padding="0"
+           ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+           ScrollViewer.CanContentScroll="False" AutomationProperties.Name="Application themes">
+    <ListBox.ItemsPanel>
+      <ItemsPanelTemplate><UniformGrid Columns="2" VerticalAlignment="Top"/></ItemsPanelTemplate>
+    </ListBox.ItemsPanel>
+    <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <Border x:Name="FocusRing" CornerRadius="8" BorderThickness="2" Padding="2" BorderBrush="Transparent">
+                <Border x:Name="Card" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                        Background="{DynamicResource Surface}" Padding="12">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="76"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                      <Border Height="46" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource SampleInputBorder}"
+                              Background="{DynamicResource SampleWindowSurface}">
+                        <DockPanel>
+                          <Border DockPanel.Dock="Top" Height="8" Background="{DynamicResource SampleHeaderSurface}"/>
+                          <Border Margin="5" Padding="4" Background="{DynamicResource SampleSurface}">
+                            <StackPanel>
+                              <Rectangle Height="2" Width="23" Fill="{DynamicResource SampleText}" HorizontalAlignment="Left"/>
+                              <Rectangle Height="2" Margin="0,3,0,0" Width="34" Fill="{DynamicResource SampleMuted}" HorizontalAlignment="Left"/>
+                              <Border Height="5" Width="12" Margin="0,3,0,0" CornerRadius="1" Background="{DynamicResource SampleSelection}" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                          </Border>
+                        </DockPanel>
+                      </Border>
+                      <UniformGrid Columns="4" Height="8" Margin="0,6,0,0">
+                        <Border Background="{DynamicResource SampleSelection}"/><Border Background="{DynamicResource SampleAccentDetail}"/>
+                        <Border Background="{DynamicResource SampleMuted}"/><Border Background="{DynamicResource SampleText}"/>
+                      </UniformGrid>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <DockPanel>
+                        <TextBlock x:Name="Check" DockPanel.Dock="Right" Visibility="Hidden" Text="✓" FontWeight="Bold"
+                                   Margin="4,0,0,0" Foreground="{DynamicResource Text}"/>
+                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Text}"/>
+                      </DockPanel>
+                      <TextBlock Text="{Binding Description}" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource InputBorder}"/></Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                  <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ListBox.ItemContainerStyle>
+  </ListBox>
+</DockPanel>

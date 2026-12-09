@@ -1,0 +1,24 @@
+# Organizer settings, caches, and move history
+Intelligent Anime Library Organizer/
+presets.json
+appearance.json
+episode-durations-v1.json
+MoveHistory/
+*.json.*.tmp
+
+# Local credentials
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Local build and editor output
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.pdb

@@ -1,0 +1,168 @@
+# Run in 64-bit Windows PowerShell (-STA) after building the executable.
+param([string]$VerifySavedMode, [string]$AppearancePath)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationFramework
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class AppearanceNotification {
+    [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+}
+'@
+$path = Join-Path (Split-Path -Parent $PSScriptRoot) 'Video Library Organizer.exe'
+$assembly = [Reflection.Assembly]::LoadFrom($path)
+$theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
+$flags = [Reflection.BindingFlags]'Static, NonPublic'
+$instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'
+$colors = $theme.GetMethod('CreateResources', $instanceFlags)
+$frame = $theme.GetMethod('RefreshFrame', $flags)
+$system = [Windows.UI.ViewManagement.UISettings,Windows.UI.ViewManagement,ContentType=WindowsRuntime]::new()
+$app = New-Object Windows.Application
+if (!$VerifySavedMode) {
+    $AppearancePath = Join-Path ([IO.Path]::GetTempPath()) ("organizer-appearance-{0}.json" -f [Guid]::NewGuid())
+}
+$constructor = $assembly.GetType('AnimeOrganizer.MainWindow').GetConstructor(
+    [Reflection.BindingFlags]'NonPublic, Instance', $null, [Type[]]@([string]), $null)
+$controller = $constructor.Invoke(@($AppearancePath))
+$appearance = $controller.GetType().GetField('appearance', $instanceFlags).GetValue($controller)
+$main = $controller.Window
+$main.WindowStartupLocation = 'Manual'
+$main.Left = -16000
+$main.ShowActivated = $false
+
+function Assert($condition, $description) {
+    if (!$condition) { throw "Failed: $description" }
+}
+function Pump {
+    $main.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::ApplicationIdle)
+    $main.UpdateLayout()
+}
+
+$button = $main.FindName('AppearanceButton')
+function AssertMode([bool]$dark) {
+    $glyph = if ($dark) { [char]0xe708 } else { [char]0xe706 }
+    $action = if ($dark) { 'Switch to light mode' } else { 'Switch to dark mode' }
+    Assert ($main.FindResource('DarkFrame') -eq $dark) 'selected window mode'
+    Assert (($main.Background.Color.R -lt $main.Foreground.Color.R) -eq $dark) 'selected window colors'
+    Assert ($button.Content -eq [string]$glyph) 'current mode icon'
+    Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
+}
+
+if ($VerifySavedMode) {
+    try {
+        $main.Show()
+        Pump
+        AssertMode ($VerifySavedMode -eq 'Dark')
+    } finally { $main.Close() }
+    return
+}
+
+try {
+    $main.Show()
+    $review = $assembly.GetType('AnimeOrganizer.ReviewWindows')
+    $table = $review.GetMethod('Table').Invoke($null, @('Comparison'))
+    $dialog = $review.GetMethod('Dialog').Invoke($null, @($main, 'Comparison', $table, 800, 500))
+    $dialog.WindowStartupLocation = 'Manual'
+    $dialog.Left = -16000
+    $dialog.ShowActivated = $false
+    $dialog.Show()
+    $grid = $main.FindName('ResultGrid')
+    $row = [Activator]::CreateInstance($assembly.GetType('AnimeOrganizer.Row'), $true)
+    $row.Show = 'Test duplicate'
+    $row.HasDuplicateFolder = $true
+    $empty = [Activator]::CreateInstance($row.GetType(), $true)
+    $empty.Show = 'Empty duplicate'
+    $empty.IsEmptyFolder = $empty.HasDuplicateFolder = $true
+    $grid.ItemsSource = @($row, $empty)
+    $grid.SelectedItem = $row
+    $grid.UpdateLayout()
+    $actual = $system.GetColorValue('Accent')
+    $nativeAccent = [Windows.Media.Color]::FromRgb($actual.R, $actual.G, $actual.B)
+    $original = $main.Background.Color
+    if (![Windows.SystemParameters]::HighContrast) {
+        Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'accent from Windows UISettings'
+    }
+    # Exercise the same resource factory and open controls without altering the user's entire desktop.
+    foreach ($case in @(
+        @('Light', 'White', 'Black', 'RoyalBlue', 'Navy', $false, 1.0),
+        @('Dark', 'Black', 'White', 'RoyalBlue', 'SkyBlue', $false, 1.0),
+        @('Accent change', 'Black', 'White', 'Gold', 'PaleGoldenrod', $false, 1.0),
+        @('Contrast and enlarged text', 'Black', 'White', 'Gold', 'PaleGoldenrod', $true, 1.5)
+    )) {
+        $name, $background, $foreground, $accent, $variant, $contrast, $scale = $case
+        $resources = $colors.Invoke($appearance, @([Windows.Media.Color]$background, [Windows.Media.Color]$foreground,
+            [Windows.Media.Color]$accent, [Windows.Media.Color]$variant, $contrast))
+        $resources['AdvancedEffects'] = $false
+        $resources['ProgressMotion'] = $false
+        $resources['TextScale'] = $scale
+        $main.Resources.MergedDictionaries[0] = $resources
+        $frame.Invoke($null, @($main))
+        Pump
+        $expectedWindow = if ($contrast) { [Windows.SystemColors]::WindowColor } else { [Windows.Media.Color]$background }
+        $expectedAccent = if ($contrast) { [Windows.SystemColors]::HighlightColor } else { [Windows.Media.Color]$accent }
+        Assert ($resources['WindowSurface'].Color -eq $expectedWindow) "$name system background"
+        Assert ($resources['Selection'].Color -eq $expectedAccent) "$name system accent or highlight"
+        Assert ($main.Background.Color -eq $resources['WindowSurface'].Color) "$name main window"
+        Assert ($dialog.Background.Color -eq $main.Background.Color) "$name open dialog"
+        Assert ($table.RowBackground.Color -eq $resources['Surface'].Color) "$name dialog rows"
+        Assert ($main.FindName('ScanButton').Background.Color -eq $resources['Selection'].Color) "$name primary button"
+        Assert ($grid.SelectedItem -eq $row) "$name preserved selection"
+        $duplicate = $grid.ItemContainerGenerator.ContainerFromIndex(0)
+        $collision = $grid.ItemContainerGenerator.ContainerFromIndex(1)
+        Assert ($duplicate.Background.Color -eq $resources['DuplicateRow'].Color) "$name duplicate highlight"
+        Assert ($collision.Background.Color -eq $resources['ConflictRow'].Color) "$name empty duplicate precedence"
+        $menu = $duplicate.ContextMenu
+        Assert ($menu.Background.Color -eq $resources['PopupSurface'].Color) "$name row context menu"
+        $picker = $main.FindName('ModePicker')
+        $picker.IsDropDownOpen = $true
+        Pump
+        Assert ($picker.ItemContainerGenerator.ContainerFromIndex(0).Foreground.Color -eq $resources['Text'].Color -or
+            $picker.ItemContainerGenerator.ContainerFromIndex(0).Foreground.Color -eq $resources['SelectionText'].Color) "$name dropdown"
+        $picker.IsDropDownOpen = $false
+        if ($contrast) {
+            Assert (!$button.IsEnabled) 'contrast theme takes precedence over the mode button'
+            Assert ($main.Foreground.Color -eq [Windows.SystemColors]::WindowTextColor) 'system contrast text'
+            Assert ($main.FindResource('SelectionText').Color -eq [Windows.SystemColors]::HighlightTextColor) 'system contrast selection'
+            Assert ($main.FindResource('ContrastLabelVisibility') -eq 'Visible') 'non-color status cues'
+            Assert ($main.Content.Content.LayoutTransform.ScaleX -eq $scale) 'system text magnification'
+            Assert (!$main.FindName('BusyIndicator').IsIndeterminate) 'reduced motion'
+        }
+        Write-Output "Passed $name"
+    }
+    $hwnd = [Windows.Interop.WindowInteropHelper]::new($main).Handle
+    [void][AppearanceNotification]::SendMessage($hwnd, 0x1a, [IntPtr]::Zero, [IntPtr]::Zero)
+    Pump
+    Assert ($main.Background.Color -eq $original) 'Windows settings broadcast restored live appearance'
+    Assert ($main.FindResource('TextScale') -eq $system.TextScaleFactor) 'Windows text scale'
+    Assert ($main.FindResource('AdvancedEffects') -eq ($system.AdvancedEffectsEnabled -and ![Windows.SystemParameters]::HighContrast)) 'Windows transparency preference'
+    Write-Output 'Passed live Windows settings notification, transparency and text scale'
+    if (![Windows.SystemParameters]::HighContrast) {
+        $nativeBackground = $system.GetColorValue('Background')
+        $dark = $nativeBackground.R -lt $system.GetColorValue('Foreground').R
+        AssertMode $dark
+        Assert (!(Test-Path -LiteralPath $AppearancePath)) 'first launch follows Windows without saving an override'
+        $body = $main.Content
+        if ($body -is [Windows.Controls.ScrollViewer]) { $body = $body.Content }
+        $corner = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth, $button.ActualHeight), $body)
+        Assert (($body.ActualWidth - $corner.X) -in 0..32 -and
+            ($body.ActualHeight - $corner.Y) -in 0..24) 'button in bottom right corner'
+        foreach ($click in 1..2) {
+            $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            [void][AppearanceNotification]::SendMessage($hwnd, 0x1a, [IntPtr]::Zero, [IntPtr]::Zero)
+            Pump
+            $dark = !$dark
+            AssertMode $dark
+            Assert ($dialog.Background.Color -eq $main.Background.Color) 'open dialog follows toggle'
+            Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'toggle keeps Windows accent'
+            $mode = if ($dark) { 'Dark' } else { 'Light' }
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $PSCommandPath -VerifySavedMode $mode -AppearancePath $AppearancePath
+            Assert ($LASTEXITCODE -eq 0) "fresh process restored $mode mode"
+            Write-Output "Passed $mode mode toggle and restart"
+        }
+    }
+} finally {
+    if ($dialog) { $dialog.Close() }
+    $main.Close()
+    if (Test-Path -LiteralPath $AppearancePath) { Remove-Item -LiteralPath $AppearancePath }
+}

@@ -1,0 +1,562 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Video Library Organizer" Width="1150" Height="850"
+        MinWidth="870" MinHeight="675" ResizeMode="CanResize" SizeToContent="Manual" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowSurface}" Foreground="{DynamicResource Text}" FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" FontSize="14"
+        UseLayoutRounding="True">
+  <Window.Resources>
+    <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="Control">
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Control">
+          <Border Margin="-3" BorderThickness="2" CornerRadius="5" BorderBrush="{DynamicResource AccentEdge}"/>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ContextMenu">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ContextMenu">
+            <Border Padding="3" CornerRadius="4" Background="{DynamicResource PopupSurface}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1">
+              <ItemsPresenter/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border x:Name="Box" Width="17" Height="17" CornerRadius="3" Background="{DynamicResource InputSurface}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1">
+              <Path x:Name="Mark" Visibility="Hidden" Data="M2,7 L5,10 L12,3" StrokeThickness="2" Stroke="{DynamicResource SelectionText}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Selection}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource DisabledText}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ScrollButton" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+            <Border Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <DockPanel Background="{DynamicResource Surface}">
+              <RepeatButton x:Name="Back" DockPanel.Dock="Top" Command="ScrollBar.LineUpCommand" Style="{StaticResource ScrollButton}" Content="▴"/>
+              <RepeatButton x:Name="Forward" DockPanel.Dock="Bottom" Command="ScrollBar.LineDownCommand" Style="{StaticResource ScrollButton}" Content="▾"/>
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton><RepeatButton x:Name="PageBack" Style="{StaticResource ScrollButton}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton><RepeatButton x:Name="PageForward" Style="{StaticResource ScrollButton}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb>
+                    <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="{DynamicResource Muted}" CornerRadius="4" Margin="3"/></ControlTemplate></Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </DockPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Orientation" Value="Horizontal">
+                <Setter TargetName="Back" Property="DockPanel.Dock" Value="Left"/><Setter TargetName="Forward" Property="DockPanel.Dock" Value="Right"/>
+                <Setter TargetName="Back" Property="Content" Value="◂"/><Setter TargetName="Forward" Property="Content" Value="▸"/>
+                <Setter TargetName="Back" Property="Command" Value="ScrollBar.LineLeftCommand"/><Setter TargetName="Forward" Property="Command" Value="ScrollBar.LineRightCommand"/>
+                <Setter TargetName="PageBack" Property="Command" Value="ScrollBar.PageLeftCommand"/><Setter TargetName="PageForward" Property="Command" Value="ScrollBar.PageRightCommand"/>
+                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Label"><Setter Property="Foreground" Value="{DynamicResource HeadingText}"/></Style>
+    <Style TargetType="MenuItem">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="MenuItem">
+            <Border x:Name="MenuSurface" Background="{DynamicResource PopupSurface}" Padding="10,5">
+              <Grid>
+                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" Margin="0,0,17,0"/>
+                <TextBlock x:Name="Arrow" Text="›" HorizontalAlignment="Right" Visibility="Collapsed"/>
+                <Popup x:Name="PART_Popup" Placement="Right" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" Focusable="False">
+                  <Border Background="{DynamicResource PopupSurface}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" Padding="2"><ItemsPresenter/></Border>
+                </Popup>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="HasItems" Value="True"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="MenuSurface" Property="Background" Value="{DynamicResource Selection}"/><Setter Property="Foreground" Value="{DynamicResource SelectionText}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource DisabledText}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="DataGrid">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style TargetType="DataGridColumnHeader">
+      <Setter Property="Background" Value="{DynamicResource HeaderSurface}"/><Setter Property="Foreground" Value="{DynamicResource HeadingText}"/>
+      <Setter Property="Padding" Value="7,0"/>
+    </Style>
+    <Style TargetType="DataGridCell">
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True">
+          <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+          <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="ProgressBar">
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid x:Name="PART_Track" Background="{TemplateBinding Background}" ClipToBounds="True">
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="2"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsIndeterminate" Value="True"/><Condition Property="IsVisible" Value="True"/>
+              </MultiTrigger.Conditions>
+              <MultiTrigger.EnterActions><BeginStoryboard x:Name="Pulse"><Storyboard>
+                <DoubleAnimation Storyboard.TargetName="PART_Indicator" Storyboard.TargetProperty="Opacity"
+                                 From="1" To="0.45" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/>
+              </Storyboard></BeginStoryboard></MultiTrigger.EnterActions>
+              <MultiTrigger.ExitActions><RemoveStoryboard BeginStoryboardName="Pulse"/></MultiTrigger.ExitActions>
+            </MultiTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="{DynamicResource PopupSurface}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="Option" Background="{DynamicResource PopupSurface}" Padding="8,5"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Option" Property="Background" Value="{DynamicResource OptionSelection}"/></Trigger>
+              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="{DynamicResource Selection}"/><Setter Property="Foreground" Value="{DynamicResource SelectionText}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Padding" Value="9,5"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+      <Setter Property="Background" Value="{DynamicResource InputSurface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="SelectionBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+      <Setter Property="SelectionTextBrush" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
+      <Setter Property="SelectionOpacity" Value="1"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3">
+            <ScrollViewer x:Name="PART_ContentHost"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource DisabledText}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{DynamicResource InputSurface}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" CornerRadius="4">
+                      <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" Fill="{DynamicResource ArrowBrush}" Data="M0,0 L8,0 L4,4 Z"/>
+                    </Border>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                Margin="8,0,24,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+              <Border x:Name="FieldOutline" BorderThickness="1" CornerRadius="4" IsHitTestVisible="False"/>
+              <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
+                <Border Background="{DynamicResource PopupSurface}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                  <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="FieldOutline" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+              <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="FieldOutline" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource DisabledText}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="Padding" Value="13,4"/>
+      <Setter Property="Background" Value="{DynamicResource ButtonSurface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ButtonText}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="5" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/><Setter TargetName="Chrome" Property="BorderThickness" Value="2"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ButtonSurface}"/>
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
+                <Setter Property="Foreground" Value="{DynamicResource DisabledText}"/><Setter Property="Cursor" Value="Arrow"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource InputSurface}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource OptionSelection}"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="{DynamicResource Selection}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource SelectionText}"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource ActionHover}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource ActionPressed}"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style x:Key="TierName" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Threshold" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="76"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Border Background="{DynamicResource HeaderSurface}" Grid.Row="0">
+      <DockPanel Margin="26,0" LastChildFill="True">
+        <Border Width="48" Height="48" Margin="0,0,15,0" CornerRadius="11" Background="{DynamicResource Selection}" VerticalAlignment="Center">
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Border Width="24" Height="4" CornerRadius="2" Background="{DynamicResource SelectionText}" Margin="0,0,0,4"/>
+            <Border Width="18" Height="4" CornerRadius="2" Background="{DynamicResource SelectionText}" Margin="0,0,0,4"/>
+            <Border Width="12" Height="4" CornerRadius="2" Background="{DynamicResource SelectionText}"/>
+          </StackPanel>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Video Library Organizer" Foreground="{DynamicResource Text}" FontSize="25" FontWeight="SemiBold"/>
+          <TextBlock Text="Sort whole show folders by episode size or bitrate." Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Row="1" Margin="24,16,24,12">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Border x:Name="LocationsCard" Grid.Row="0" Style="{StaticResource Card}" Padding="16,12">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <DockPanel Grid.ColumnSpan="4" Margin="0,0,0,11">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Library locations" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <Label Content="Sor_t by" Target="{Binding ElementName=ModePicker}" VerticalAlignment="Center" Margin="12,0,4,0"/>
+              <ComboBox x:Name="ModePicker" Width="106" Height="34" AutomationProperties.Name="Sorting mode">
+                <ComboBoxItem Content="File size"/>
+                <ComboBoxItem Content="Bitrate"/>
+              </ComboBox>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Label Content="_Preset" Target="{Binding ElementName=PresetPicker}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <ComboBox x:Name="PresetPicker" Width="166" Height="34" DisplayMemberPath="Name" AutomationProperties.Name="Library preset"/>
+              <Button x:Name="SavePreset" Content="_Save preset…" Margin="6,0,0,0"/>
+              <Button x:Name="DeletePreset" Content="Delete" Margin="6,0,0,0" AutomationProperties.Name="Delete preset"/>
+            </StackPanel>
+          </DockPanel>
+          <TextBlock Grid.Row="1" Text="Gigas" Style="{StaticResource TierName}"/>
+          <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="At least" Style="{StaticResource Threshold}" Margin="0,0,6,0"/>
+            <TextBox x:Name="GigasOver" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="Gigas cutoff in GB"/>
+            <TextBlock x:Name="GigasUnit" Text="GB" Style="{StaticResource Threshold}" Margin="6,0,0,0"/>
+          </StackPanel>
+          <TextBox Grid.Row="1" Grid.Column="2" x:Name="GigasPath" Height="34" AutomationProperties.Name="Gigas folder path"/>
+          <Button Grid.Row="1" Grid.Column="3" x:Name="BrowseGigas" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse Gigas folder"/>
+          <TextBlock Grid.Row="2" Text="High" Style="{StaticResource TierName}"/>
+          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,5,0,0">
+            <TextBox x:Name="HighMin" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="High minimum in GB"/>
+            <TextBlock Text="to" Style="{StaticResource Threshold}" Margin="6,0"/>
+            <TextBox x:Name="HighMax" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="High maximum in GB"/>
+            <TextBlock x:Name="HighUnit" Text="GB" Style="{StaticResource Threshold}" Margin="6,0,0,0"/>
+          </StackPanel>
+          <TextBox Grid.Row="2" Grid.Column="2" x:Name="HighPath" Height="34" Margin="0,5,0,0" AutomationProperties.Name="High folder path"/>
+          <Button Grid.Row="2" Grid.Column="3" x:Name="BrowseHigh" Content="Browse…" Margin="7,5,0,0" AutomationProperties.Name="Browse High folder"/>
+          <TextBlock Grid.Row="3" Text="Low" Style="{StaticResource TierName}"/>
+          <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,5,0,0">
+            <TextBlock Text="Under" Style="{StaticResource Threshold}" Margin="0,0,6,0"/>
+            <TextBox x:Name="LowUnder" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="Low limit in GB"/>
+            <TextBlock x:Name="LowUnit" Text="GB" Style="{StaticResource Threshold}" Margin="6,0,0,0"/>
+          </StackPanel>
+          <TextBox Grid.Row="3" Grid.Column="2" x:Name="LowPath" Height="34" Margin="0,5,0,0" AutomationProperties.Name="Low folder path"/>
+          <Button Grid.Row="3" Grid.Column="3" x:Name="BrowseLow" Content="Browse…" Margin="7,5,0,0" AutomationProperties.Name="Browse Low folder"/>
+          <StackPanel Grid.Row="4" Grid.ColumnSpan="4" Margin="0,9,0,0">
+            <TextBlock x:Name="CriteriaHelp" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"
+                       Text="A tier needs at least half of the main episodes. The current tier wins a tie. Labeled extras, specials, and OVAs move with the show and are excluded from the count."/>
+            <TextBlock x:Name="CriteriaError" TextWrapping="Wrap" Foreground="{DynamicResource ErrorText}" FontSize="12" FontWeight="SemiBold"
+                       Margin="0,5,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,13,0,0" Padding="16,11,16,8">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Move preview" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold"/>
+              <Label Content="Parallel sho_ws" Target="{Binding ElementName=ParallelPicker}" Margin="12,0,3,0" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ParallelPicker" Width="65" Height="34" MaxDropDownHeight="285"
+                        AutomationProperties.Name="Parallel shows"
+                        ToolTip="Maximum number of show folders scanned at the same time. Saved with your preset."/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="HistoryButton" Content="Move _history" Margin="0,0,7,0"/>
+              <Button x:Name="ScanButton" Content="_Scan library" Style="{StaticResource Primary}"/>
+              <Button x:Name="ApplyButton" Content="Apply _moves" Margin="7,0,0,0" IsEnabled="False"/>
+              <Button x:Name="CancelButton" Content="Cancel" Margin="7,0,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+          </DockPanel>
+          <DockPanel Grid.Row="1" Margin="0,0,0,7">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+              <Button x:Name="SelectMoves" Content="Select all moves" Margin="0,0,6,0" IsEnabled="False"/>
+              <Button x:Name="ClearMoves" Content="Clear checks" Margin="0,0,10,0" IsEnabled="False"/>
+              <Label Content="_Show" Target="{Binding ElementName=FilterPicker}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <ComboBox x:Name="FilterPicker" Width="130" Height="29" SelectedIndex="0" AutomationProperties.Name="Filter results">
+                <ComboBoxItem Content="All results"/><ComboBoxItem Content="Proposed moves"/><ComboBoxItem Content="Needs review"/>
+                <ComboBoxItem Content="Kept in place"/><ComboBoxItem Content="Moved"/><ComboBoxItem Content="Merge conflicts"/>
+              </ComboBox>
+            </StackPanel>
+            <WrapPanel VerticalAlignment="Center">
+              <TextBlock x:Name="Summary" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="Ready to scan"/>
+              <Button x:Name="ConflictCount" Margin="6,0,0,0" Padding="7,2" MinHeight="26" Foreground="{DynamicResource ConflictText}"
+                      Visibility="Collapsed" ToolTip="Show rows whose proposed moves would combine show folders."/>
+            </WrapPanel>
+          </DockPanel>
+          <Grid Grid.Row="2">
+            <DataGrid x:Name="ResultGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      IsReadOnly="True" SelectionMode="Single" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLine}"
+                      RowHeight="32" ColumnHeaderHeight="34" AlternationCount="2" Background="{DynamicResource Surface}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      BorderBrush="{DynamicResource SurfaceBorder}" Foreground="{DynamicResource Text}" HeadersVisibility="Column" AutomationProperties.Name="Show classification results">
+              <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                  <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                  <Style.Triggers>
+                    <Trigger Property="AlternationIndex" Value="1">
+                      <Setter Property="Background" Value="{DynamicResource AlternateRow}"/>
+                    </Trigger>
+                    <DataTrigger Binding="{Binding HasDuplicateFolder}" Value="True">
+                      <Setter Property="Background" Value="{DynamicResource DuplicateRow}"/>
+                      <Setter Property="ToolTip" Value="A folder with this show name exists in another library tier."/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsEmptyFolder}" Value="True">
+                      <Setter Property="Background" Value="{DynamicResource ConflictRow}"/>
+                      <Setter Property="ToolTip" Value="This show folder is empty."/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding HasDuplicateMergeConflict}" Value="True">
+                      <Setter Property="Background" Value="{DynamicResource ConflictRow}"/>
+                      <Setter Property="ToolTip" Value="The proposed move would combine two same-name show folders. Double-click to preview the episodes."/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGrid.RowStyle>
+              <DataGrid.ColumnHeaderStyle>
+                <Style TargetType="DataGridColumnHeader">
+                  <Setter Property="Background" Value="{DynamicResource HeaderSurface}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource HeadingText}"/>
+                  <Setter Property="FontWeight" Value="SemiBold"/>
+                  <Setter Property="Padding" Value="7,0,4,0"/>
+                </Style>
+              </DataGrid.ColumnHeaderStyle>
+              <DataGrid.CellStyle>
+                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                  <Setter Property="Padding" Value="6,0,3,0"/>
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                          <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </DataGrid.CellStyle>
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Move" Width="55" CanUserSort="False">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding Show, StringFormat='Include {0} in move batch'}"
+                                IsChecked="{Binding SelectedForMove, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                        <CheckBox.Style>
+                          <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding CanSelect}" Value="False">
+                                <Setter Property="Visibility" Value="Hidden"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </CheckBox.Style>
+                      </CheckBox>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Show folder" Width="*" MinWidth="150" SortMemberPath="Show">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Margin="4,0,0,0" Visibility="{DynamicResource ContrastLabelVisibility}">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasDuplicateFolder}" Value="True"><Setter Property="Text" Value="Duplicate"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsEmptyFolder}" Value="True"><Setter Property="Text" Value="Empty"/></DataTrigger>
+                                <DataTrigger Binding="{Binding HasDuplicateMergeConflict}" Value="True"><Setter Property="Text" Value="Conflict"/></DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Show}" TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Current" Width="75" Binding="{Binding Current}"/>
+                <DataGridTextColumn Header="Destination" Width="96" Binding="{Binding Destination}"/>
+                <DataGridTextColumn Header="Main episodes" Width="109" Binding="{Binding Episodes}"/>
+                <DataGridTextColumn Header="Gigas" Width="61" Binding="{Binding Gigas}"/>
+                <DataGridTextColumn Header="High" Width="59" Binding="{Binding High}"/>
+                <DataGridTextColumn Header="Low" Width="55" Binding="{Binding Low}"/>
+                <DataGridTemplateColumn Header="Decision" Width="95" SortMemberPath="Status">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <Border HorizontalAlignment="Left" CornerRadius="4" Padding="7,2">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource StatusNeutral}"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Status}" Value="Move"><Setter Property="Background" Value="{DynamicResource StatusMove}"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Status}" Value="Review"><Setter Property="Background" Value="{DynamicResource StatusReview}"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Status}" Value="Moved"><Setter Property="Background" Value="{DynamicResource StatusMoved}"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Status}" Value="Failed"><Setter Property="Background" Value="{DynamicResource StatusFailed}"/></DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Decision}" FontSize="12" FontWeight="SemiBold">
+                          <TextBlock.Style><Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource ButtonText}"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Status}" Value="Move"><Setter Property="Foreground" Value="{DynamicResource InfoText}"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Status}" Value="Moved"><Setter Property="Foreground" Value="{DynamicResource SuccessText}"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Status}" Value="Review"><Setter Property="Foreground" Value="{DynamicResource WarningText}"/></DataTrigger>
+                              <DataTrigger Binding="{Binding Status}" Value="Failed"><Setter Property="Foreground" Value="{DynamicResource ErrorText}"/></DataTrigger>
+                            </Style.Triggers>
+                          </Style></TextBlock.Style>
+                        </TextBlock>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+            <Border x:Name="EmptyOverlay" Margin="1,35,1,1" Background="{DynamicResource InputSurface}" IsHitTestVisible="False">
+              <TextBlock x:Name="EmptyText" Text="Scan your library to see where each show belongs."
+                         HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Margin="15" Foreground="{DynamicResource Muted}"/>
+            </Border>
+          </Grid>
+          <DockPanel Grid.Row="3" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+              <Button x:Name="ExplainButton" Content="_Explain decision" Margin="6,0,0,0" IsEnabled="False"/>
+              <Button x:Name="CompareButton" Content="_Compare folders" Margin="6,0,0,0" IsEnabled="False"/>
+            </StackPanel>
+            <TextBox x:Name="Details" MinHeight="32" MaxHeight="72" IsReadOnly="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" BorderThickness="0" Foreground="{DynamicResource Muted}" Background="{DynamicResource Surface}"
+                     AutomationProperties.Name="Decision details" Text="Select a show to see the reason for its decision."/>
+          </DockPanel>
+        </Grid>
+      </Border>
+      <DockPanel Grid.Row="2" Margin="2,8,2,0" MinHeight="20">
+        <Button x:Name="AppearanceButton" DockPanel.Dock="Right" Width="34" Height="34" Padding="0" Margin="12,0,0,0"
+                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="16"
+                Content="{DynamicResource ModeGlyph}" IsEnabled="{DynamicResource CanSwitchMode}"
+                ToolTip="{DynamicResource ModeAction}" ToolTipService.ShowOnDisabled="True"
+                AutomationProperties.Name="{DynamicResource ModeAction}"/>
+        <ProgressBar x:Name="BusyIndicator" Width="90" Height="4" Margin="12,0,0,0" DockPanel.Dock="Right"
+                     Value="100" IsIndeterminate="{DynamicResource ProgressMotion}" Foreground="{DynamicResource Selection}"
+                     Background="{DynamicResource InputSurface}" BorderBrush="{DynamicResource SurfaceBorder}" Visibility="Collapsed"/>
+        <Grid x:Name="FooterContent">
+          <!-- Keep the original status text measurement so the selector cannot resize the preview or move the footer. -->
+          <TextBlock Visibility="Hidden" FontSize="12" TextWrapping="Wrap" Text="{Binding Text, ElementName=StatusLine}"/>
+          <Canvas>
+            <DockPanel Width="{Binding ActualWidth, ElementName=FooterContent}" Height="{Binding ActualHeight, ElementName=FooterContent}">
+              <Button x:Name="ThemesButton" DockPanel.Dock="Right" Content="_Themes" Height="34" Padding="10,0" Margin="8,0,0,0"
+                      ToolTip="Choose an application theme" AutomationProperties.Name="Choose an application theme"/>
+              <TextBlock x:Name="StatusLine" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12"
+                         TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Ready"/>
+            </DockPanel>
+          </Canvas>
+        </Grid>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</Window>
