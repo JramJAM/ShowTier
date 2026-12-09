@@ -22,3 +22,40 @@ obj/
 *.user
 *.suo
 *.pdb
+/Video Library Organizer.exe
+*.tmp
+*.log
+*.bak
+.vscode/
+packages/
+TestResults/
+Thumbs.db
+Desktop.ini
+
+# Machine credentials and local configuration
+.git-credentials
+.ssh/
+hosts.yml
+*.local.json
+
+# Media library contents and disc images
+*.mkv
+*.mp4
+*.avi
+*.m4v
+*.mov
+*.wmv
+*.webm
+*.mpg
+*.mpeg
+*.ts
+*.m2ts
+*.mts
+*.flv
+*.ogm
+*.ogv
+*.rm
+*.rmvb
+*.vob
+*.iso
+*.img

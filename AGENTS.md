@@ -14,7 +14,7 @@ Video Library Organizer is a Windows desktop app built with WPF and .NET Framewo
 
 Run these commands from the repository root in PowerShell on 64-bit Windows. Close the app before rebuilding so the compiler can replace the executable.
 
-- `& '.\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler and embeds the catalog from the sibling `Themes` project. Use `-ThemeLibraryPath` for a different build-time location. Add palettes to the shared catalog and rebuild to distribute them. The executable runs independently of that folder.
+- `& '.\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler and embeds the versioned snapshot in `Source/ThemeCatalog/`. Use `-ThemeLibraryPath` to test another catalog. Add palettes in the shared Personal Theme Library, refresh the snapshot's catalog, schema and referenced themes together, then rebuild. The executable runs independently of that folder.
 - `& '.\Video Library Organizer.exe'` launches the built app. You can also double-click it in Explorer.
 
 ## Coding Style
@@ -34,4 +34,19 @@ Run `powershell.exe -NoProfile -STA -File .\Tests\Test-ThemeLibrary.ps1` for the
 
 ## Commits and Pull Requests
 
-The repository has no commit history yet. Use a short imperative subject such as `Highlight empty show folders`. In pull requests, summarize the behavior change, list the checks you ran, link related issues when available, and include screenshots for visible UI changes.
+Use a short imperative subject such as `Highlight empty show folders`. In pull requests, summarize the behavior change, list the checks you ran, link related issues when available, and include screenshots for visible UI changes.
+
+## Windows appearance
+
+Use Windows Personalization as the default source of light/dark mode, accent variants, typography, transparency and accessibility settings. Follow Windows 11 Fluent Design and prefer native controls. Use dynamic WPF resources and the existing appearance service for live changes across all windows, title bars, menus, dialogs, inputs and scrollbars. Preserve the explicitly requested theme picker. Additional independent appearance settings require an explicit request.
+
+## Automatic Git synchronization for Codex
+
+Routine fetches, fast-forwards, local commits and pushes to the private personal GitHub repository `JramJAM/Video-Library-Sorter` are authorized for every development task on every computer. The shared development branch is `master`. Use the current branch's corresponding upstream when working on an explicitly requested feature branch.
+
+1. Before editing, run `git status --short --branch`, inspect the current branch and its upstream, and verify the origin fetch URL and all push URLs point exclusively to this repository. Check `gh repo view JramJAM/Video-Library-Sorter --json nameWithOwner,visibility` for the exact owner/name and `PRIVATE`. Stop remote operations if identity or privacy cannot be verified. Never change visibility.
+2. Fetch origin. Compare the current branch with its upstream using `git rev-list --left-right --count HEAD...@{upstream}` (quote the revision expression in PowerShell). If only behind, fast-forward with `git merge --ff-only '@{upstream}'` when local work is safe. Check tracked, untracked and ignored local files for overlap with incoming changes. Preserve staged and unstaged work, avoid automatic stashing, and stop on a collision or divergence. Establish a reviewed local baseline for eligible pre-task changes before making edits. Keep unrelated or incomplete user work separate.
+3. Use descriptive, focused commits at validated milestones. Review candidate files, tracked files and the staged diff for secrets, private data, machine settings and generated output before committing. Inspect all outgoing history before pushing. If sensitive history is found, stop before upload and explain remediation. Keep credentials and runtime data local.
+4. After validation, commit completed changes, recheck the destination and privacy, and push normally to the matching branch on origin. Set upstream tracking on the first push of an intended new branch. Fetch again and verify the local and upstream commit IDs match, the ahead/behind counts are both zero, and any remaining working-tree changes are accounted for. Report the commit ID, checks and sync status.
+5. On a rejected push, fetch and compare again. Fast-forward when safe. Preserve both sides of divergence and report the competing commits before integration. Never force-push, destructively reset, rewrite history or delete a branch without explicit authorization. Prefer a revert commit for rollback.
+6. If network access or authentication fails, preserve local work and commits, report what could not be verified or pushed, and retry at the start of the next task. Confirm synchronization before handing development to another computer.
