@@ -1,8 +1,8 @@
-# Video Library Sorter
+# JAM Video Library Sorter
 
 Video Library Organizer is a Windows desktop app for sorting show folders into Gigas, High and Low libraries by episode size or bitrate. It previews proposed moves, lets you choose which moves to apply, and records them for undo.
 
-The private GitHub repository is [JramJAM/Video-Library-Sorter](https://github.com/JramJAM/Video-Library-Sorter). Use `master` to continue the same line of development across computers.
+The private GitHub repository is [JramJAM/JAM-Video-Library-Sorter](https://github.com/JramJAM/JAM-Video-Library-Sorter). Use `master` to continue the same line of development across computers.
 
 ## Set up another Windows computer
 
@@ -12,8 +12,8 @@ The private GitHub repository is [JramJAM/Video-Library-Sorter](https://github.c
    ```powershell
    gh auth login --hostname github.com --git-protocol https --web
    gh auth setup-git --hostname github.com
-   gh repo clone JramJAM/Video-Library-Sorter
-   Set-Location Video-Library-Sorter
+   gh repo clone JramJAM/JAM-Video-Library-Sorter
+   Set-Location JAM-Video-Library-Sorter
    ```
 
 3. Configure a local commit identity if needed. These commands use the signed-in account's public login and GitHub-provided no-reply address.
