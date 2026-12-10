@@ -131,7 +131,7 @@ namespace AnimeOrganizer
             parallelPicker = Find<ComboBox>("ParallelPicker");
             parallelPicker.ItemsSource = Enumerable.Range(1, Organizer.MaxParallelShows).ToArray();
             filterPicker = Find<ComboBox>("FilterPicker");
-            paths = Organizer.Tiers.Select(tier => Find<TextBox>(tier + "Path")).ToArray();
+            paths = Organizer.SourceNames.Select(name => Find<TextBox>(name + "Path")).ToArray();
             sizeLimits = new[] { Find<TextBox>("GigasOver"), Find<TextBox>("HighMin"),
                 Find<TextBox>("HighMax"), Find<TextBox>("LowUnder") };
             criteriaError = Find<TextBlock>("CriteriaError");
@@ -174,7 +174,7 @@ namespace AnimeOrganizer
             for (int i = 0; i < paths.Length; i++)
             {
                 var box = paths[i];
-                var tier = Organizer.Tiers[i];
+                var name = Organizer.SourceNames[i];
                 box.TextChanged += delegate
                 {
                     if (!loading)
@@ -183,7 +183,7 @@ namespace AnimeOrganizer
                         SetStatus("Library locations edited. Scan to refresh the preview.");
                     }
                 };
-                Find<Button>("Browse" + tier).Click += delegate { Browse(box, tier); };
+                Find<Button>("Browse" + name).Click += delegate { Browse(box, name); };
             }
             foreach (var limit in sizeLimits)
                 limit.TextChanged += delegate
@@ -241,11 +241,11 @@ namespace AnimeOrganizer
             status.Text = message;
         }
 
-        private void Browse(TextBox box, string tier)
+        private void Browse(TextBox box, string name)
         {
             using (var picker = new Forms.FolderBrowserDialog())
             {
-                picker.Description = "Choose the " + tier + " library folder.";
+                picker.Description = "Choose the " + name + " folder.";
                 picker.ShowNewFolderButton = true;
                 if (Directory.Exists(box.Text.Trim()))
                     picker.SelectedPath = box.Text.Trim();
@@ -275,7 +275,7 @@ namespace AnimeOrganizer
         private void SetPresetInputs(Preset preset)
         {
             for (int i = 0; i < paths.Length; i++)
-                paths[i].Text = preset == null ? "" : preset.Paths[i];
+                paths[i].Text = preset != null && i < preset.Paths.Length ? preset.Paths[i] : "";
             int workers = preset == null ? 0 : preset.ParallelShows;
             parallelPicker.SelectedItem = workers >= 1 ? Math.Min(workers, Organizer.MaxParallelShows)
                 : Organizer.DefaultParallelShows;

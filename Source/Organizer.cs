@@ -78,7 +78,8 @@ namespace AnimeOrganizer
                 var settings = LocalData.Read<Settings>(FilePath);
                 if (settings == null || settings.Presets == null || settings.Presets.Any(p =>
                     p == null || string.IsNullOrWhiteSpace(p.Name) || p.Paths == null ||
-                    p.Paths.Length != 3 || p.Paths.Any(path => path == null)))
+                    (p.Paths.Length != Organizer.Tiers.Length && p.Paths.Length != Organizer.SourceNames.Length) ||
+                    p.Paths.Any(path => path == null)))
                     throw new InvalidDataException("The preset file contains incomplete data.");
                 return settings;
             }
@@ -194,6 +195,7 @@ namespace AnimeOrganizer
         public const int DefaultParallelShows = 4;
         public const int MaxParallelShows = 5;
         public static readonly string[] Tiers = { "Gigas", "High", "Low" };
+        public static readonly string[] SourceNames = Tiers.Concat(new[] { "Staging" }).ToArray();
         private const string TemporaryPrefix = ".__ialo-";
         private static readonly StringComparer IgnoreCase = StringComparer.OrdinalIgnoreCase;
         private static readonly HashSet<string> VideoExtensions = new HashSet<string>(new[]
@@ -217,12 +219,15 @@ namespace AnimeOrganizer
 
         public static string[] NormalizePaths(string[] inputs)
         {
-            var paths = new string[3];
+            if (inputs.Length != Tiers.Length && inputs.Length != SourceNames.Length)
+                throw new ArgumentException("Specify the three libraries and an optional Staging folder.", "inputs");
+            bool hasStaging = inputs.Length == SourceNames.Length && !string.IsNullOrWhiteSpace(inputs[Tiers.Length]);
+            var paths = new string[hasStaging ? SourceNames.Length : Tiers.Length];
             for (int i = 0; i < paths.Length; i++)
             {
                 var input = inputs[i].Trim().Trim('"').Replace('/', '\\');
                 if (!Regex.IsMatch(input, @"^(?:[A-Za-z]:\\|\\\\[^\\.?][^\\]*\\[^\\]+)"))
-                    throw new IOException(Tiers[i] + " needs an absolute Windows folder path.");
+                    throw new IOException(SourceNames[i] + " needs an absolute Windows folder path.");
                 var path = Path.GetFullPath(input);
                 var root = Path.GetPathRoot(path);
                 paths[i] = path.Length == root.Length ? root : path.TrimEnd('\\');
@@ -230,7 +235,7 @@ namespace AnimeOrganizer
             for (int i = 0; i < paths.Length; i++)
                 for (int j = i + 1; j < paths.Length; j++)
                     if (ContainsPath(paths[i], paths[j]) || ContainsPath(paths[j], paths[i]))
-                        throw new IOException("Choose three distinct folders. A tier folder cannot contain another tier folder.");
+                        throw new IOException(SourceNames[i] + " and " + SourceNames[j] + " must be separate folders. Neither can contain the other.");
             return paths;
         }
 
@@ -259,13 +264,13 @@ namespace AnimeOrganizer
                 catch (Exception ex)
                 {
                     if (!FilesystemError(ex)) throw;
-                    throw new IOException((labels ?? Tiers)[i] + " folder: " + paths[i] + Environment.NewLine + ex.Message, ex);
+                    throw new IOException((labels ?? SourceNames)[i] + " folder: " + paths[i] + Environment.NewLine + ex.Message, ex);
                 }
             }
             for (int i = 0; i < canonical.Length; i++)
                 for (int j = i + 1; j < canonical.Length; j++)
                     if (ContainsPath(canonical[i], canonical[j]) || ContainsPath(canonical[j], canonical[i]))
-                        throw new IOException("The tier paths resolve to overlapping folders. Choose three separate folders.");
+                        throw new IOException("The selected paths resolve to overlapping folders. Choose separate folders.");
         }
 
         public static List<Row> Scan(string[] roots, SortingMode mode, TierCriteria criteria, MediaCache cache,
@@ -280,15 +285,15 @@ namespace AnimeOrganizer
             if (usesBitrate) MediaMetadata.ValidateAvailability();
             ValidateRoots(roots);
             var rows = new List<Row>();
-            for (int tier = 0; tier < roots.Length; tier++)
+            for (int source = 0; source < roots.Length; source++)
             {
-                progress.Report("Finding show folders in " + Tiers[tier] + "…");
-                foreach (string folder in Directory.EnumerateDirectories(roots[tier]))
+                progress.Report("Finding show folders in " + SourceNames[source] + "…");
+                foreach (string folder in Directory.EnumerateDirectories(roots[source]))
                 {
                     token.ThrowIfCancellationRequested();
                     rows.Add(new Row
                     {
-                        Show = Path.GetFileName(folder), Current = Tiers[tier],
+                        Show = Path.GetFileName(folder), Current = SourceNames[source],
                         Destination = "—", SourcePath = folder
                     });
                 }

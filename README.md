@@ -34,6 +34,7 @@ From the repository root, close any running instance from this checkout, then ru
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Source\Build.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Appearance.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-ThemeLibrary.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Staging.ps1
 & '.\Video Library Organizer.exe'
 ```
 
@@ -41,7 +42,9 @@ Build once after cloning and rebuild after source changes. The executable is a l
 
 ## Local configuration and data
 
-On first launch, browse to three distinct, existing Gigas, High and Low folders, then use **Save preset**. Drive letters and network shares can differ between machines. Scan to preview decisions before applying selected moves.
+On first launch, browse to three distinct, existing Gigas, High and Low folders. Optionally choose a separate **Staging** folder for incoming shows, then use **Save preset**. Leave Staging blank to scan just the three libraries. Drive letters and network shares can differ between machines.
+
+Put each incoming show in its own subfolder of Staging. **Scan library** previews its destination using the same episode size or bitrate rules as the three libraries. **Apply moves** moves checked show folders into Gigas, High or Low, including their extras. Staging empties when all its shows have been moved. Unchecked shows and shows needing review stay there. Undoing a staged move returns the show to Staging.
 
 Library media stays in the folders you select. Each Windows account stores its presets and tier paths (`presets.json`), appearance choice (`appearance.json`), duration cache (`episode-durations-v1.json`) and move/undo records (`MoveHistory\`) under `%LOCALAPPDATA%\Intelligent Anime Library Organizer\`. Git synchronization covers the project source and build inputs. Configure library locations separately on each computer and use the originating computer for its move history. GitHub credentials stay in that computer's credential store.
 

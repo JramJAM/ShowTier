@@ -303,8 +303,8 @@
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <DockPanel Grid.ColumnSpan="4" Margin="0,0,0,11">
-            <StackPanel Orientation="Horizontal">
+          <WrapPanel Grid.ColumnSpan="4" Margin="0,0,0,6">
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,5">
               <TextBlock Text="Library locations" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
               <Label Content="Sor_t by" Target="{Binding ElementName=ModePicker}" VerticalAlignment="Center" Margin="12,0,4,0"/>
               <ComboBox x:Name="ModePicker" Width="106" Height="34" AutomationProperties.Name="Sorting mode">
@@ -312,13 +312,19 @@
                 <ComboBoxItem Content="Bitrate"/>
               </ComboBox>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,5"
+                        ToolTip="Optional source for new shows. Clear the path to scan only the three libraries.">
+              <Label Content="Sta_ging" Target="{Binding ElementName=StagingPath}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <TextBox x:Name="StagingPath" Width="166" Height="34" AutomationProperties.Name="Staging folder path (optional)"/>
+              <Button x:Name="BrowseStaging" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse Staging folder"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
               <Label Content="_Preset" Target="{Binding ElementName=PresetPicker}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-              <ComboBox x:Name="PresetPicker" Width="166" Height="34" DisplayMemberPath="Name" AutomationProperties.Name="Library preset"/>
+              <ComboBox x:Name="PresetPicker" Width="140" Height="34" DisplayMemberPath="Name" AutomationProperties.Name="Library preset"/>
               <Button x:Name="SavePreset" Content="_Save preset…" Margin="6,0,0,0"/>
               <Button x:Name="DeletePreset" Content="Delete" Margin="6,0,0,0" AutomationProperties.Name="Delete preset"/>
             </StackPanel>
-          </DockPanel>
+          </WrapPanel>
           <TextBlock Grid.Row="1" Text="Gigas" Style="{StaticResource TierName}"/>
           <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="At least" Style="{StaticResource Threshold}" Margin="0,0,6,0"/>
@@ -404,7 +410,7 @@
                     </Trigger>
                     <DataTrigger Binding="{Binding HasDuplicateFolder}" Value="True">
                       <Setter Property="Background" Value="{DynamicResource DuplicateRow}"/>
-                      <Setter Property="ToolTip" Value="A folder with this show name exists in another library tier."/>
+                      <Setter Property="ToolTip" Value="A folder with this show name exists in another selected location."/>
                     </DataTrigger>
                     <DataTrigger Binding="{Binding IsEmptyFolder}" Value="True">
                       <Setter Property="Background" Value="{DynamicResource ConflictRow}"/>
