@@ -5,7 +5,7 @@
 Video Library Organizer is a Windows desktop app built with WPF and .NET Framework 4.8. All source files are in `Source/`.
 
 - `App.cs` handles startup, window events, and scan and move progress. `MainWindow.xaml` defines the interface and result row styles.
-- `SystemAppearance.cs` maps Windows appearance and Personal Theme Library tokens to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service. `ThemeLibrary.cs` resolves catalog IDs and light/dark families. `ThemePicker.xaml` and `ThemePicker.cs` implement the Appearance dialog.
+- `SystemAppearance.cs` maps Windows appearance and Modern Color Schemes roles to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service. `ThemeLibrary.cs` resolves theme IDs and swatch references. `ThemePicker.xaml` and `ThemePicker.cs` implement the Appearance dialog.
 - `Organizer.cs` owns presets, episode classification, scan results, and folder moves. `WindowsPath.cs` handles Windows path resolution and alternate data streams.
 - `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. Keep `MediaInfo.dll` and `MediaInfo.License.html` beside the executable.
 - `Build.ps1` generates the icon, embeds it and the XAML, and writes `Video Library Organizer.exe` to the repository root.
@@ -14,7 +14,7 @@ Video Library Organizer is a Windows desktop app built with WPF and .NET Framewo
 
 Run these commands from the repository root in PowerShell on 64-bit Windows. Close the app before rebuilding so the compiler can replace the executable.
 
-- `& '.\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler and embeds the versioned snapshot in `Source/ThemeCatalog/`. Use `-ThemeLibraryPath` to test another catalog. Add palettes in the shared Personal Theme Library, refresh the snapshot's catalog, schema and referenced themes together, then rebuild. The executable runs independently of that folder.
+- `& '.\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler and embeds the Modern Color Schemes JSON from `Source/ThemeCatalog/`. Use `-ThemeLibraryPath` to build with another collection file in the same format. The executable runs independently of that folder.
 - `& '.\Video Library Organizer.exe'` launches the built app. You can also double-click it in Explorer.
 
 ## Coding Style

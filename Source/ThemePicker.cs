@@ -6,13 +6,14 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Markup;
+using System.Windows.Media;
 
 namespace AnimeOrganizer
 {
     internal static class ThemePicker
     {
         internal static readonly string[] SampleRoles = {
-            "WindowSurface", "Surface", "HeaderSurface", "Text", "Muted", "Selection", "AccentDetail", "InputBorder"
+            "WindowSurface", "Surface", "HeaderSurface", "Text", "Muted", "Selection", "InputBorder"
         };
 
         private sealed class Choice
@@ -33,9 +34,6 @@ namespace AnimeOrganizer
                 Description = "Follow the Windows app mode and accent color." } };
             foreach (var p in appearance.Library.Themes)
                 choices.Add(new Choice { Id = p.Id, Name = p.Name, Description = p.Description });
-            foreach (var family in appearance.Library.Themes.GroupBy(p => p.Family).Where(g => g.Count() == 2))
-                choices.Add(new Choice { Id = ThemeLibrary.FamilyPrefix + family.Key, Name = family.First().Name + " · Auto",
-                    Description = "Follow Windows and switch between " + string.Join(" and ", family.Select(p => p.Name)) + "." });
             foreach (var choice in choices)
             {
                 var item = new ListBoxItem { Content = choice, DataContext = choice };
@@ -51,13 +49,15 @@ namespace AnimeOrganizer
                 foreach (ListBoxItem item in list.Items)
                 {
                     var choice = (Choice)item.Content;
-                    var palette = contrast ? null : appearance.Library.Resolve(choice.Id, appearance.WindowsDark);
+                    var palette = contrast ? null : appearance.Library.Resolve(choice.Id);
                     if (item.Tag == palette) continue;
                     item.Tag = palette;
                     item.Resources.Clear();
                     if (palette == null) continue;
                     var colors = SystemAppearance.CreatePaletteResources(palette);
                     foreach (string role in SampleRoles) item.Resources["Sample" + role] = colors[role];
+                    for (int i = 0; i < palette.Samples.Length; i++)
+                        item.Resources["Swatch" + (i + 1)] = new SolidColorBrush(palette.Samples[i]);
                 }
                 var selected = choices.FirstOrDefault(c => c.Id == appearance.SelectedId);
                 string name = selected == null ? (appearance.SelectedId == ThemeLibrary.Dark ? "Windows dark" : "Windows light") : selected.Name;

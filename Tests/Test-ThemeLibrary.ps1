@@ -6,7 +6,10 @@ $exe = Join-Path (Split-Path $PSScriptRoot) 'Video Library Organizer.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($exe)
 $instance = [Reflection.BindingFlags]'Instance, NonPublic'
 $reader = New-Object IO.StreamReader ($assembly.GetManifestResourceStream('ThemeLibrary.json'))
-try { $bundle = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+try { $embedded = $reader.ReadToEnd() } finally { $reader.Dispose() }
+$source = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path (Split-Path $PSScriptRoot) 'Source/ThemeCatalog/modern-color-schemes-1.0.0.json')
+if ($source -cne $embedded) { throw 'The embedded collection differs from the bundled source file.' }
+$bundle = $source | ConvertFrom-Json
 $type = $assembly.GetType('AnimeOrganizer.MainWindow')
 $constructor = $type.GetConstructor($instance, $null, [Type[]]@([string]), $null)
 if (!$ExpectedTheme) {
@@ -31,20 +34,30 @@ function Set-WindowsSample([bool]$dark, [bool]$contrast = $false) {
         $contrast,1.0,$true,$false))
     Idle
 }
+function RoleColor($p, $role) {
+    return [Windows.Media.Color]$p.swatches.($p.roles.$role)
+}
 function AssertPalette($window, $p) {
     foreach ($pair in @{
-        WindowSurface='background'; Surface='surface'; PopupSurface='surfaceElevated'; InputSurface='surfaceSecondary'
-        Text='textPrimary'; SecondaryInk='textSecondary'; Muted='textSecondaryAccessible'; DisabledText='textDisabled'
-        SurfaceBorder='border'; InputBorder='borderStrong'; Selection='accentPrimary'; ActionHover='accentHover'
-        ActionPressed='accentActive'; SelectionText='accentForeground'; AccentDetail='accentSecondary'; AccentEdge='focusRing'
-        OptionSelection='selectionBackground'; SuccessText='success'; WarningText='warning'; ErrorText='error'; InfoText='information'
+        WindowSurface='appBackground'; HeaderSurface='navigationBackground'; HeaderText='navigationText'
+        Surface='surface'; AlternateRow='alternateSurface'; PopupSurface='elevatedSurface'
+        Text='primaryText'; Muted='secondaryText'; DisabledText='disabledText'; SurfaceBorder='decorativeBorder'
+        ControlBorder='controlBorder'; SelectedBorder='selectedBorder'; AccentEdge='focusIndicator'
+        Selection='primaryAction'; SelectionText='onPrimaryAction'; ActionHover='primaryHover'; HoverText='onPrimaryHover'
+        ActionPressed='primaryPressed'; PressedText='onPrimaryPressed'; ButtonSurface='secondaryAction'; ButtonText='onSecondaryAction'
+        InputSurface='inputBackground'; InputText='inputText'; InputBorder='inputBorder'; OptionSelection='selectedBackground'
+        OptionText='selectedForeground'; AccentDetail='graphicAccent'; SuccessText='successForeground'; StatusMoved='successBackground'
+        WarningText='warningForeground'; StatusReview='warningBackground'; ErrorText='errorForeground'; StatusFailed='errorBackground'
+        InfoText='informationForeground'; StatusMove='informationBackground'
     }.GetEnumerator()) {
-        Assert ($window.FindResource($pair.Key).Color -eq [Windows.Media.Color]$p.tokens.($pair.Value)) "$($p.name) $($pair.Value)"
+        Assert ($window.FindResource($pair.Key).Color -eq (RoleColor $p $pair.Value)) "$($p.name) $($pair.Value)"
     }
-    $overlay = $p.tokens.overlay
-    Assert ($window.FindResource('ModalOverlay').Color.ToString() -eq ('#' + $overlay.Substring(7) + $overlay.Substring(1,6))) 'overlay alpha'
-    Assert ($window.Background.Color -eq [Windows.Media.Color]$p.tokens.background) 'applied window background'
-    Assert ($window.Foreground.Color -eq [Windows.Media.Color]$p.tokens.textPrimary) 'applied window text'
+    $overlay = RoleColor $p 'modalScrim'
+    $overlay.A = [Convert]::ToByte(255 * $p.treatments.scrimOpacity)
+    Assert ($window.FindResource('ModalOverlay').Color -eq $overlay) 'overlay color and opacity'
+    Assert ($window.Background.Color -eq (RoleColor $p 'appBackground')) 'applied window background'
+    Assert ($window.Foreground.Color -eq (RoleColor $p 'primaryText')) 'applied window text'
+    Assert ($window.FindResource('DarkFrame') -eq ($p.appearance -eq 'dark')) 'palette title bar mode'
 }
 function CheckModal($title, [scriptblock]$open, [scriptblock]$inspect) {
     $result = @{ Error = $null; Opened = $false }
@@ -59,6 +72,25 @@ function CheckModal($title, [scriptblock]$open, [scriptblock]$inspect) {
     & $open
     if ($result.Error) { throw $result.Error }
     Assert $result.Opened "$title opened"
+}
+
+function CheckButtonStates($button, $p) {
+    # Drive WPF's state properties on the off-screen window without moving the user's pointer.
+    $hover = [Windows.UIElement].GetField('IsMouseOverPropertyKey','NonPublic, Static').GetValue($null)
+    $press = [Windows.Controls.Primitives.ButtonBase].GetProperty('IsPressed').GetSetMethod($true)
+    $button.SetValue($hover, $true)
+    Assert ($button.Foreground.Color -eq (RoleColor $p 'onPrimaryHover')) 'hover foreground'
+    Assert ($button.Background.Color -eq (RoleColor $p 'primaryHover')) 'hover background'
+    Assert ($button.Template.FindName('Underline',$button).Visibility -eq 'Visible') 'hover underline'
+    $press.Invoke($button,@($true))
+    Assert ($button.Foreground.Color -eq (RoleColor $p 'onPrimaryPressed')) 'pressed foreground'
+    Assert ($button.Background.Color -eq (RoleColor $p 'primaryPressed')) 'pressed background'
+    Assert ($button.Template.FindName('Inset',$button).Visibility -eq 'Visible') 'pressed inset outline'
+    $press.Invoke($button,@($false))
+    $button.SetValue($hover, $false)
+    $button.IsEnabled = $false
+    Assert ($button.Template.FindName('Dashes',$button).Visibility -eq 'Visible') 'disabled dashed border'
+    $button.ClearValue([Windows.UIElement]::IsEnabledProperty)
 }
 
 try {
@@ -89,28 +121,26 @@ try {
             Assert ($main.FindResource('DarkFrame') -eq $dark) 'System Default follows Windows app mode'
             Assert ($window.FindResource('Selection').Color -eq [Windows.Media.Colors]::Teal) 'System Default follows Windows accent'
         }
+        Assert ($cards.Items.Count -eq (1 + $bundle.themes.Count)) 'only System Default and the supplied palettes'
+        $index = 0
         foreach ($p in $bundle.themes) {
-            $card = $cards.Items | Where-Object { $_.Content.Id -eq $p.id }
+            $index++
+            $card = $cards.Items[$index]
+            Assert ($card.Content.Id -ceq $p.id) 'catalog order and ID'
             Assert ($card.Content.Name -eq $p.name -and $card.Content.Description -eq $p.description) 'catalog card metadata'
             $cards.SelectedItem = $card
             Idle
             AssertPalette $main $p
             AssertPalette $window $p
             Assert ($card.Template.FindName('Check',$card).Visibility -eq 'Visible') 'selected indicator'
-            Assert ($card.FindResource('SampleSelection').Color -eq [Windows.Media.Color]$p.tokens.accentPrimary) 'card swatch'
-            Assert ($main.FindName('GigasPath').Background.Color -eq [Windows.Media.Color]$p.tokens.surfaceSecondary) 'input surface'
-            Assert ($main.FindName('ScanButton').Background.Color -eq [Windows.Media.Color]$p.tokens.accentPrimary) 'primary action'
+            foreach ($i in 1..5) {
+                Assert ($card.FindResource("Swatch$i").Color -eq [Windows.Media.Color]$p.swatches.("s$i")) "preview swatch $i"
+            }
+            Assert ($main.FindName('GigasPath').Background.Color -eq (RoleColor $p 'inputBackground')) 'input surface'
+            Assert ($main.FindName('ScanButton').Background.Color -eq (RoleColor $p 'primaryAction')) 'primary action'
+            CheckButtonStates $main.FindName('ScanButton') $p
             Set-WindowsSample ($p.appearance -ne 'dark')
             AssertPalette $main $p
-        }
-        foreach ($family in $bundle.themes | Group-Object familyId | Where-Object Count -eq 2) {
-            $cards.SelectedItem = $cards.Items | Where-Object { $_.Content.Id -eq ('family:' + $family.Name) }
-            foreach ($dark in $false,$true) {
-                Set-WindowsSample $dark
-                $variant = if ($dark) { 'dark' } else { 'light' }
-                AssertPalette $main ($family.Group | Where-Object appearance -eq $variant)
-                Assert ($cards.SelectedItem.Content.Id -eq ('family:' + $family.Name)) 'family selection survives Windows change'
-            }
         }
         $cards.SelectedIndex = 1
         Set-WindowsSample $true $true
@@ -165,16 +195,18 @@ public static class ThemeBroadcast {
         CheckModal $title { $comparison.Show() } $inspect
     }
     Click $main.FindName('AppearanceButton')
-    Assert (!$main.TryFindResource('CustomCaption') -or $bundle.themes.Where({$_.familyId -eq $p.familyId}).Count -gt 1) 'manual mode toggle'
+    Assert (!$main.TryFindResource('CustomCaption') -and $main.FindResource('DarkFrame') -eq ($p.appearance -ne 'dark')) 'manual mode toggle'
     CheckModal 'Appearance' $openPicker { param($window) $window.Content.FindName('ThemeCards').SelectedIndex = 0 }
     Restart 'system:default'
-    [IO.File]::WriteAllText($PreferenceFile,'"missing-palette"')
-    Restart 'system:default'
+    foreach ($retired in 'midnight-circuit','family:paper-and-ink','missing-palette') {
+        [IO.File]::WriteAllText($PreferenceFile,('"' + $retired + '"'))
+        Restart 'system:default'
+    }
     [IO.File]::WriteAllText($PreferenceFile,'true')
     Restart 'system:dark'
     [IO.File]::WriteAllText($PreferenceFile,'false')
     Restart 'system:light'
-    Write-Output "Passed $($bundle.themes.Count) catalog cards, live switching, 22 tokens, owned screens, restart, legacy preferences and missing ID fallback"
+    Write-Output "Passed $($bundle.themes.Count) catalog cards, live switching, role colors and swatches, owned screens, restart, legacy preferences and missing ID fallback"
 } finally {
     $main.Close()
     if (!$ExpectedTheme -and (Test-Path -LiteralPath $PreferenceFile)) { Remove-Item -LiteralPath $PreferenceFile }

@@ -37,9 +37,10 @@
                           </Border>
                         </DockPanel>
                       </Border>
-                      <UniformGrid Columns="4" Height="8" Margin="0,6,0,0">
-                        <Border Background="{DynamicResource SampleSelection}"/><Border Background="{DynamicResource SampleAccentDetail}"/>
-                        <Border Background="{DynamicResource SampleMuted}"/><Border Background="{DynamicResource SampleText}"/>
+                      <UniformGrid Columns="5" Height="8" Margin="0,6,0,0">
+                        <Border Background="{DynamicResource Swatch1}"/><Border Background="{DynamicResource Swatch2}"/>
+                        <Border Background="{DynamicResource Swatch3}"/><Border Background="{DynamicResource Swatch4}"/>
+                        <Border Background="{DynamicResource Swatch5}"/>
                       </UniformGrid>
                     </StackPanel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -57,7 +58,7 @@
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource InputBorder}"/></Trigger>
                 <Trigger Property="IsSelected" Value="True">
                   <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
-                  <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
+                  <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SelectedBorder}"/>
                 </Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/></Trigger>
               </ControlTemplate.Triggers>

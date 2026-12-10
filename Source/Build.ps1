@@ -4,7 +4,6 @@ $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $wpf = Join-Path $framework 'WPF'
 $output = Join-Path (Split-Path -Parent $PSScriptRoot) 'Video Library Organizer.exe'
 $iconPath = Join-Path ([IO.Path]::GetTempPath()) ("anime-organizer-{0}.ico" -f [Guid]::NewGuid())
-$bundlePath = [IO.Path]::ChangeExtension($iconPath, '.json')
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'
@@ -21,28 +20,36 @@ $graphics = [Drawing.Graphics]::FromImage($bitmap)
 $icon = $null
 $handle = [IntPtr]::Zero
 try {
-    $catalog = Get-Content -LiteralPath (Join-Path $ThemeLibraryPath 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($catalog.schemaVersion -ne '1.0.0' -or ([version]$catalog.libraryVersion).Major -ne 1) {
-        throw 'Unsupported Personal Theme Library release or schema.'
+    $bundlePath = (Get-Item -LiteralPath $ThemeLibraryPath).FullName
+    if (Test-Path -LiteralPath $bundlePath -PathType Container) {
+        $bundlePath = Join-Path $bundlePath 'modern-color-schemes-1.0.0.json'
     }
-    $schema = Get-Content -LiteralPath (Join-Path $ThemeLibraryPath $catalog.schema) -Raw -Encoding UTF8 | ConvertFrom-Json
+    $catalog = Get-Content -LiteralPath $bundlePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($catalog.schemaVersion -ne 1 -or !$catalog.themes.Count) { throw 'Unsupported or empty theme collection.' }
+    $requiredRoles = @(
+        'appBackground', 'navigationBackground', 'surface', 'alternateSurface', 'elevatedSurface',
+        'primaryText', 'secondaryText', 'navigationText', 'disabledText', 'decorativeBorder', 'controlBorder',
+        'selectedBorder', 'focusIndicator', 'primaryAction', 'onPrimaryAction', 'primaryHover', 'onPrimaryHover',
+        'primaryPressed', 'onPrimaryPressed', 'secondaryAction', 'onSecondaryAction', 'inputBackground', 'inputText',
+        'inputBorder', 'selectedBackground', 'selectedForeground', 'modalScrim', 'graphicAccent',
+        'successBackground', 'successForeground', 'warningBackground', 'warningForeground',
+        'errorBackground', 'errorForeground', 'informationBackground', 'informationForeground'
+    )
     $seenIds = @{}
-    $seenVariants = @{}
-    $palettes = @(foreach ($entry in $catalog.themes) {
-        $palette = Get-Content -LiteralPath (Join-Path $ThemeLibraryPath $entry.path) -Raw -Encoding UTF8 | ConvertFrom-Json
-        $variant = "$($palette.familyId)/$($palette.appearance)"
-        if ($entry.id -cne $palette.id -or $palette.id -cnotmatch $schema.properties.id.pattern -or
-            $palette.familyId -cnotmatch $schema.properties.familyId.pattern -or !$palette.name -or !$palette.description -or
-            $palette.schemaVersion -ne $catalog.schemaVersion -or $schema.properties.appearance.enum -cnotcontains $palette.appearance -or
-            $seenIds.ContainsKey($entry.id) -or $seenVariants.ContainsKey($variant)) { throw "Invalid theme entry: $($entry.id)" }
-        $seenIds[$entry.id] = $seenVariants[$variant] = $true
-        foreach ($role in $schema.properties.tokens.required) {
-            if ($palette.tokens.$role -cnotmatch $schema.properties.tokens.properties.$role.pattern) { throw "Invalid $role in $($entry.id)" }
+    foreach ($palette in $catalog.themes) {
+        if ($palette.id -cnotmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or $seenIds.ContainsKey($palette.id) -or
+            !$palette.name -or !$palette.description -or $palette.schemaVersion -ne 1 -or
+            @('light','dark') -cnotcontains $palette.appearance) { throw "Invalid theme entry: $($palette.id)" }
+        $seenIds[$palette.id] = $true
+        foreach ($key in 's1','s2','s3','s4','s5') {
+            if ($palette.swatches.$key -notmatch '^#[0-9a-f]{6}$') { throw "Invalid $key in $($palette.id)" }
         }
-        $palette
-    })
-    $bundle = @{ libraryVersion = $catalog.libraryVersion; schemaVersion = $catalog.schemaVersion; themes = $palettes }
-    [IO.File]::WriteAllText($bundlePath, ($bundle | ConvertTo-Json -Depth 8 -Compress))
+        foreach ($role in $requiredRoles) {
+            if ($palette.roles.$role -cnotmatch '^s[1-5]$') { throw "Invalid $role in $($palette.id)" }
+        }
+        $opacity = $palette.treatments.scrimOpacity
+        if ($null -eq $opacity -or $opacity -lt 0 -or $opacity -gt 1) { throw "Invalid scrim opacity in $($palette.id)" }
+    }
     $graphics.Clear([Drawing.SystemColors]::Highlight)
     $ink = [Drawing.SystemBrushes]::HighlightText
     $graphics.FillRectangle($ink, 10, 12, 28, 5)
@@ -83,5 +90,4 @@ finally {
     $graphics.Dispose()
     $bitmap.Dispose()
     if (Test-Path -LiteralPath $iconPath) { Remove-Item -LiteralPath $iconPath }
-    if (Test-Path -LiteralPath $bundlePath) { Remove-Item -LiteralPath $bundlePath }
 }

@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,7 +18,6 @@ namespace AnimeOrganizer
         private readonly UISettings settings = new UISettings();
         internal readonly ThemeLibrary Library;
         internal string SelectedId { get; private set; }
-        internal bool WindowsDark { get; private set; }
         internal event Action Changed;
         private object lastSettings;
         private ResourceDictionary activeResources;
@@ -69,12 +67,6 @@ namespace AnimeOrganizer
         internal string OppositeMode()
         {
             bool dark = !(bool)main.FindResource("DarkFrame");
-            var active = Library.Resolve(SelectedId, WindowsDark);
-            if (active != null)
-            {
-                var companion = Library.Resolve(ThemeLibrary.FamilyPrefix + active.Family, dark);
-                if (companion != null) return companion.Id;
-            }
             return dark ? ThemeLibrary.Dark : ThemeLibrary.Light;
         }
 
@@ -123,8 +115,7 @@ namespace AnimeOrganizer
         private void ApplyWindows(Color background, Color foreground, Color accent, Color lightAccent, Color darkAccent,
             bool contrast, double scale, bool advancedEffects, bool motion)
         {
-            WindowsDark = Luminance(background) < Luminance(foreground);
-            bool dark = WindowsDark;
+            bool dark = Luminance(background) < Luminance(foreground);
             var state = new { background, foreground, accent, lightAccent, darkAccent, contrast, SelectedId,
                 effects = advancedEffects && !contrast, scale, motion };
             var dictionaries = main.Resources.MergedDictionaries;
@@ -136,16 +127,15 @@ namespace AnimeOrganizer
             {
                 resources = CreateResources(foreground, background, accent, dark ? darkAccent : lightAccent, false);
             }
-            var palette = Library.Resolve(SelectedId, WindowsDark);
+            var palette = Library.Resolve(SelectedId);
             if (!contrast && palette != null)
             {
                 resources = CreatePaletteResources(palette);
-                var other = Library.Resolve(ThemeLibrary.FamilyPrefix + palette.Family, palette.Appearance != "dark");
-                resources["ModeAction"] = other == null
-                    ? "Switch to Windows " + (palette.Appearance == "dark" ? "light" : "dark") + " mode"
-                    : "Switch to " + other.Name;
+                resources["ModeAction"] = "Switch to Windows " + (palette.Appearance == "dark" ? "light" : "dark") + " mode";
             }
             foreach (string role in ThemePicker.SampleRoles) resources["Sample" + role] = windows[role];
+            var systemSwatches = new[] { "WindowSurface", "HeaderSurface", "Text", "Selection", "AccentDetail" };
+            for (int i = 0; i < systemSwatches.Length; i++) resources["Swatch" + (i + 1)] = windows[systemSwatches[i]];
             resources["AdvancedEffects"] = state.effects;
             resources["TextScale"] = state.scale;
             resources["ProgressMotion"] = state.motion;
@@ -241,14 +231,8 @@ namespace AnimeOrganizer
             Brush(r, variant, "AccentEdge");
             Brush(r, contrast ? bg : Blend(surface, fg, .035), "AlternateRow");
             Brush(r, contrast ? bg : Blend(surface, variant, .2), "OptionSelection", "StatusMove");
-            // Windows exposes no success/error pair through UISettings. Use the catalog's first matching
-            // variant for these two organizer-specific cues, and keep the system surfaces and accent.
-            var feedback = Library.Themes.FirstOrDefault(p => p.Appearance == (dark ? "dark" : "light"));
-            var positive = feedback == null ? fg : feedback.Colors["success"];
-            var negative = feedback == null ? fg : feedback.Colors["error"];
-            if (feedback == null) r["ContrastLabelVisibility"] = Visibility.Visible;
-            Brush(r, contrast ? bg : Blend(surface, positive, .28), "DuplicateRow", "StatusMoved");
-            Brush(r, contrast ? bg : Blend(surface, negative, .28), "ConflictRow", "StatusFailed");
+            Brush(r, contrast ? bg : DuplicateTint(surface, dark), "DuplicateRow", "StatusMoved");
+            Brush(r, contrast ? bg : ConflictTint(surface, dark), "ConflictRow", "StatusFailed");
             Brush(r, contrast ? bg : Blend(surface, variant, .14), "StatusReview");
             var tint = ink == Colors.Black ? Colors.White : Colors.Black;
             Brush(r, contrast ? accent : Blend(accent, tint, .1), "ActionHover");
@@ -257,8 +241,25 @@ namespace AnimeOrganizer
             r["AccentDetail"] = r["AccentEdge"];
             r["SecondaryInk"] = r["Muted"];
             r["SuccessText"] = r["WarningText"] = r["InfoText"] = r["Text"];
+            r["HeaderText"] = r["InputText"] = r["OptionText"] = r["Text"];
+            r["HeaderSecondaryText"] = r["Muted"];
+            r["HoverText"] = r["PressedText"] = r["SelectionText"];
+            r["ControlBorder"] = r["InputBorder"];
+            r["SelectedBorder"] = r["AccentEdge"];
+            r["HoverUnderline"] = r["PressedOutline"] = r["DisabledOutline"] = Visibility.Collapsed;
             r["ModalOverlay"] = Brushes.Transparent;
             return r;
+        }
+
+        // Duplicate and empty-folder rows keep their organizer-specific green and red cues.
+        private static Color DuplicateTint(Color surface, bool dark)
+        {
+            return Blend(surface, dark ? Colors.LightGreen : Colors.ForestGreen, .28);
+        }
+
+        private static Color ConflictTint(Color surface, bool dark)
+        {
+            return Blend(surface, dark ? Colors.LightCoral : Colors.Firebrick, .28);
         }
 
         internal static ResourceDictionary CreatePaletteResources(Palette p)
@@ -269,39 +270,53 @@ namespace AnimeOrganizer
             r["DarkFrame"] = dark;
             r["ContrastMode"] = false;
             r["CustomCaption"] = true;
-            r["ContrastLabelVisibility"] = Visibility.Collapsed;
+            // These palettes may share a color for multiple statuses. Keep their text cues visible.
+            r["ContrastLabelVisibility"] = Visibility.Visible;
             r["ModeGlyph"] = dark ? "\uE708" : "\uE706";
             r["CanSwitchMode"] = true;
-            Brush(r, c["background"], "WindowSurface", SystemColors.WindowBrushKey);
+            r["HoverUnderline"] = p.Effects.Hover == "underline" ? Visibility.Visible : Visibility.Collapsed;
+            r["PressedOutline"] = p.Effects.Pressed == "inset-outline" ? Visibility.Visible : Visibility.Collapsed;
+            r["DisabledOutline"] = p.Effects.Disabled == "dashed-border" ? Visibility.Visible : Visibility.Collapsed;
+            Brush(r, c["appBackground"], "WindowSurface", SystemColors.WindowBrushKey);
+            Brush(r, c["navigationBackground"], "HeaderSurface");
+            Brush(r, c["navigationText"], "HeaderText", "HeaderSecondaryText");
             Brush(r, c["surface"], "Surface", "StatusNeutral");
-            Brush(r, c["surfaceSecondary"], "InputSurface", "AlternateRow", "HeaderSurface", SystemColors.ScrollBarBrushKey);
-            Brush(r, c["surfaceElevated"], "ButtonSurface", "PopupSurface", SystemColors.MenuBrushKey, SystemColors.ControlBrushKey);
-            Brush(r, c["textPrimary"], "Text", "HeadingText", "ButtonText", "ArrowBrush", SystemColors.ControlTextBrushKey,
-                SystemColors.WindowTextBrushKey, SystemColors.MenuTextBrushKey, SystemColors.HighlightTextBrushKey,
-                SystemColors.InactiveSelectionHighlightTextBrushKey);
-            Brush(r, c["textSecondaryAccessible"], "Muted");
-            Brush(r, c["textSecondary"], "SecondaryInk");
-            Brush(r, c["textDisabled"], "DisabledText", SystemColors.GrayTextBrushKey);
-            Brush(r, c["border"], "SurfaceBorder", "GridLine");
-            Brush(r, c["borderStrong"], "InputBorder", SystemColors.ControlDarkBrushKey);
-            Brush(r, c["accentPrimary"], "Selection");
-            Brush(r, c["accentHover"], "ActionHover");
-            Brush(r, c["accentActive"], "ActionPressed");
-            Brush(r, c["accentForeground"], "SelectionText");
-            Brush(r, c["accentSecondary"], "AccentDetail");
-            Brush(r, c["focusRing"], "AccentEdge");
-            Brush(r, c["selectionBackground"], "OptionSelection", SystemColors.HighlightBrushKey,
+            Brush(r, c["alternateSurface"], "AlternateRow", SystemColors.ScrollBarBrushKey);
+            Brush(r, c["elevatedSurface"], "PopupSurface", SystemColors.MenuBrushKey);
+            Brush(r, c["primaryText"], "Text", "HeadingText", SystemColors.WindowTextBrushKey, SystemColors.MenuTextBrushKey);
+            Brush(r, c["secondaryText"], "Muted", "SecondaryInk");
+            Brush(r, c["disabledText"], "DisabledText", SystemColors.GrayTextBrushKey);
+            Brush(r, c["decorativeBorder"], "SurfaceBorder", "GridLine");
+            Brush(r, c["controlBorder"], "ControlBorder", SystemColors.ControlDarkBrushKey);
+            Brush(r, c["inputBorder"], "InputBorder");
+            Brush(r, c["inputBackground"], "InputSurface");
+            Brush(r, c["inputText"], "InputText", "ArrowBrush");
+            Brush(r, c["secondaryAction"], "ButtonSurface", SystemColors.ControlBrushKey);
+            Brush(r, c["onSecondaryAction"], "ButtonText", SystemColors.ControlTextBrushKey);
+            Brush(r, c["primaryAction"], "Selection");
+            Brush(r, c["onPrimaryAction"], "SelectionText");
+            Brush(r, c["primaryHover"], "ActionHover");
+            Brush(r, c["onPrimaryHover"], "HoverText");
+            Brush(r, c["primaryPressed"], "ActionPressed");
+            Brush(r, c["onPrimaryPressed"], "PressedText");
+            Brush(r, c["graphicAccent"], "AccentDetail");
+            Brush(r, c["focusIndicator"], "AccentEdge");
+            Brush(r, c["selectedBorder"], "SelectedBorder");
+            Brush(r, c["selectedBackground"], "OptionSelection", SystemColors.HighlightBrushKey,
                 SystemColors.InactiveSelectionHighlightBrushKey);
-            Brush(r, c["success"], "SuccessText");
-            Brush(r, c["warning"], "WarningText");
-            Brush(r, c["error"], "ErrorText", "ConflictText");
-            Brush(r, c["information"], "InfoText");
-            Brush(r, c["overlay"], "ModalOverlay");
-            // Tinted rows preserve the organizer's duplicate and conflict cues. Status ink uses an opaque surface.
-            Brush(r, Blend(c["surface"], c["success"], .16), "DuplicateRow");
-            Brush(r, Blend(c["surface"], c["error"], .16), "ConflictRow");
-            foreach (string key in new[] { "StatusMove", "StatusMoved", "StatusFailed", "StatusReview" })
-                r[key] = r["StatusNeutral"];
+            Brush(r, c["selectedForeground"], "OptionText", SystemColors.HighlightTextBrushKey,
+                SystemColors.InactiveSelectionHighlightTextBrushKey);
+            Brush(r, DuplicateTint(c["surface"], dark), "DuplicateRow");
+            Brush(r, ConflictTint(c["surface"], dark), "ConflictRow");
+            Brush(r, c["successBackground"], "StatusMoved");
+            Brush(r, c["successForeground"], "SuccessText");
+            Brush(r, c["warningBackground"], "StatusReview");
+            Brush(r, c["warningForeground"], "WarningText");
+            Brush(r, c["errorBackground"], "StatusFailed");
+            Brush(r, c["errorForeground"], "ErrorText", "ConflictText");
+            Brush(r, c["informationBackground"], "StatusMove");
+            Brush(r, c["informationForeground"], "InfoText");
+            Brush(r, c["modalScrim"], "ModalOverlay");
             return r;
         }
 
@@ -318,7 +333,7 @@ namespace AnimeOrganizer
             bool custom = Equals(window.TryFindResource("CustomCaption"), true);
             SetFrameColor(window, hwnd, 34, "SurfaceBorder", custom);
             SetFrameColor(window, hwnd, 35, "HeaderSurface", custom);
-            SetFrameColor(window, hwnd, 36, "Text", custom);
+            SetFrameColor(window, hwnd, 36, "HeaderText", custom);
             // Let DWM render the non-client backdrop when transparency effects are enabled.
             int backdrop = Equals(window.TryFindResource("AdvancedEffects"), true) ? 2 : 1;
             DwmSetWindowAttribute(hwnd, 38, ref backdrop, sizeof(int));
