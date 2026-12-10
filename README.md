@@ -38,7 +38,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-
 & '.\Video Library Organizer.exe'
 ```
 
-Build once after cloning and rebuild after source changes. The executable is a local build product. Keep it beside the versioned 64-bit `MediaInfo.dll` (26.10.0.0) and `MediaInfo.License.html`. The build embeds `Source/ThemeCatalog/modern-color-schemes-1.0.0.json` and runs offline. To build with another collection in the same format, pass its JSON file to `Source/Build.ps1 -ThemeLibraryPath`.
+Build once after cloning and rebuild after source changes. The executable is a local build product. Keep it beside the versioned 64-bit `MediaInfo.dll` (26.10.0.0) and `MediaInfo.License.html`. The build embeds `Source/ThemeCatalog/modern-color-schemes-2.0.0.json` and runs offline. To build with another collection in the same format, pass its JSON file to `Source/Build.ps1 -ThemeLibraryPath`.
 
 Open **Themes** to choose from the 22 Modern Color Schemes or select **System Default** to follow Windows. The picker previews each theme's five swatches. Choosing a theme applies it immediately and saves it for the next launch. A saved selection from the previous catalog falls back to System Default. Windows contrast themes take priority.
 

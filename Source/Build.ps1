@@ -22,10 +22,10 @@ $handle = [IntPtr]::Zero
 try {
     $bundlePath = (Get-Item -LiteralPath $ThemeLibraryPath).FullName
     if (Test-Path -LiteralPath $bundlePath -PathType Container) {
-        $bundlePath = Join-Path $bundlePath 'modern-color-schemes-1.0.0.json'
+        $bundlePath = Join-Path $bundlePath 'modern-color-schemes-2.0.0.json'
     }
     $catalog = Get-Content -LiteralPath $bundlePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($catalog.schemaVersion -ne 1 -or !$catalog.themes.Count) { throw 'Unsupported or empty theme collection.' }
+    if ($catalog.schemaVersion -notin 1,2 -or !$catalog.themes.Count) { throw 'Unsupported or empty theme collection.' }
     $requiredRoles = @(
         'appBackground', 'navigationBackground', 'surface', 'alternateSurface', 'elevatedSurface',
         'primaryText', 'secondaryText', 'navigationText', 'disabledText', 'decorativeBorder', 'controlBorder',
@@ -38,7 +38,7 @@ try {
     $seenIds = @{}
     foreach ($palette in $catalog.themes) {
         if ($palette.id -cnotmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or $seenIds.ContainsKey($palette.id) -or
-            !$palette.name -or !$palette.description -or $palette.schemaVersion -ne 1 -or
+            !$palette.name -or !$palette.description -or $palette.schemaVersion -ne $catalog.schemaVersion -or
             @('light','dark') -cnotcontains $palette.appearance) { throw "Invalid theme entry: $($palette.id)" }
         $seenIds[$palette.id] = $true
         foreach ($key in 's1','s2','s3','s4','s5') {

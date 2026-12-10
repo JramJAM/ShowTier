@@ -60,7 +60,7 @@ namespace AnimeOrganizer
                 var reader = new DataContractJsonSerializer(typeof(ThemeLibrary),
                     new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
                 var result = (ThemeLibrary)reader.ReadObject(stream);
-                if (result.SchemaVersion != 1) throw new InvalidDataException("Unsupported theme schema.");
+                if (result.SchemaVersion != 1 && result.SchemaVersion != 2) throw new InvalidDataException("Unsupported theme schema.");
                 return result;
             }
         }

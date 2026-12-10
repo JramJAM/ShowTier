@@ -7,8 +7,9 @@ $assembly = [Reflection.Assembly]::LoadFrom($exe)
 $instance = [Reflection.BindingFlags]'Instance, NonPublic'
 $reader = New-Object IO.StreamReader ($assembly.GetManifestResourceStream('ThemeLibrary.json'))
 try { $embedded = $reader.ReadToEnd() } finally { $reader.Dispose() }
-$source = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path (Split-Path $PSScriptRoot) 'Source/ThemeCatalog/modern-color-schemes-1.0.0.json')
+$source = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path (Split-Path $PSScriptRoot) 'Source/ThemeCatalog/modern-color-schemes-2.0.0.json')
 if ($source -cne $embedded) { throw 'The embedded collection differs from the bundled source file.' }
+if ($embedded -match '"sourceUrl"\s*:|https?://') { throw 'The embedded theme collection contains a source URL.' }
 $bundle = $source | ConvertFrom-Json
 $type = $assembly.GetType('AnimeOrganizer.MainWindow')
 $constructor = $type.GetConstructor($instance, $null, [Type[]]@([string]), $null)
