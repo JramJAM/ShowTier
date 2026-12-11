@@ -23,6 +23,8 @@ Use four spaces in C# and PowerShell and two spaces per nesting level in XAML. U
 
 ## Testing
 
+Always delete all temporary files and folders you create for testing, including those outside the repository. Clean up after every run, even if tests fail or are interrupted. Use `try`/`finally` in test scripts and verify cleanup before finishing. Preserve pre-existing files and user data.
+
 After building, run `powershell.exe -NoProfile -STA -File .\Tests\Test-Appearance.ps1` to check live Windows settings and exercise alternate appearances without changing desktop preferences. For library operations, smoke-test with disposable Gigas, High, and Low folders. Scan first, verify the preview, then apply moves to those fixtures.
 
 Run `powershell.exe -NoProfile -STA -File .\Tests\Test-ThemeLibrary.ps1` for the theme cards, semantic roles, dialog coverage, Windows-mode changes, and saved preference compatibility.
