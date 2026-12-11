@@ -233,33 +233,19 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid>
-              <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                      BorderThickness="1" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <ContentPresenter RecognizesAccessKey="True"/>
-                  <Border x:Name="Underline" Height="1" VerticalAlignment="Bottom" Background="{TemplateBinding Foreground}"
-                          IsHitTestVisible="False" Visibility="Collapsed"/>
-                </Grid>
-              </Border>
-              <Border x:Name="Inset" Margin="3" CornerRadius="3" BorderThickness="1" BorderBrush="{TemplateBinding Foreground}"
-                      IsHitTestVisible="False" Visibility="Collapsed"/>
-              <Rectangle x:Name="Dashes" Margin="1" RadiusX="4" RadiusY="4" Stroke="{DynamicResource DisabledText}"
-                         StrokeDashArray="3,2" IsHitTestVisible="False" Visibility="Collapsed"/>
-            </Grid>
+            <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="5" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
-                <Setter TargetName="Underline" Property="Visibility" Value="{DynamicResource HoverUnderline}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/><Setter TargetName="Chrome" Property="BorderThickness" Value="2"/></Trigger>
               <Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
-                <Setter TargetName="Inset" Property="Visibility" Value="{DynamicResource PressedOutline}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Underline" Property="Visibility" Value="Collapsed"/>
-                <Setter TargetName="Dashes" Property="Visibility" Value="{DynamicResource DisabledOutline}"/>
                 <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ButtonSurface}"/>
                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}"/><Setter Property="Cursor" Value="Arrow"/>
@@ -568,18 +554,8 @@
         <ProgressBar x:Name="BusyIndicator" Width="90" Height="4" Margin="12,0,0,0" DockPanel.Dock="Right"
                      Value="100" IsIndeterminate="{DynamicResource ProgressMotion}" Foreground="{DynamicResource Selection}"
                      Background="{DynamicResource InputSurface}" BorderBrush="{DynamicResource SurfaceBorder}" Visibility="Collapsed"/>
-        <Grid x:Name="FooterContent">
-          <!-- Keep the original status text measurement so the selector cannot resize the preview or move the footer. -->
-          <TextBlock Visibility="Hidden" FontSize="12" TextWrapping="Wrap" Text="{Binding Text, ElementName=StatusLine}"/>
-          <Canvas>
-            <DockPanel Width="{Binding ActualWidth, ElementName=FooterContent}" Height="{Binding ActualHeight, ElementName=FooterContent}">
-              <Button x:Name="ThemesButton" DockPanel.Dock="Right" Content="_Themes" Height="34" Padding="10,0" Margin="8,0,0,0"
-                      ToolTip="Choose an application theme" AutomationProperties.Name="Choose an application theme"/>
-              <TextBlock x:Name="StatusLine" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12"
-                         TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Ready"/>
-            </DockPanel>
-          </Canvas>
-        </Grid>
+        <TextBlock x:Name="StatusLine" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12"
+                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Ready"/>
       </DockPanel>
     </Grid>
   </Grid>

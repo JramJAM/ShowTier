@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -16,21 +15,17 @@ namespace AnimeOrganizer
     {
         private readonly Window main;
         private readonly UISettings settings = new UISettings();
-        internal readonly ThemeLibrary Library;
-        internal string SelectedId { get; private set; }
-        internal event Action Changed;
+        private bool? darkOverride;
         private object lastSettings;
         private ResourceDictionary activeResources;
         private bool pending;
         private bool closed;
 
-        internal SystemAppearance(Window main, ThemeLibrary library, string selected)
+        internal SystemAppearance(Window main, bool? darkMode)
         {
             this.main = main;
-            Library = library;
-            SelectedId = library.Normalize(selected);
             Attach(main);
-            ReadWindows();
+            SetMode(darkMode);
             settings.ColorValuesChanged += ColorsChanged;
             settings.AdvancedEffectsEnabledChanged += EffectsChanged;
             settings.TextScaleFactorChanged += ScaleChanged;
@@ -58,16 +53,10 @@ namespace AnimeOrganizer
             window.SourceInitialized += delegate { RefreshFrame(window); };
         }
 
-        internal void Select(string id)
+        internal void SetMode(bool? darkMode)
         {
-            SelectedId = Library.Normalize(id);
+            darkOverride = darkMode;
             ReadWindows();
-        }
-
-        internal string OppositeMode()
-        {
-            bool dark = !(bool)main.FindResource("DarkFrame");
-            return dark ? ThemeLibrary.Dark : ThemeLibrary.Light;
         }
 
         private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -115,27 +104,15 @@ namespace AnimeOrganizer
         private void ApplyWindows(Color background, Color foreground, Color accent, Color lightAccent, Color darkAccent,
             bool contrast, double scale, bool advancedEffects, bool motion)
         {
-            bool dark = Luminance(background) < Luminance(foreground);
-            var state = new { background, foreground, accent, lightAccent, darkAccent, contrast, SelectedId,
+            var state = new { background, foreground, accent, lightAccent, darkAccent, contrast, darkOverride,
                 effects = advancedEffects && !contrast, scale, motion };
             var dictionaries = main.Resources.MergedDictionaries;
             if (state.Equals(lastSettings) && dictionaries.Count > 0 && dictionaries[0] == activeResources) return;
-            var windows = CreateResources(background, foreground, accent, dark ? lightAccent : darkAccent, contrast);
-            var resources = windows;
-            if (!contrast && (SelectedId == ThemeLibrary.Dark || SelectedId == ThemeLibrary.Light) &&
-                (SelectedId == ThemeLibrary.Dark) != dark)
-            {
-                resources = CreateResources(foreground, background, accent, dark ? darkAccent : lightAccent, false);
-            }
-            var palette = Library.Resolve(SelectedId);
-            if (!contrast && palette != null)
-            {
-                resources = CreatePaletteResources(palette);
-                resources["ModeAction"] = "Switch to Windows " + (palette.Appearance == "dark" ? "light" : "dark") + " mode";
-            }
-            foreach (string role in ThemePicker.SampleRoles) resources["Sample" + role] = windows[role];
-            var systemSwatches = new[] { "WindowSurface", "HeaderSurface", "Text", "Selection", "AccentDetail" };
-            for (int i = 0; i < systemSwatches.Length; i++) resources["Swatch" + (i + 1)] = windows[systemSwatches[i]];
+            bool windowsDark = Luminance(background) < Luminance(foreground);
+            bool dark = contrast ? windowsDark : darkOverride ?? windowsDark;
+            bool invert = dark != windowsDark;
+            var resources = CreateResources(invert ? foreground : background, invert ? background : foreground,
+                accent, dark ? lightAccent : darkAccent, contrast);
             resources["AdvancedEffects"] = state.effects;
             resources["TextScale"] = state.scale;
             resources["ProgressMotion"] = state.motion;
@@ -145,7 +122,6 @@ namespace AnimeOrganizer
             if (dictionaries.Count == 0) dictionaries.Add(resources);
             else dictionaries[0] = resources;
             RefreshFrame(main);
-            if (Changed != null) Changed();
         }
 
         private static double Channel(byte value)
@@ -192,7 +168,6 @@ namespace AnimeOrganizer
             var r = new ResourceDictionary();
             bool dark = Luminance(bg) < Luminance(fg);
             r["DarkFrame"] = dark && !contrast;
-            r["ContrastMode"] = contrast;
             r["ContrastLabelVisibility"] = contrast ? Visibility.Visible : Visibility.Collapsed;
             if (contrast)
             {
@@ -238,16 +213,12 @@ namespace AnimeOrganizer
             Brush(r, contrast ? accent : Blend(accent, tint, .1), "ActionHover");
             Brush(r, contrast ? accent : Blend(accent, tint, .2), "ActionPressed");
             r["DisabledText"] = r[SystemColors.GrayTextBrushKey];
-            r["AccentDetail"] = r["AccentEdge"];
-            r["SecondaryInk"] = r["Muted"];
             r["SuccessText"] = r["WarningText"] = r["InfoText"] = r["Text"];
             r["HeaderText"] = r["InputText"] = r["OptionText"] = r["Text"];
             r["HeaderSecondaryText"] = r["Muted"];
             r["HoverText"] = r["PressedText"] = r["SelectionText"];
             r["ControlBorder"] = r["InputBorder"];
             r["SelectedBorder"] = r["AccentEdge"];
-            r["HoverUnderline"] = r["PressedOutline"] = r["DisabledOutline"] = Visibility.Collapsed;
-            r["ModalOverlay"] = Brushes.Transparent;
             return r;
         }
 
@@ -262,64 +233,6 @@ namespace AnimeOrganizer
             return Blend(surface, dark ? Colors.LightCoral : Colors.Firebrick, .28);
         }
 
-        internal static ResourceDictionary CreatePaletteResources(Palette p)
-        {
-            var c = p.Colors;
-            var r = new ResourceDictionary();
-            bool dark = p.Appearance == "dark";
-            r["DarkFrame"] = dark;
-            r["ContrastMode"] = false;
-            r["CustomCaption"] = true;
-            // These palettes may share a color for multiple statuses. Keep their text cues visible.
-            r["ContrastLabelVisibility"] = Visibility.Visible;
-            r["ModeGlyph"] = dark ? "\uE708" : "\uE706";
-            r["CanSwitchMode"] = true;
-            r["HoverUnderline"] = p.Effects.Hover == "underline" ? Visibility.Visible : Visibility.Collapsed;
-            r["PressedOutline"] = p.Effects.Pressed == "inset-outline" ? Visibility.Visible : Visibility.Collapsed;
-            r["DisabledOutline"] = p.Effects.Disabled == "dashed-border" ? Visibility.Visible : Visibility.Collapsed;
-            Brush(r, c["appBackground"], "WindowSurface", SystemColors.WindowBrushKey);
-            Brush(r, c["navigationBackground"], "HeaderSurface");
-            Brush(r, c["navigationText"], "HeaderText", "HeaderSecondaryText");
-            Brush(r, c["surface"], "Surface", "StatusNeutral");
-            Brush(r, c["alternateSurface"], "AlternateRow", SystemColors.ScrollBarBrushKey);
-            Brush(r, c["elevatedSurface"], "PopupSurface", SystemColors.MenuBrushKey);
-            Brush(r, c["primaryText"], "Text", "HeadingText", SystemColors.WindowTextBrushKey, SystemColors.MenuTextBrushKey);
-            Brush(r, c["secondaryText"], "Muted", "SecondaryInk");
-            Brush(r, c["disabledText"], "DisabledText", SystemColors.GrayTextBrushKey);
-            Brush(r, c["decorativeBorder"], "SurfaceBorder", "GridLine");
-            Brush(r, c["controlBorder"], "ControlBorder", SystemColors.ControlDarkBrushKey);
-            Brush(r, c["inputBorder"], "InputBorder");
-            Brush(r, c["inputBackground"], "InputSurface");
-            Brush(r, c["inputText"], "InputText", "ArrowBrush");
-            Brush(r, c["secondaryAction"], "ButtonSurface", SystemColors.ControlBrushKey);
-            Brush(r, c["onSecondaryAction"], "ButtonText", SystemColors.ControlTextBrushKey);
-            Brush(r, c["primaryAction"], "Selection");
-            Brush(r, c["onPrimaryAction"], "SelectionText");
-            Brush(r, c["primaryHover"], "ActionHover");
-            Brush(r, c["onPrimaryHover"], "HoverText");
-            Brush(r, c["primaryPressed"], "ActionPressed");
-            Brush(r, c["onPrimaryPressed"], "PressedText");
-            Brush(r, c["graphicAccent"], "AccentDetail");
-            Brush(r, c["focusIndicator"], "AccentEdge");
-            Brush(r, c["selectedBorder"], "SelectedBorder");
-            Brush(r, c["selectedBackground"], "OptionSelection", SystemColors.HighlightBrushKey,
-                SystemColors.InactiveSelectionHighlightBrushKey);
-            Brush(r, c["selectedForeground"], "OptionText", SystemColors.HighlightTextBrushKey,
-                SystemColors.InactiveSelectionHighlightTextBrushKey);
-            Brush(r, DuplicateTint(c["surface"], dark), "DuplicateRow");
-            Brush(r, ConflictTint(c["surface"], dark), "ConflictRow");
-            Brush(r, c["successBackground"], "StatusMoved");
-            Brush(r, c["successForeground"], "SuccessText");
-            Brush(r, c["warningBackground"], "StatusReview");
-            Brush(r, c["warningForeground"], "WarningText");
-            Brush(r, c["errorBackground"], "StatusFailed");
-            Brush(r, c["errorForeground"], "ErrorText", "ConflictText");
-            Brush(r, c["informationBackground"], "StatusMove");
-            Brush(r, c["informationForeground"], "InfoText");
-            Brush(r, c["modalScrim"], "ModalOverlay");
-            return r;
-        }
-
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int bytes);
 
@@ -330,51 +243,11 @@ namespace AnimeOrganizer
             int dark = Equals(window.TryFindResource("DarkFrame"), true) ? 1 : 0;
             if (DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int)) != 0)
                 DwmSetWindowAttribute(hwnd, 19, ref dark, sizeof(int));
-            bool custom = Equals(window.TryFindResource("CustomCaption"), true);
-            SetFrameColor(window, hwnd, 34, "SurfaceBorder", custom);
-            SetFrameColor(window, hwnd, 35, "HeaderSurface", custom);
-            SetFrameColor(window, hwnd, 36, "HeaderText", custom);
             // Let DWM render the non-client backdrop when transparency effects are enabled.
             int backdrop = Equals(window.TryFindResource("AdvancedEffects"), true) ? 2 : 1;
             DwmSetWindowAttribute(hwnd, 38, ref backdrop, sizeof(int));
             ScaleContent(window, (double)window.FindResource("TextScale"));
             foreach (Window dialog in window.OwnedWindows) RefreshFrame(dialog);
-        }
-
-        private static void SetFrameColor(Window window, IntPtr hwnd, int attribute, string role, bool custom)
-        {
-            int value = -1; // DWMWA_COLOR_DEFAULT restores Windows non-client rendering.
-            if (custom)
-            {
-                var c = ((SolidColorBrush)window.FindResource(role)).Color;
-                value = c.R | (c.G << 8) | (c.B << 16);
-            }
-            DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
-        }
-
-        private sealed class ModalShade : Adorner
-        {
-            private static readonly DependencyProperty FillProperty = DependencyProperty.Register("Fill",
-                typeof(Brush), typeof(ModalShade), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-            internal ModalShade(UIElement body) : base(body)
-            {
-                IsHitTestVisible = false;
-                SetResourceReference(FillProperty, "ModalOverlay");
-            }
-            protected override void OnRender(DrawingContext context)
-            {
-                context.DrawRectangle((Brush)GetValue(FillProperty), null, new Rect(AdornedElement.RenderSize));
-            }
-        }
-
-        internal static bool? ShowModal(Window dialog)
-        {
-            var body = dialog.Owner.Content as UIElement;
-            var layer = body == null ? null : AdornerLayer.GetAdornerLayer(body);
-            var shade = layer == null ? null : new ModalShade(body);
-            if (layer != null) layer.Add(shade);
-            try { return dialog.ShowDialog(); }
-            finally { if (layer != null) layer.Remove(shade); }
         }
 
         private static void ScaleContent(Window window, double scale)

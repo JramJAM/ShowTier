@@ -13,15 +13,14 @@ public static class AppearanceNotification {
 $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'Video Library Organizer.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
 $theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
-$flags = [Reflection.BindingFlags]'Static, NonPublic'
 $instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'
-$colors = $theme.GetMethod('CreateResources', $instanceFlags)
-$frame = $theme.GetMethod('RefreshFrame', $flags)
+$apply = $theme.GetMethod('ApplyWindows', $instanceFlags)
 $system = [Windows.UI.ViewManagement.UISettings,Windows.UI.ViewManagement,ContentType=WindowsRuntime]::new()
 $app = New-Object Windows.Application
 if (!$VerifySavedMode) {
     $AppearancePath = Join-Path ([IO.Path]::GetTempPath()) ("organizer-appearance-{0}.json" -f [Guid]::NewGuid())
 }
+$assembly.GetType('AnimeOrganizer.Settings').GetField('FilePath').SetValue($null, (Join-Path "$AppearancePath.data" 'presets.json'))
 $constructor = $assembly.GetType('AnimeOrganizer.MainWindow').GetConstructor(
     [Reflection.BindingFlags]'NonPublic, Instance', $null, [Type[]]@([string]), $null)
 $controller = $constructor.Invoke(@($AppearancePath))
@@ -39,7 +38,28 @@ function Pump {
     $main.UpdateLayout()
 }
 
+function CheckModal($title, [scriptblock]$open) {
+    $result = @{ Error = $null; Opened = $false }
+    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+        $window = $main.OwnedWindows | Where-Object { $_.IsVisible -and $_ -ne $dialog } | Select-Object -Last 1
+        try {
+            Assert ($window.Title -eq $title) "expected $title, opened $($window.Title)"
+            $result.Opened = $true
+            Assert ($window.Background.Color -eq $main.Background.Color) "$title background"
+            Assert ($window.Foreground.Color -eq $main.Foreground.Color) "$title foreground"
+        } catch { $result.Error = $_ } finally { if ($window) { $window.Close() } }
+    })
+    & $open
+    if ($result.Error) { throw $result.Error }
+    Assert $result.Opened "$title opened"
+}
+
 $button = $main.FindName('AppearanceButton')
+$follow = $button.ContextMenu.Items[0]
+function CheckRestart($mode) {
+    & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File $PSCommandPath -VerifySavedMode $mode -AppearancePath $AppearancePath
+    Assert ($LASTEXITCODE -eq 0) "fresh process restored $mode mode"
+}
 function AssertMode([bool]$dark) {
     $glyph = if ($dark) { [char]0xe708 } else { [char]0xe706 }
     $action = if ($dark) { 'Switch to light mode' } else { 'Switch to dark mode' }
@@ -53,13 +73,21 @@ if ($VerifySavedMode) {
     try {
         $main.Show()
         Pump
-        AssertMode ($VerifySavedMode -eq 'Dark')
+        if ($VerifySavedMode -eq 'Windows') {
+            Assert (!$follow.IsEnabled) 'no manual override'
+            AssertMode ($system.GetColorValue('Background').R -lt $system.GetColorValue('Foreground').R)
+        } else {
+            Assert $follow.IsEnabled 'manual override restored'
+            AssertMode ($VerifySavedMode -eq 'Dark')
+        }
     } finally { $main.Close() }
     return
 }
 
 try {
     $main.Show()
+    Assert (!$main.FindName('ThemesButton')) 'only the mode toggle remains'
+    Assert (!($assembly.GetManifestResourceNames() -match 'Theme')) 'no bundled picker or catalog'
     $review = $assembly.GetType('AnimeOrganizer.ReviewWindows')
     $table = $review.GetMethod('Table').Invoke($null, @('Comparison'))
     $dialog = $review.GetMethod('Dialog').Invoke($null, @($main, 'Comparison', $table, 800, 500))
@@ -91,14 +119,11 @@ try {
         @('Contrast and enlarged text', 'Black', 'White', 'Gold', 'PaleGoldenrod', $true, 1.5)
     )) {
         $name, $background, $foreground, $accent, $variant, $contrast, $scale = $case
-        $resources = $colors.Invoke($appearance, @([Windows.Media.Color]$background, [Windows.Media.Color]$foreground,
-            [Windows.Media.Color]$accent, [Windows.Media.Color]$variant, $contrast))
-        $resources['AdvancedEffects'] = $false
-        $resources['ProgressMotion'] = $false
-        $resources['TextScale'] = $scale
-        $main.Resources.MergedDictionaries[0] = $resources
-        $frame.Invoke($null, @($main))
+        $apply.Invoke($appearance, @([Windows.Media.Color]$background, [Windows.Media.Color]$foreground,
+            [Windows.Media.Color]$accent, [Windows.Media.Color]$variant, [Windows.Media.Color]$variant,
+            $contrast, $scale, $false, $false))
         Pump
+        $resources = $main.Resources.MergedDictionaries[0]
         $expectedWindow = if ($contrast) { [Windows.SystemColors]::WindowColor } else { [Windows.Media.Color]$background }
         $expectedAccent = if ($contrast) { [Windows.SystemColors]::HighlightColor } else { [Windows.Media.Color]$accent }
         Assert ($resources['WindowSurface'].Color -eq $expectedWindow) "$name system background"
@@ -137,6 +162,24 @@ try {
     Assert ($main.FindResource('TextScale') -eq $system.TextScaleFactor) 'Windows text scale'
     Assert ($main.FindResource('AdvancedEffects') -eq ($system.AdvancedEffectsEnabled -and ![Windows.SystemParameters]::HighContrast)) 'Windows transparency preference'
     Write-Output 'Passed live Windows settings notification, transparency and text scale'
+    CheckModal 'Save library preset' { [void]$controller.GetType().GetMethod('PromptName',$instanceFlags).Invoke($controller,@('Test')) }
+    CheckModal 'Move history' { $main.FindName('HistoryButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
+    CheckModal 'Confirmation' { [void]$review.GetMethod('Prompt',[Reflection.BindingFlags]'Static, NonPublic').Invoke(
+        $null,@($main,'Test message','Confirmation',$true)) }
+    $rowType = $assembly.GetType('AnimeOrganizer.Row')
+    $row = [Activator]::CreateInstance($rowType,$true)
+    $row.Show = 'Test show'
+    $criteria = $assembly.GetType('AnimeOrganizer.TierCriteria').GetField('DefaultSize').GetValue($null)
+    $mode = [Enum]::ToObject($assembly.GetType('AnimeOrganizer.SortingMode'),0)
+    CheckModal 'Scan decision' { $review.GetMethod('Explain').Invoke($null,@($main,$row,$mode,$criteria)) }
+    $compare = $assembly.GetType('AnimeOrganizer.ComparisonWindow').GetConstructors()[0]
+    $rows = [Array]::CreateInstance($rowType,0)
+    foreach ($merge in $false,$true) {
+        $comparison = $compare.Invoke(@($main,$row,$rows,$null,$merge))
+        $title = if ($merge) { 'Preview duplicate merge' } else { 'Compare show folders' }
+        CheckModal $title { $comparison.Show() }
+    }
+    Write-Output 'Passed preset, history, confirmation, decision and comparison dialogs'
     if (![Windows.SystemParameters]::HighContrast) {
         $nativeBackground = $system.GetColorValue('Background')
         $dark = $nativeBackground.R -lt $system.GetColorValue('Foreground').R
@@ -156,10 +199,22 @@ try {
             Assert ($dialog.Background.Color -eq $main.Background.Color) 'open dialog follows toggle'
             Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'toggle keeps Windows accent'
             $mode = if ($dark) { 'Dark' } else { 'Light' }
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $PSCommandPath -VerifySavedMode $mode -AppearancePath $AppearancePath
-            Assert ($LASTEXITCODE -eq 0) "fresh process restored $mode mode"
+            CheckRestart $mode
             Write-Output "Passed $mode mode toggle and restart"
         }
+        $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        Assert $follow.IsEnabled 'can return to Windows mode'
+        $follow.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+        Pump
+        AssertMode $dark
+        CheckRestart 'Windows'
+        [IO.File]::WriteAllText($AppearancePath, '"concrete-sage"')
+        CheckRestart 'Windows'
+        [IO.File]::WriteAllText($AppearancePath, 'true')
+        CheckRestart 'Dark'
+        [IO.File]::WriteAllText($AppearancePath, 'false')
+        CheckRestart 'Light'
+        Write-Output 'Passed Follow Windows, retired selection fallback and legacy light/dark preferences'
     }
 } finally {
     if ($dialog) { $dialog.Close() }

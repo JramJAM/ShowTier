@@ -41,7 +41,7 @@ namespace AnimeOrganizer
             dismiss.Click += delegate { dialog.DialogResult = false; };
             buttons.Children.Add(dismiss);
             dialog.Loaded += delegate { dismiss.Focus(); };
-            return SystemAppearance.ShowModal(dialog) == true;
+            return dialog.ShowDialog() == true;
         }
 
         public static void Explain(Window owner, Row row, SortingMode mode, TierCriteria criteria)
@@ -77,7 +77,7 @@ namespace AnimeOrganizer
             Column(grid, "Decision", "Outcome", 175);
             grid.ItemsSource = row.EpisodeResults;
             body.Children.Add(grid);
-            SystemAppearance.ShowModal(dialog);
+            dialog.ShowDialog();
         }
 
         public static Window Dialog(Window owner, string title, UIElement body, int width, int height)
@@ -224,7 +224,7 @@ namespace AnimeOrganizer
             };
         }
 
-        public void Show() { SystemAppearance.ShowModal(window); }
+        public void Show() { window.ShowDialog(); }
 
         private static StackPanel Side(string title, string path, out TextBlock summary)
         {

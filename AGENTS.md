@@ -5,7 +5,7 @@
 Video Library Organizer is a Windows desktop app built with WPF and .NET Framework 4.8. All source files are in `Source/`.
 
 - `App.cs` handles startup, window events, and scan and move progress. `MainWindow.xaml` defines the interface and result row styles.
-- `SystemAppearance.cs` maps Windows appearance and Modern Color Schemes roles to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service. `ThemeLibrary.cs` resolves theme IDs and swatch references. `ThemePicker.xaml` and `ThemePicker.cs` implement the Appearance dialog.
+- `SystemAppearance.cs` maps Windows colors, light and dark mode, and accessibility settings to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service.
 - `Organizer.cs` owns presets, episode classification, scan results, and folder moves. `WindowsPath.cs` handles Windows path resolution and alternate data streams.
 - `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. Keep `MediaInfo.dll` and `MediaInfo.License.html` beside the executable.
 - `Build.ps1` generates the icon, embeds it and the XAML, and writes `Video Library Organizer.exe` to the repository root.
@@ -14,7 +14,7 @@ Video Library Organizer is a Windows desktop app built with WPF and .NET Framewo
 
 Run these commands from the repository root in PowerShell on 64-bit Windows. Close the app before rebuilding so the compiler can replace the executable.
 
-- `& '.\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler and embeds the Modern Color Schemes JSON from `Source/ThemeCatalog/`. Use `-ThemeLibraryPath` to build with another collection file in the same format. The executable runs independently of that folder.
+- `& '.\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler.
 - `& '.\Video Library Organizer.exe'` launches the built app. You can also double-click it in Explorer.
 
 ## Coding Style
@@ -25,9 +25,7 @@ Use four spaces in C# and PowerShell and two spaces per nesting level in XAML. U
 
 Always delete all temporary files and folders you create for testing, including those outside the repository. Clean up after every run, even if tests fail or are interrupted. Use `try`/`finally` in test scripts and verify cleanup before finishing. Preserve pre-existing files and user data.
 
-After building, run `powershell.exe -NoProfile -STA -File .\Tests\Test-Appearance.ps1` to check live Windows settings and exercise alternate appearances without changing desktop preferences. For library operations, smoke-test with disposable Gigas, High, and Low folders. Scan first, verify the preview, then apply moves to those fixtures.
-
-Run `powershell.exe -NoProfile -STA -File .\Tests\Test-ThemeLibrary.ps1` for the theme cards, semantic roles, dialog coverage, Windows-mode changes, and saved preference compatibility.
+After building, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Appearance.ps1` to check live Windows settings, light and dark mode, dialogs and saved choices without changing desktop preferences. For library operations, smoke-test with disposable Gigas, High, and Low folders. Scan first, verify the preview, then apply moves to those fixtures.
 
 - For classification changes, check that shared cutoffs go to the higher tier. Check overlaps, half-episode thresholds, ties, and excluded supplements. For bitrate tests, use valid media and an unreadable file.
 - For result display changes, check duplicate names and empty folders. Empty duplicates should appear red.
@@ -40,7 +38,7 @@ Use a short imperative subject such as `Highlight empty show folders`. In pull r
 
 ## Windows appearance
 
-Use Windows Personalization as the default source of light/dark mode, accent variants, typography, transparency and accessibility settings. Follow Windows 11 Fluent Design and prefer native controls. Use dynamic WPF resources and the existing appearance service for live changes across all windows, title bars, menus, dialogs, inputs and scrollbars. Preserve the explicitly requested theme picker. Additional independent appearance settings require an explicit request.
+Use Windows Personalization as the default source of light/dark mode, accent variants, typography, transparency and accessibility settings. Follow Windows 11 Fluent Design and prefer native controls. Use dynamic WPF resources and the existing appearance service for live changes across all windows, title bars, menus, dialogs, inputs and scrollbars. Preserve the light/dark toggle and its Follow Windows command. Additional independent appearance settings require an explicit request.
 
 ## Automatic Git synchronization for Codex
 

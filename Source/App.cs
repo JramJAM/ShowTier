@@ -102,27 +102,23 @@ namespace AnimeOrganizer
             using (var stream = assembly.GetManifestResourceStream("MainWindow.xaml"))
                 Window = (Window)XamlReader.Load(stream);
             string startup = "Ready";
-            string savedTheme = ThemeLibrary.SystemDefault;
+            bool? darkMode = null;
             try
             {
                 if (File.Exists(appearancePath))
                 {
                     object saved = LocalData.Read<object>(appearancePath);
-                    savedTheme = saved is bool ? ((bool)saved ? ThemeLibrary.Dark : ThemeLibrary.Light) : saved as string;
+                    // Older versions saved a Boolean. Unrecognized selections follow Windows.
+                    if (saved is bool) darkMode = (bool)saved;
+                    else if (Equals(saved, "system:dark")) darkMode = true;
+                    else if (Equals(saved, "system:light")) darkMode = false;
                 }
             }
             catch (Exception ex)
             {
                 startup = "Saved appearance could not be read. " + ex.Message;
             }
-            ThemeLibrary library;
-            try { library = ThemeLibrary.Load(); }
-            catch (Exception ex)
-            {
-                library = ThemeLibrary.Empty();
-                startup = "The bundled themes could not be read. " + ex.GetBaseException().Message;
-            }
-            appearance = new SystemAppearance(Window, library, savedTheme);
+            appearance = new SystemAppearance(Window, darkMode);
             if (Application.Current != null) Application.Current.Resources = Window.Resources;
             Window.TaskbarItemInfo = new TaskbarItemInfo();
             Window.Height = Math.Max(Window.MinHeight, Math.Min(Window.Height, SystemParameters.WorkArea.Height));
@@ -150,17 +146,19 @@ namespace AnimeOrganizer
             details = Find<TextBox>("Details");
             status = Find<TextBlock>("StatusLine");
             summary = Find<TextBlock>("Summary");
-            Action<string> selectTheme = delegate(string id)
+            var modeButton = Find<Button>("AppearanceButton");
+            var followWindows = new MenuItem { Header = "_Follow Windows", IsEnabled = darkMode.HasValue };
+            modeButton.ContextMenu = new ContextMenu { Resources = Window.Resources };
+            modeButton.ContextMenu.Items.Add(followWindows);
+            Action<bool?> setMode = delegate(bool? dark)
             {
-                appearance.Select(id);
-                try { LocalData.Write(appearancePath, appearance.SelectedId); }
+                appearance.SetMode(dark);
+                followWindows.IsEnabled = dark.HasValue;
+                try { LocalData.Write(appearancePath, !dark.HasValue ? "system:default" : dark.Value ? "system:dark" : "system:light"); }
                 catch (Exception ex) { SetStatus("Could not save the appearance for next time. " + ex.Message); }
             };
-            Find<Button>("AppearanceButton").Click += delegate { selectTheme(appearance.OppositeMode()); };
-            Find<Button>("ThemesButton").Click += delegate
-            {
-                SystemAppearance.ShowModal(ThemePicker.Create(Window, appearance, selectTheme));
-            };
+            modeButton.Click += delegate { setMode(!(bool)Window.FindResource("DarkFrame")); };
+            followWindows.Click += delegate { setMode(null); };
             try { settings = Settings.Load(); }
             catch (Exception ex)
             {
@@ -450,7 +448,7 @@ namespace AnimeOrganizer
             name.TextChanged += delegate { confirm.IsEnabled = !string.IsNullOrWhiteSpace(name.Text); };
             confirm.Click += delegate { dialog.DialogResult = true; };
             dialog.Loaded += delegate { name.Focus(); name.SelectAll(); };
-            return SystemAppearance.ShowModal(dialog) == true ? name.Text : null;
+            return dialog.ShowDialog() == true ? name.Text : null;
         }
 
         private void DeletePreset()

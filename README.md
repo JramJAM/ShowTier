@@ -33,14 +33,13 @@ From the repository root, close any running instance from this checkout, then ru
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Source\Build.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Appearance.ps1
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-ThemeLibrary.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Staging.ps1
 & '.\Video Library Organizer.exe'
 ```
 
-Build once after cloning and rebuild after source changes. The executable is a local build product. Keep it beside the versioned 64-bit `MediaInfo.dll` (26.10.0.0) and `MediaInfo.License.html`. The build embeds `Source/ThemeCatalog/modern-color-schemes-2.0.0.json` and runs offline. To build with another collection in the same format, pass its JSON file to `Source/Build.ps1 -ThemeLibraryPath`.
+Build once after cloning and rebuild after source changes. The executable is a local build product. Keep it beside the versioned 64-bit `MediaInfo.dll` (26.10.0.0) and `MediaInfo.License.html`.
 
-Open **Themes** to choose from the 22 Modern Color Schemes or select **System Default** to follow Windows. The picker previews each theme's five swatches. Choosing a theme applies it immediately and saves it for the next launch. A saved selection from the previous catalog falls back to System Default. Windows contrast themes take priority.
+The organizer follows Windows by default. Click the sun or moon button in the bottom-right corner to switch between light and dark mode. The app remembers your choice across restarts. To resume automatic switching, right-click the same button and select **Follow Windows**. Windows accent colors and accessibility settings apply in both modes. Windows contrast themes take priority.
 
 ## Local configuration and data
 

@@ -86,7 +86,7 @@ namespace AnimeOrganizer
 
         public bool Show()
         {
-            SystemAppearance.ShowModal(window);
+            window.ShowDialog();
             return attemptedUndo;
         }
 
