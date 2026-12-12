@@ -1,56 +1,109 @@
-# JAM Video Library Sorter
+# Video Library Organizer
 
-Video Library Organizer is a Windows desktop app for sorting show folders into Gigas, High and Low libraries by episode size or bitrate. It previews proposed moves, lets you choose which moves to apply, and records them for undo.
+## Overview
 
-The private GitHub repository is [JramJAM/JAM-Video-Library-Sorter](https://github.com/JramJAM/JAM-Video-Library-Sorter). Use `master` to continue the same line of development across computers.
+Video Library Organizer sorts TV shows into three libraries based on the size or bitrate of individual episodes. It scans your existing collection and can include new shows from an optional **Staging** folder.
 
-## Set up another Windows computer
+**Scanning leaves your files in place.** You review the proposed moves and choose which ones to confirm. Each show moves as a whole folder, including seasons, subtitles, artwork and extras. You can undo eligible moves from **Move history**.
 
-1. Install Git for Windows, GitHub CLI and Codex. For building and running, use 64-bit Windows with Windows PowerShell 5.1, .NET Framework 4.8 or 4.8.1, WPF and the Windows system WinMetadata files. The build uses the 64-bit Framework compiler included with this setup.
-2. In PowerShell, sign in to a GitHub account with access to the private repository. Choose GitHub.com, HTTPS and browser authentication. Clone once per computer into a folder of your choice.
+## System Requirements
+
+- A 64-bit Windows PC with Windows PowerShell 5.1 and .NET Framework 4.8 or 4.8.1. The steps below were tested on Windows 11.
+- Access to the [JAM Video Library Sorter repository](https://github.com/JramJAM/JAM-Video-Library-Sorter) to download the app.
+- Read access to scan your folders and permission to move files between them.
+
+## Installation
+
+The download includes a script that creates the Windows app. Run it once for each version you download.
+
+1. Sign in to GitHub, open the repository and select **Code → Download ZIP**.
+2. In File Explorer, right-click the ZIP file and select **Extract All**. Choose a folder where you can save files.
+3. Open the extracted folder that contains `Source` and `MediaInfo.dll`.
+4. Click the File Explorer address bar, type `powershell` and press **Enter**.
+5. Paste this command into PowerShell and press **Enter**.
 
    ```powershell
-   gh auth login --hostname github.com --git-protocol https --web
-   gh auth setup-git --hostname github.com
-   gh repo clone JramJAM/JAM-Video-Library-Sorter
-   Set-Location JAM-Video-Library-Sorter
+   powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Source\Build.ps1
    ```
 
-3. Configure a local commit identity if needed. These commands use the signed-in account's public login and GitHub-provided no-reply address.
+6. When the command finishes, look for `Video Library Organizer.exe` in the folder from step 3. Keep `MediaInfo.dll` and `MediaInfo.License.html` beside it.
 
-   ```powershell
-   $account = gh api user | ConvertFrom-Json
-   git config --local user.name $account.login
-   git config --local user.email "$($account.id)+$($account.login)@users.noreply.github.com"
-   ```
+## Getting Started
 
-4. Open the cloned folder as the project in Codex. Subsequent development requests use the synchronization instructions in [AGENTS.md](AGENTS.md).
+1. Double-click `Video Library Organizer.exe`.
+2. Under **Library locations**, use **Browse…** to choose an existing folder for each of **Gigas**, **High** and **Low**. Create empty folders in File Explorer if needed. The folders can have any names, but they must be separate. None can be inside another.
+3. For incoming shows, choose a fourth, separate folder for **Staging**. The app can move shows out of Staging. Leave it blank to scan just the three libraries.
+4. Put each show in its own folder directly inside a library or Staging. The app looks inside season folders and skips loose videos at the top level.
+5. Leave **Sort by** set to **File size** for your first scan. Select **Save preset…**, enter a name and select **Save**.
+6. Select **Scan library**. Look under **Move preview** to see the current and proposed locations for each show.
 
-## Build, test and run
+This example appears as one show with two main episodes. The trailer travels with the show but does not affect the decision.
 
-From the repository root, close any running instance from this checkout, then run the following in PowerShell.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Source\Build.ps1
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Appearance.ps1
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Staging.ps1
-& '.\Video Library Organizer.exe'
+```text
+Staging
+└── Example Show
+    ├── Season 01
+    │   ├── Episode 01.mkv
+    │   └── Episode 02.mkv
+    └── Extras
+        └── Trailer.mp4
 ```
 
-Build once after cloning and rebuild after source changes. The executable is a local build product. Keep it beside the versioned 64-bit `MediaInfo.dll` (26.10.0.0) and `MediaInfo.License.html`.
+## How to Use
 
-The organizer follows Windows by default. Click the sun or moon button in the bottom-right corner to switch between light and dark mode. The app remembers your choice across restarts. To resume automatic switching, right-click the same button and select **Follow Windows**. Windows accent colors and accessibility settings apply in both modes. Windows contrast themes take priority.
+### Choose how shows are sorted
 
-## Local configuration and data
+Use **Sort by** to choose **File size** in decimal gigabytes (GB) or **Bitrate** in megabits per second (Mbps). Bitrate uses the whole file, including audio, and its running time.
 
-On first launch, browse to three distinct, existing Gigas, High and Low folders. Optionally choose a separate **Staging** folder for incoming shows, then use **Save preset**. Leave Staging blank to scan just the three libraries. Drive letters and network shares can differ between machines.
+| Library | Default file size per episode | Default bitrate per episode |
+| --- | --- | --- |
+| Gigas | 4 GB or more | 40 Mbps or more |
+| High | 2 GB to under 4 GB | 20 Mbps to under 40 Mbps |
+| Low | Under 2 GB | Under 20 Mbps |
 
-Put each incoming show in its own subfolder of Staging. **Scan library** previews its destination using the same episode size or bitrate rules as the three libraries. **Apply moves** moves checked show folders into Gigas, High or Low, including their extras. Staging empties when all its shows have been moved. Unchecked shows and shows needing review stay there. Undoing a staged move returns the show to Staging.
+A library qualifies when **at least half** of the main episodes fit its range. For example, if six of ten episodes are 3 GB each and the other four are 1 GB each, the show qualifies for **High**.
 
-Library media stays in the folders you select. Each Windows account stores its presets and tier paths (`presets.json`), appearance choice (`appearance.json`), duration cache (`episode-durations-v1.json`) and move/undo records (`MoveHistory\`) under `%LOCALAPPDATA%\Intelligent Anime Library Organizer\`. Git synchronization covers the project source and build inputs. Configure library locations separately on each computer and use the originating computer for its move history. GitHub credentials stay in that computer's credential store.
+- If two libraries tie, the show stays in its current library if it qualifies. Other ties, including ties in Staging, go to **Review**. The same applies if no library qualifies.
+- Edit the limits beside each library to change the ranges. A shared cutoff goes to the higher library. Ranges cannot overlap. Episodes in a gap count toward the total without qualifying for any library.
+- **Parallel shows** controls how many shows the app scans at once. Choose 1 to 5. The default is 4.
 
-## Working across computers
+### Review and apply moves
 
-At the start of a development task Codex checks the working tree and private remote, fetches, and fast-forwards when safe. It reviews and commits validated changes, pushes them, and verifies the local and remote revisions match. Wait for the verified commit before switching computers. Synchronization runs during Codex tasks. Uncommitted edits and commits awaiting a successful push are available only in their original checkout.
+> **Checked shows hidden by a filter still move.** Both **Select all moves** and **Clear checks** affect the full list.
 
-If a connection or sign-in fails, Codex keeps local commits and retries during the next task. If the branches have diverged or incoming files would collide with local work, Codex preserves both sides and reports the revisions or files that need attention.
+1. Use **Show** to filter the results. **Move** rows start checked. **Keep** rows stay in place. Select a **Review** row to read the reason below the list.
+2. Select **Explain decision** to see which files counted. The app excludes recognized extras, specials, OVAs, empty videos and disc images.
+3. For a small first batch, select **Clear checks**, then check just the shows you want to move.
+4. Select the button showing the number of moves, such as **Apply 2 moves**. Check the totals for each destination and select **Yes** to confirm.
+
+**Cancel** stops further work. Moves that already finished stay in place.
+
+### Resolve duplicates and review decisions
+
+- To inspect a show, right-click its row and choose **Open folder in Explorer**. To compare episodes across two shows, select **Compare folders** and choose a second folder under **Compare with**.
+- If a move would combine same-name folders, select **Merge conflicts** and double-click a conflict or select **Preview merge**. The preview compares videos, including bonus videos. It never merges or overwrites files.
+- To choose a destination for a **Review** row, right-click it and select **Override decision**, then a destination such as **Move to High**. The app must be able to read the folder, and the destination must be free. This checks a **Manual move** for the current scan. To cancel it before applying, right-click the row and select **Restore Review decision**.
+
+### Undo a move
+
+1. On the same computer and Windows account, open **Move history** and select a record.
+2. Select **Undo selected move** for one show or **Undo batch** for all eligible moves from the same confirmation.
+3. Confirm the restore, then scan again. Shows originally moved from Staging return there.
+
+### Manage presets and appearance
+
+- Choose a **Preset** to reload your folders, sorting mode, limits for both modes and **Parallel shows** setting. Save under the same name to update it or a new name to keep both. **Delete** removes only the saved preset.
+- Presets, appearance, cached episode durations and move history are stored locally for your Windows account. Set up the folders separately on another computer.
+- The app follows Windows by default. Click the sun or moon button at the bottom right to switch modes. Right-click it and select **Follow Windows** to resume automatic changes. Windows contrast themes take priority.
+
+## Troubleshooting
+
+| Problem | What to try |
+| --- | --- |
+| PowerShell cannot find the script | Open PowerShell from the extracted folder that contains `Source`, then repeat step 5 of Installation. |
+| Windows says the script is unsigned | If you trust the download, open `Source`, right-click `Build.ps1` and select **Properties**. If **Unblock** appears, select it, click **OK** and retry the command from the parent folder. |
+| The app cannot use a folder | Check that the drive or network share is available. Choose separate folders and avoid symbolic links and junctions. |
+| No shows appear | Choose **All results**. Check that each show has its own folder one level below the selected location. |
+| Bitrate fails or an episode has no duration | Check that the supplied `MediaInfo.dll` is beside the app. Use **Explain decision** to identify unreadable files or try **File size**. |
+| A move failed | Choose **Needs review**, select the failed row and read the details. Check permissions and whether the destination is occupied, then scan again. |
+| Undo is blocked | Check that both locations are available, nothing occupies the original folder name and the moved folder is unchanged. After an interruption, inspect both locations before moving anything again. |
