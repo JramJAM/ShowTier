@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Commit', 'Message', 'Push')][string]$Action,
-    [string]$MessageFile
+    [string]$MessageFile,
+    [string]$RemoteName,
+    [string]$PushUrl
 )
 
 # Keep settings in memory. Never pass a private value to Git or include it in errors.
@@ -38,6 +40,11 @@ function Read-PrivateValues {
 }
 
 function Assert-PrivateDataAbsent([string]$Text, [bool]$CheckLiterals = $true) {
+    if ($Text -cmatch '(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----)' -or
+        $Text -match 'https?://[^/\s:@]+:[^/\s@]+@') {
+        $script:reason = 'a possible credential was found'
+        throw 'Blocked'
+    }
     # Also reject literal Windows locations and serialized presets on a new computer.
     if ($CheckLiterals -and ($Text -match '(?<![\w])[a-z]:[\\/]+[\w .-]' -or
         $Text -match '\\\\+[\w.-]+\\+[\w.$-]+' -or
@@ -58,8 +65,12 @@ function Assert-SafeObject([string]$Type, [byte[]]$Bytes) {
     $text = [Text.Encoding]::UTF8.GetString($Bytes)
     if ($Type -eq 'tree') {
         # Git stores each entry as mode, space, name, NUL, then a raw object ID.
-        if ($text -match '[0-7]{5,6} (presets\.json|appearance\.json|episode-durations-v1\.json|MoveHistory|Intelligent Anime Library Organizer|Video Library Organizer\.exe|[^\x00]+\.json\.[^\x00]+\.tmp)\x00') {
-            $script:reason = 'an organizer settings file, history folder, cache or executable was added'
+        $privateFiles = 'presets\.json|appearance\.json|episode-durations-v1\.json|MoveHistory|' +
+            'Intelligent Anime Library Organizer|(?:Video|Intelligent Anime) Library Organizer\.exe|' +
+            '\.env(?:\.(?!example\x00)[^\x00]+)?|\.git-credentials|\.ssh|hosts\.yml|' +
+            '[^\x00]+\.(?:tmp|log|bak|local\.json|sqlite3?(?:-wal|-shm)?|db|pfx|p12|key|pem)'
+        if ($text -match "[0-7]{5,6} ($privateFiles)\x00") {
+            $script:reason = 'a private settings file, runtime file, credential or organizer executable was added'
             throw 'Blocked'
         }
     }
@@ -136,6 +147,10 @@ try {
             Assert-PrivateDataAbsent ([IO.File]::ReadAllText((Resolve-Path -LiteralPath $MessageFile).ProviderPath))
         }
         Push {
+            $reason = 'the private GitHub destination could not be verified'
+            . (Join-Path $PSScriptRoot 'PrivateOrigin.ps1')
+            Assert-PrivateOrigin -RemoteName $RemoteName -PushUrl $PushUrl
+            $reason = 'Git could not verify the proposed changes'
             $tips = @()
             while ($null -ne ($line = [Console]::ReadLine())) {
                 if ($line -notmatch '^(\S+) ([0-9a-f]+) (\S+) [0-9a-f]+$') { throw 'Invalid ref' }

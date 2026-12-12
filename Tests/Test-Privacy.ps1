@@ -32,7 +32,41 @@ function Invoke-TestGit([string[]]$Arguments, [string]$BlockReason) {
     }
 }
 
+function Test-OriginGuard {
+    # Stub only the two CLI queries. No credentials or network are needed.
+    . (Join-Path (Split-Path -Parent $PSScriptRoot) '.githooks\PrivateOrigin.ps1')
+    $owner = 'JramJAM/JAM-Video-Library-Sorter'
+    $url = "https://github.com/$owner.git"
+    $other = 'https://example.invalid/other.git'
+    $LASTEXITCODE = 0
+    function git { if ('--push' -in $args) { $push } else { $fetch } }
+    function gh { @{ nameWithOwner = $identity; visibility = $visibility } | ConvertTo-Json }
+
+    foreach ($case in 'valid', 'extra push URL', 'wrong fetch', 'wrong destination', 'wrong remote',
+        'wrong owner', 'public', 'unavailable') {
+        $fetch = $push = $target = $url
+        $remoteName = 'origin'
+        $identity = $owner
+        $visibility = 'PRIVATE'
+        switch ($case) {
+            'extra push URL' { $push = @($url, $other) }
+            'wrong fetch' { $fetch = $other }
+            'wrong destination' { $target = $other }
+            'wrong remote' { $remoteName = 'other' }
+            'wrong owner' { $identity = 'another/repository' }
+            'public' { $visibility = 'PUBLIC' }
+            'unavailable' { $visibility = $null }
+        }
+        $blocked = $false
+        try { Assert-PrivateOrigin -RemoteName $remoteName -PushUrl $target }
+        catch { $blocked = $true }
+        if ($blocked -ne ($case -ne 'valid')) { throw "Unexpected destination check result for $case." }
+    }
+    Write-Output 'Passed private repository, destination, visibility and failure checks.'
+}
+
 try {
+    Test-OriginGuard
     $env:LOCALAPPDATA = Join-Path $fixture 'Local data'
     $env:GIT_ALLOW_PROTOCOL = 'file'
     $settings = Join-Path $env:LOCALAPPDATA 'Intelligent Anime Library Organizer\presets.json'
@@ -51,6 +85,9 @@ try {
     Invoke-TestGit @('config', 'tag.gpgSign', 'false')
     Invoke-TestGit @('remote', 'add', 'origin', $remote)
     Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) '.githooks') -Destination $repo -Recurse
+    # This disposable repository permits only local file transport.
+    $guard = 'function Assert-PrivateOrigin { if ($env:GIT_ALLOW_PROTOCOL -ne "file") { throw "Unexpected protocol" } }'
+    [IO.File]::WriteAllText((Join-Path $repo '.githooks\PrivateOrigin.ps1'), $guard)
     Invoke-TestGit @('config', '--local', 'core.hooksPath', '.githooks')
 
     [IO.File]::WriteAllText((Join-Path $repo '.gitignore'), "presets.json`n")
@@ -83,6 +120,18 @@ try {
     Invoke-TestGit @('add', '-f', 'presets.json')
     Invoke-TestGit @('commit', '-m', 'Add settings') 'a forced settings file'
     Invoke-TestGit @('rm', '--cached', 'presets.json')
+
+    foreach ($privateFile in 'cache.sqlite3', 'settings.local.json', '.env', 'backup.key') {
+        [IO.File]::WriteAllText((Join-Path $repo $privateFile), 'Synthetic fixture')
+        Invoke-TestGit @('add', '-f', $privateFile)
+        Invoke-TestGit @('commit', '-m', 'Add data') 'a forced local file'
+        Invoke-TestGit @('rm', '--cached', $privateFile)
+    }
+    [IO.File]::WriteAllText($note, ('gh' + 'p_' + ('a' * 36)))
+    Invoke-TestGit @('add', 'note.txt')
+    Invoke-TestGit @('commit', '-m', 'Update notes') 'a synthetic token'
+    [IO.File]::WriteAllText($note, 'Safe update')
+    Invoke-TestGit @('add', 'note.txt')
 
     # Simulate a bypassed commit followed by a clean tip. Push must check both.
     [IO.File]::WriteAllBytes((Join-Path $repo 'build.bin'), [Text.Encoding]::Unicode.GetBytes($library))

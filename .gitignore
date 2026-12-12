@@ -5,6 +5,11 @@ appearance.json
 episode-durations-v1.json
 MoveHistory/
 *.json.*.tmp
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.db
 
 # Local credentials
 .env
@@ -22,7 +27,8 @@ obj/
 *.user
 *.suo
 *.pdb
-/Video Library Organizer.exe
+Video Library Organizer.exe
+Intelligent Anime Library Organizer.exe
 *.tmp
 *.log
 *.bak
@@ -56,6 +62,7 @@ hosts.yml
 *.ogv
 *.rm
 *.rmvb
+*.asf
 *.vob
 *.iso
 *.img

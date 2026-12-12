@@ -44,7 +44,7 @@ Use Windows Personalization as the default source of light/dark mode, accent var
 
 Preset names, saved settings and library locations are private, even in this private repository. Never put them in source, examples, tests, filenames, messages, tags or build products. Use disposable synthetic fixtures. Keep the organizer executable and runtime data out of Git.
 
-Before committing or pushing on each computer, check `git config --get core.hooksPath`. For a new checkout, review the versioned scripts and run `git config --local core.hooksPath .githooks` from the project root. Preserve any existing custom hooks and resolve conflicts before uploading. Keep the privacy checks active. If a check blocks an operation, correct the contents or settings and retry. Do not bypass the checks.
+On a new checkout, review the versioned hooks and sync helper before running them. Before committing or pushing, verify that `git config --get core.hooksPath` reports `.githooks`. Preserve any custom hooks and resolve conflicts before uploading. If a check blocks an operation, correct the contents or settings and retry. Do not bypass the checks.
 
 The hooks read local presets in memory. They check the staged snapshot, commit message and full history of the branches and tags being pushed. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tests\Test-Privacy.ps1` to verify the hooks using disposable local repositories.
 
@@ -53,6 +53,13 @@ On another computer with a copy from before the privacy cleanup, preserve any un
 ## Automatic Git synchronization for Codex
 
 Routine fetches, fast-forwards, local commits and pushes to the private personal GitHub repository `JramJAM/JAM-Video-Library-Sorter` are authorized for every development task on every computer. The shared development branch is `master`. Use the current branch's corresponding upstream when working on an explicitly requested feature branch.
+
+Run the following automatically from the project root on each development task. The helper handles the remote checks, fetch, safe fast-forward and verified push described below. Continue to review files, commits and test results yourself. Never upload unreviewed work.
+
+- Before editing, inspect the working tree, branch and upstream. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tools\Sync-Project.ps1 -Phase Start`. This checks the private destination and installs the reviewed hooks when a fresh clone has no custom hooks. Local commits wait for review.
+- After validation and a review of every outgoing commit, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tools\Sync-Project.ps1 -Phase Finish`. Only the current branch is synchronized. Confirm the reported commit and run `git status --short --branch` to account for local files.
+- Stop uploads if the helper or privacy checks fail. Resolve the reported issue and retry. Use a GitHub noreply address for local commits. For an explicitly requested new branch with no upstream, complete the first reviewed push with tracking as described below.
+- Verify changes to synchronization with `Tests/Test-Privacy.ps1` and `Tests/Test-Sync.ps1`. Both use disposable repositories.
 
 1. Before editing, run `git status --short --branch`, inspect the current branch and its upstream, and verify the origin fetch URL and all push URLs point exclusively to this repository. Check `gh repo view JramJAM/JAM-Video-Library-Sorter --json nameWithOwner,visibility` for the exact owner/name and `PRIVATE`. Stop remote operations if identity or privacy cannot be verified. Never change visibility.
 2. Fetch origin. Compare the current branch with its upstream using `git rev-list --left-right --count HEAD...@{upstream}` (quote the revision expression in PowerShell). If only behind, fast-forward with `git merge --ff-only '@{upstream}'` when local work is safe. Check tracked, untracked and ignored local files for overlap with incoming changes. Preserve staged and unstaged work, avoid automatic stashing, and stop on a collision or divergence. Establish a reviewed local baseline for eligible pre-task changes before making edits. Keep unrelated or incomplete user work separate.
