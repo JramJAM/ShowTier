@@ -7,6 +7,7 @@ $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $fixture = Join-Path $temp ('organizer-privacy-' + [Guid]::NewGuid().ToString('N'))
 $repo = Join-Path $fixture 'Local copy'
 $remote = Join-Path $fixture 'Remote.git'
+$project = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $name = 'TestPreset-' + [Guid]::NewGuid().ToString('N')
 $folder = 'TestLibrary-' + [Guid]::NewGuid().ToString('N')
 $library = 'X:' + '\' + $folder
@@ -34,7 +35,7 @@ function Invoke-TestGit([string[]]$Arguments, [string]$BlockReason) {
 
 function Test-OriginGuard {
     # Stub only the two CLI queries. No credentials or network are needed.
-    . (Join-Path (Split-Path -Parent $PSScriptRoot) '.githooks\PrivateOrigin.ps1')
+    . (Join-Path $project '.githooks\PrivateOrigin.ps1')
     $owner = 'JramJAM/JAM-Video-Library-Sorter'
     $url = "https://github.com/$owner.git"
     $other = 'https://example.invalid/other.git'
@@ -84,7 +85,7 @@ try {
     Invoke-TestGit @('config', 'commit.gpgSign', 'false')
     Invoke-TestGit @('config', 'tag.gpgSign', 'false')
     Invoke-TestGit @('remote', 'add', 'origin', $remote)
-    Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) '.githooks') -Destination $repo -Recurse
+    Copy-Item -LiteralPath (Join-Path $project '.githooks') -Destination $repo -Recurse
     # This disposable repository permits only local file transport.
     $guard = 'function Assert-PrivateOrigin { if ($env:GIT_ALLOW_PROTOCOL -ne "file") { throw "Unexpected protocol" } }'
     [IO.File]::WriteAllText((Join-Path $repo '.githooks\PrivateOrigin.ps1'), $guard)

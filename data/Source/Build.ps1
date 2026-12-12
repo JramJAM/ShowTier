@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $wpf = Join-Path $framework 'WPF'
-$output = Join-Path (Split-Path -Parent $PSScriptRoot) 'Video Library Organizer.exe'
+$data = Split-Path -Parent $PSScriptRoot
+$output = Join-Path (Split-Path -Parent $data) 'Video Library Organizer.exe'
 $iconPath = Join-Path ([IO.Path]::GetTempPath()) ("anime-organizer-{0}.ico" -f [Guid]::NewGuid())
 
 Add-Type -AssemblyName System.Drawing

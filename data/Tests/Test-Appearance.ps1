@@ -10,7 +10,7 @@ public static class AppearanceNotification {
     public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
 }
 '@
-$path = Join-Path (Split-Path -Parent $PSScriptRoot) 'Video Library Organizer.exe'
+$path = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'Video Library Organizer.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
 $theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
 $instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'

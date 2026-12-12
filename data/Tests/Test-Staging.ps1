@@ -1,6 +1,7 @@
 # Run in Windows PowerShell -STA after building the organizer.
 $ErrorActionPreference = 'Stop'
-$assembly = [Reflection.Assembly]::LoadFrom((Join-Path (Split-Path $PSScriptRoot) 'Video Library Organizer.exe'))
+$project = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$assembly = [Reflection.Assembly]::LoadFrom((Join-Path $project 'Video Library Organizer.exe'))
 $organizer = $assembly.GetType('AnimeOrganizer.Organizer')
 $criteriaType = $assembly.GetType('AnimeOrganizer.TierCriteria')
 $criteria = $criteriaType.GetConstructors()[0].Invoke(@(40L, 20L, 40L, 20L))

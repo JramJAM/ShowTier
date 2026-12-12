@@ -2,19 +2,19 @@
 
 ## Project Structure
 
-Video Library Organizer is a Windows desktop app built with WPF and .NET Framework 4.8. All source files are in `Source/`.
+Video Library Organizer is a Windows desktop app built with WPF and .NET Framework 4.8. The app source is in `data/Source/`, tests in `data/Tests/`, tools in `data/Tools/` and the user manual in `docs/README.md`.
 
 - `App.cs` handles startup, window events, and scan and move progress. `MainWindow.xaml` defines the interface and result row styles.
 - `SystemAppearance.cs` maps Windows colors, light and dark mode, and accessibility settings to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service.
 - `Organizer.cs` owns presets, episode classification, scan results, and folder moves. `WindowsPath.cs` handles Windows path resolution and alternate data streams.
-- `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. Keep `MediaInfo.dll` and `MediaInfo.License.html` beside the executable.
+- `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. Keep `MediaInfo.dll` and `MediaInfo.License.html` inside the `data` folder next to the executable.
 - `Build.ps1` generates the icon, embeds it and the XAML, and writes `Video Library Organizer.exe` to the repository root.
 
 ## Build and Run
 
 Run these commands from the repository root in PowerShell on 64-bit Windows. Close the app before rebuilding so the compiler can replace the executable.
 
-- `& '.\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler.
+- `& '.\data\Source\Build.ps1'` builds the app with the Windows .NET Framework compiler. Rebuild older checkouts after syncing the folder change so the executable uses the new library path.
 - `& '.\Video Library Organizer.exe'` launches the built app. You can also double-click it in Explorer.
 
 ## Coding Style
@@ -25,7 +25,7 @@ Use four spaces in C# and PowerShell and two spaces per nesting level in XAML. U
 
 Always delete all temporary files and folders you create for testing, including those outside the repository. Clean up after every run, even if tests fail or are interrupted. Use `try`/`finally` in test scripts and verify cleanup before finishing. Preserve pre-existing files and user data.
 
-After building, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\Tests\Test-Appearance.ps1` to check live Windows settings, light and dark mode, dialogs and saved choices without changing desktop preferences. For library operations, smoke-test with disposable Gigas, High, and Low folders. Scan first, verify the preview, then apply moves to those fixtures.
+After building, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\data\Tests\Test-Appearance.ps1` to check live Windows settings, light and dark mode, dialogs and saved choices without changing desktop preferences. Run `data/Tests/Test-MediaInfo.ps1` in a fresh 64-bit Windows PowerShell process to verify the bundled DLL and duration reading. For library operations, use `data/Tests/Test-Staging.ps1` in Windows PowerShell with `-STA` to scan disposable Gigas, High, Low and Staging folders, verify the preview, then apply and undo moves.
 
 - For classification changes, check that shared cutoffs go to the higher tier. Check overlaps, half-episode thresholds, ties, and excluded supplements. For bitrate tests, use valid media and an unreadable file.
 - For result display changes, check duplicate names and empty folders. Empty duplicates should appear red.
@@ -46,7 +46,7 @@ Preset names, saved settings and library locations are private, even in this pri
 
 On a new checkout, review the versioned hooks and sync helper before running them. Before committing or pushing, verify that `git config --get core.hooksPath` reports `.githooks`. Preserve any custom hooks and resolve conflicts before uploading. If a check blocks an operation, correct the contents or settings and retry. Do not bypass the checks.
 
-The hooks read local presets in memory. They check the staged snapshot, commit message and full history of the branches and tags being pushed. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tests\Test-Privacy.ps1` to verify the hooks using disposable local repositories.
+The hooks read local presets in memory. They check the staged snapshot, commit message and full history of the branches and tags being pushed. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tests\Test-Privacy.ps1` to verify the hooks using disposable local repositories.
 
 On another computer with a copy from before the privacy cleanup, preserve any uncommitted work locally and start with a fresh clone. Review any changes before transferring them. Never merge or push the old history.
 
@@ -56,10 +56,10 @@ Routine fetches, fast-forwards, local commits and pushes to the private personal
 
 Run the following automatically from the project root on each development task. The helper handles the remote checks, fetch, safe fast-forward and verified push described below. Continue to review files, commits and test results yourself. Never upload unreviewed work.
 
-- Before editing, inspect the working tree, branch and upstream. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tools\Sync-Project.ps1 -Phase Start`. This checks the private destination and installs the reviewed hooks when a fresh clone has no custom hooks. Local commits wait for review.
-- After validation and a review of every outgoing commit, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tools\Sync-Project.ps1 -Phase Finish`. Only the current branch is synchronized. Confirm the reported commit and run `git status --short --branch` to account for local files.
+- Before editing, inspect the working tree, branch and upstream. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tools\Sync-Project.ps1 -Phase Start`. This checks the private destination and installs the reviewed hooks when a fresh clone has no custom hooks. Local commits wait for review.
+- After validation and a review of every outgoing commit, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tools\Sync-Project.ps1 -Phase Finish`. Only the current branch is synchronized. Confirm the reported commit and run `git status --short --branch` to account for local files.
 - Stop uploads if the helper or privacy checks fail. Resolve the reported issue and retry. Use a GitHub noreply address for local commits. For an explicitly requested new branch with no upstream, complete the first reviewed push with tracking as described below.
-- Verify changes to synchronization with `Tests/Test-Privacy.ps1` and `Tests/Test-Sync.ps1`. Both use disposable repositories.
+- Verify changes to synchronization with `data/Tests/Test-Privacy.ps1` and `data/Tests/Test-Sync.ps1`. Both use disposable repositories.
 
 1. Before editing, run `git status --short --branch`, inspect the current branch and its upstream, and verify the origin fetch URL and all push URLs point exclusively to this repository. Check `gh repo view JramJAM/JAM-Video-Library-Sorter --json nameWithOwner,visibility` for the exact owner/name and `PRIVATE`. Stop remote operations if identity or privacy cannot be verified. Never change visibility.
 2. Fetch origin. Compare the current branch with its upstream using `git rev-list --left-right --count HEAD...@{upstream}` (quote the revision expression in PowerShell). If only behind, fast-forward with `git merge --ff-only '@{upstream}'` when local work is safe. Check tracked, untracked and ignored local files for overlap with incoming changes. Preserve staged and unstaged work, avoid automatic stashing, and stop on a collision or divergence. Establish a reviewed local baseline for eligible pre-task changes before making edits. Keep unrelated or incomplete user work separate.

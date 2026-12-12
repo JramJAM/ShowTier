@@ -68,7 +68,7 @@ function Update-SyncCheckout($State) {
 }
 
 if ($env:GIT_DIR -or $env:GIT_WORK_TREE -or $env:GIT_INDEX_FILE) { throw 'Run outside another Git operation.' }
-Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+Push-Location -LiteralPath (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 try {
     if (Invoke-SyncGit rev-parse --show-prefix) { throw 'Expected the project root.' }
     $branch = Invoke-SyncGit symbolic-ref --short HEAD
