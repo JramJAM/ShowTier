@@ -40,6 +40,16 @@ Use a short imperative subject such as `Highlight empty show folders`. In pull r
 
 Use Windows Personalization as the default source of light/dark mode, accent variants, typography, transparency and accessibility settings. Follow Windows 11 Fluent Design and prefer native controls. Use dynamic WPF resources and the existing appearance service for live changes across all windows, title bars, menus, dialogs, inputs and scrollbars. Preserve the light/dark toggle and its Follow Windows command. Additional independent appearance settings require an explicit request.
 
+## Preset and library privacy
+
+Preset names, saved settings and library locations are private, even in this private repository. Never put them in source, examples, tests, filenames, messages, tags or build products. Use disposable synthetic fixtures. Keep the organizer executable and runtime data out of Git.
+
+Before committing or pushing on each computer, check `git config --get core.hooksPath`. For a new checkout, review the versioned scripts and run `git config --local core.hooksPath .githooks` from the project root. Preserve any existing custom hooks and resolve conflicts before uploading. Keep the privacy checks active. If a check blocks an operation, correct the contents or settings and retry. Do not bypass the checks.
+
+The hooks read local presets in memory. They check the staged snapshot, commit message and full history of the branches and tags being pushed. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tests\Test-Privacy.ps1` to verify the hooks using disposable local repositories.
+
+On another computer with a copy from before the privacy cleanup, preserve any uncommitted work locally and start with a fresh clone. Review any changes before transferring them. Never merge or push the old history.
+
 ## Automatic Git synchronization for Codex
 
 Routine fetches, fast-forwards, local commits and pushes to the private personal GitHub repository `JramJAM/JAM-Video-Library-Sorter` are authorized for every development task on every computer. The shared development branch is `master`. Use the current branch's corresponding upstream when working on an explicitly requested feature branch.

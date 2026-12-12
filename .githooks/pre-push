@@ -1,0 +1,2 @@
+#!/bin/sh
+exec powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File .githooks/Check-Privacy.ps1 Push
