@@ -44,9 +44,9 @@ Use Windows Personalization as the default source of light/dark mode, accent var
 
 Preset names, saved settings and library locations are private, even in this private repository. Never put them in source, examples, tests, filenames, messages, tags or build products. Use disposable synthetic fixtures. Keep the organizer executable and runtime data out of Git.
 
-On a new checkout, review the versioned hooks and sync helper before running them. Before committing or pushing, verify that `git config --get core.hooksPath` reports `.githooks`. Preserve any custom hooks and resolve conflicts before uploading. If a check blocks an operation, correct the contents or settings and retry. Do not bypass the checks.
+On a new checkout, review the hooks and sync helper before running them. On Windows, before committing or pushing, verify that `git config --get core.hooksPath` reports `.githooks`. Preserve any custom hooks and resolve conflicts before uploading. If a check blocks an operation, correct the contents or settings and retry. Do not bypass the checks.
 
-The hooks read local presets in memory. They check the staged snapshot, commit message and full history of the branches and tags being pushed. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tests\Test-Privacy.ps1` to verify the hooks using disposable local repositories.
+The hooks read local presets in memory. They check the staged snapshot, commit message and full history of the branches and tags being pushed. On Windows run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tests\Test-Privacy.ps1` to verify the hooks using disposable local repositories. On Linux run `python3 -I -B data/Tests/test_linux_privacy.py -v`. See [Linux privacy checks](docs/Linux-Privacy.md) for profile locations and coverage. Never copy another computer's settings to satisfy the checks.
 
 On another computer with a copy from before the privacy cleanup, preserve any uncommitted work locally and start with a fresh clone. Review any changes before transferring them. Never merge or push the old history.
 
@@ -54,7 +54,7 @@ On another computer with a copy from before the privacy cleanup, preserve any un
 
 Routine fetches, fast-forwards, local commits and pushes to the private personal GitHub repository `JramJAM/JAM-Video-Library-Sorter` are authorized for every development task on every computer. The shared development branch is `master`. Use the current branch's corresponding upstream when working on an explicitly requested feature branch.
 
-Run the following automatically from the project root on each development task. The helper handles the remote checks, fetch, safe fast-forward and verified push described below. Continue to review files, commits and test results yourself. Never upload unreviewed work.
+On Windows, run the following automatically from the project root on each development task. Use the Linux workflow on Linux. The helper handles the remote checks, fetch, safe fast-forward and verified push described below. Continue to review files, commits and test results yourself. Never upload unreviewed work.
 
 - Before editing, inspect the working tree, branch and upstream. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tools\Sync-Project.ps1 -Phase Start`. This checks the private destination and installs the reviewed hooks when a fresh clone has no custom hooks. Local commits wait for review.
 - After validation and a review of every outgoing commit, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tools\Sync-Project.ps1 -Phase Finish`. Only the current branch is synchronized. Confirm the reported commit and run `git status --short --branch` to account for local files.
@@ -67,3 +67,11 @@ Run the following automatically from the project root on each development task. 
 4. After validation, commit completed changes, recheck the destination and privacy, and push normally to the matching branch on origin. Set upstream tracking on the first push of an intended new branch. Fetch again and verify the local and upstream commit IDs match, the ahead/behind counts are both zero, and any remaining working-tree changes are accounted for. Report the commit ID, checks and sync status.
 5. On a rejected push, fetch and compare again. Fast-forward when safe. Preserve both sides of divergence and report the competing commits before integration. Never force-push, destructively reset, rewrite history or delete a branch without explicit authorization. Prefer a revert commit for rollback.
 6. If network access or authentication fails, preserve local work and commits, report what could not be verified or pushed, and retry at the start of the next task. Confirm synchronization before handing development to another computer.
+
+## Shared Linux workflow
+
+For the owner's linked Linux checkout, run these steps automatically on authorized development and synchronization tasks. Skip them for read-only requests. Use the existing Windows procedure on Windows.
+
+1. From the project root, check status, current branch, upstream and origin URLs. Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Run `python3 -I -B "$helper"` before editing. It verifies the repository, fetches, fast-forwards when safe and installs or verifies the reviewed local hooks. Preserve custom hooks. Stop on conflicts or an unrecognized scanner.
+2. Review staged files and identities, test affected behavior, then commit only the task. Run the helper again. After the privacy checks pass, inspect every outgoing commit, message, file and binary in the reported range. Check for private data known only on other computers. Keep profiles local.
+3. For the exact reviewed range run `python3 -I -B "$helper" --publish BASE TIP` with the two full commit IDs. Verify the shared branch matches GitHub. Never force, skip protection or publish unrelated work. Keep local commits pending if access, validation or review fails.
