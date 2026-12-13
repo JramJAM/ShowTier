@@ -54,7 +54,7 @@ try {
     $env:LOCALAPPDATA = Join-Path $fixture 'Local data'
     $settings = Join-Path $env:LOCALAPPDATA 'Intelligent Anime Library Organizer\presets.json'
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $settings))
-    Invoke-FixtureGit $fixture @('init', '--bare', '--initial-branch=master', $remote)
+    Invoke-FixtureGit $fixture @('init', '--bare', '--initial-branch=main', $remote)
     foreach ($copy in $first, $second) {
         Invoke-FixtureGit $fixture @('clone', '--quiet', $remote, $copy)
         Invoke-FixtureGit $copy @('config', 'user.name', 'Test')
@@ -77,10 +77,17 @@ try {
         [IO.File]::WriteAllText((Join-Path $copy '.gitignore'), "incoming.txt`n")
         Invoke-FixtureGit $copy @('add', '.githooks', 'data/Tools', '.gitignore')
         Invoke-FixtureGit $copy @('commit', '-m', 'Initialize fixture')
-        Invoke-FixtureGit $copy @('push', '-u', 'origin', 'master')
+        Invoke-FixtureGit $copy @('push', '-u', 'origin', 'main')
     }
 
     $base = Invoke-FixtureGit $remote @('rev-parse', 'HEAD')
+    Invoke-FixtureGit $first @('branch', '--unset-upstream')
+    Invoke-FixtureSync $first Start -Blocked
+    Invoke-FixtureGit $first @('branch', '--set-upstream-to=origin/main')
+    Invoke-FixtureGit $first @('branch', '-m', 'feature')
+    Invoke-FixtureSync $first Finish -Blocked
+    Invoke-FixtureGit $first @('branch', '-m', 'main')
+    Assert-FixtureHead $remote $base
     $candidate = Add-FixtureChange $first 'note.txt' $privateValue
     Invoke-FixtureSync $first Start
     Assert-FixtureHead $remote $base

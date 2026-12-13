@@ -28,7 +28,7 @@ class Privacy(unittest.TestCase):
         self.settings = root / "config" / "jam-video-library-sorter" / "presets.json"
         self.settings.parent.mkdir(parents=True)
         self.note = self.repo / "note"
-        self.git("init", "-b", "master")
+        self.git("init", "-b", "main")
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.invalid")
         self.stage(b"Public Anime Library label")

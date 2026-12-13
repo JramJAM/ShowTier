@@ -41,14 +41,15 @@ function Test-OriginGuard {
     $other = 'https://example.invalid/other.git'
     $LASTEXITCODE = 0
     function git { if ('--push' -in $args) { $push } else { $fetch } }
-    function gh { @{ nameWithOwner = $identity; visibility = $visibility } | ConvertTo-Json }
+    function gh { @{ nameWithOwner = $identity; visibility = $visibility; defaultBranchRef = @{ name = $defaultBranch } } | ConvertTo-Json }
 
     foreach ($case in 'valid', 'extra push URL', 'wrong fetch', 'wrong destination', 'wrong remote',
-        'wrong owner', 'public', 'unavailable') {
+        'wrong owner', 'public', 'unavailable', 'wrong default branch') {
         $fetch = $push = $target = $url
         $remoteName = 'origin'
         $identity = $owner
         $visibility = 'PRIVATE'
+        $defaultBranch = 'main'
         switch ($case) {
             'extra push URL' { $push = @($url, $other) }
             'wrong fetch' { $fetch = $other }
@@ -57,6 +58,7 @@ function Test-OriginGuard {
             'wrong owner' { $identity = 'another/repository' }
             'public' { $visibility = 'PUBLIC' }
             'unavailable' { $visibility = $null }
+            'wrong default branch' { $defaultBranch = 'other' }
         }
         $blocked = $false
         try { Assert-PrivateOrigin -RemoteName $remoteName -PushUrl $target }
@@ -78,8 +80,8 @@ try {
     ) }
 
     [void][IO.Directory]::CreateDirectory($repo)
-    Invoke-TestGit @('init', '--initial-branch=master')
-    Invoke-TestGit @('init', '--bare', $remote)
+    Invoke-TestGit @('init', '--initial-branch=main')
+    Invoke-TestGit @('init', '--bare', '--initial-branch=main', $remote)
     Invoke-TestGit @('config', 'user.name', 'Test')
     Invoke-TestGit @('config', 'user.email', 'test@example.invalid')
     Invoke-TestGit @('config', 'commit.gpgSign', 'false')
@@ -103,7 +105,7 @@ try {
     [IO.File]::WriteAllText($note, $name)
     Invoke-TestGit @('commit', '-m', 'Clean baseline')
     Invoke-TestGit @('tag', '-a', 'safe', '-m', 'Safe checkpoint')
-    Invoke-TestGit @('push', 'origin', 'master', 'refs/tags/safe')
+    Invoke-TestGit @('push', 'origin', 'main', 'refs/tags/safe')
     Invoke-TestGit @('tag', '-a', 'unsafe', '-m', "Checkpoint $name")
     Invoke-TestGit @('push', 'origin', 'refs/tags/unsafe') 'a private annotated tag message'
 
@@ -141,7 +143,7 @@ try {
     Invoke-TestGit @('commit', '--no-verify', '-m', 'Add build')
     Invoke-TestGit @('rm', 'build.bin')
     Invoke-TestGit @('commit', '-m', 'Remove build')
-    Invoke-TestGit @('push', 'origin', 'master') 'a private value in an intermediate commit'
+    Invoke-TestGit @('push', 'origin', 'main') 'a private value in an intermediate commit'
     Write-Output 'Passed staged content, messages, missing and malformed settings, binary data, branch and tag pushes, and history checks.'
 } finally {
     $env:LOCALAPPDATA = $originalData

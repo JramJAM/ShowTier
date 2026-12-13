@@ -72,8 +72,9 @@ Push-Location -LiteralPath (Split-Path -Parent (Split-Path -Parent $PSScriptRoot
 try {
     if (Invoke-SyncGit rev-parse --show-prefix) { throw 'Expected the project root.' }
     $branch = Invoke-SyncGit symbolic-ref --short HEAD
-    if ((Invoke-SyncGit rev-parse --symbolic-full-name '@{upstream}') -cne "refs/remotes/origin/$branch") {
-        throw 'The current branch must track the matching branch on origin.'
+    $upstream = Invoke-SyncGit for-each-ref '--format=%(upstream)' "refs/heads/$branch"
+    if ($upstream -cne "refs/remotes/origin/$branch") {
+        throw 'Use main tracking origin/main for shared development. Feature branches must track the matching branch on origin.'
     }
     . (Join-Path $PWD '.githooks/PrivateOrigin.ps1')
     $state = Get-SyncState
