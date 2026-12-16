@@ -164,7 +164,7 @@ namespace AnimeOrganizer
                 try { LocalData.Write(appearancePath, key); return true; }
                 catch (Exception ex) { SetStatus("Could not save the appearance for next time. " + ex.Message); return false; }
             };
-            modeButton.Click += delegate { setMode(!(bool)Window.FindResource("DarkFrame"), null); };
+            modeButton.Click += delegate { setMode(appearance.NextMode, null); };
             followWindows.Click += delegate { setMode(null, null); };
             Find<Button>("ThemesButton").Click += delegate
             {

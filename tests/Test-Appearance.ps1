@@ -74,11 +74,14 @@ function CheckRestart($mode) {
     Assert ($LASTEXITCODE -eq 0) "fresh process restored $mode mode"
 }
 function AssertMode([bool]$dark) {
-    $glyph = if ($dark) { [char]0xe708 } else { [char]0xe706 }
+    $icon = $button.Content.Child.Children[0]
     $action = if ($dark) { 'Switch to light mode' } else { 'Switch to dark mode' }
     Assert ($main.FindResource('DarkFrame') -eq $dark) 'selected window mode'
     Assert (($main.Background.Color.R -lt $main.Foreground.Color.R) -eq $dark) 'selected window colors'
-    Assert ($button.Content -eq [string]$glyph) 'current mode icon'
+    Assert ($button.ToolTip -eq $action) 'mode tooltip'
+    Assert ($button.Content.Width -eq 19 -and $icon.StrokeThickness -eq 2) 'vector mode icon'
+    $figures = [Windows.Media.PathGeometry]::CreateFromGeometry($icon.Data).Figures.Count
+    Assert ($figures -eq $(if ($dark) { 9 } else { 1 })) 'sun for light action, crescent for dark action'
     Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
 }
 
@@ -104,6 +107,8 @@ function CheckGallery([bool]$restore) {
                 $item = $list.SelectedItem
                 $list.ScrollIntoView($item)
                 $gallery.UpdateLayout()
+                AssertMode ($entry.appearance -eq 'dark')
+                Assert ($button.IsEnabled) 'mode button available with custom theme'
                 Assert ($item.Id -ceq $entry.id -and $item.Name -ceq $entry.name) "theme order $i"
                 $card = $list.ItemContainerGenerator.ContainerFromIndex($i + 1)
                 Assert ($card.Template.FindName('Check', $card).Visibility -eq 'Visible') "selected indicator $i"
@@ -121,7 +126,7 @@ function CheckGallery([bool]$restore) {
             $gallery.UpdateLayout()
             Assert ($gallery.Content.LayoutTransform.ScaleX -eq 1.5) 'gallery scaling'
             Assert ($list.Tag -eq 'Compact') 'swatches move below the name at larger text sizes'
-            Assert ($gallery.Background.Color -eq [Windows.SystemColors]::WindowColor -and !$button.IsEnabled) 'high contrast overrides custom theme'
+            Assert ($gallery.Background.Color -eq [Windows.SystemColors]::WindowColor -and $button.IsEnabled) 'high contrast overrides custom theme without disabling the button'
             Assert ($gallery.FindResource('SwatchVisibility') -eq 'Collapsed') 'contrast suppresses custom colors'
             $theme.GetMethod('ReadWindows',$instanceFlags).Invoke($appearance,$null)
             Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'custom theme resumed'
@@ -224,7 +229,7 @@ try {
             $picker.ItemContainerGenerator.ContainerFromIndex(0).Foreground.Color -eq $resources['SelectionText'].Color) "$name dropdown"
         $picker.IsDropDownOpen = $false
         if ($contrast) {
-            Assert (!$button.IsEnabled) 'contrast theme takes precedence over the mode button'
+            Assert ($button.IsEnabled -and $button.ToolTip -eq 'Use system default') 'contrast allows restoring System Default'
             Assert ($main.Foreground.Color -eq [Windows.SystemColors]::WindowTextColor) 'system contrast text'
             Assert ($main.FindResource('SelectionText').Color -eq [Windows.SystemColors]::HighlightTextColor) 'system contrast selection'
             Assert ($main.FindResource('ContrastLabelVisibility') -eq 'Visible') 'non-color status cues'
@@ -277,7 +282,7 @@ try {
             Assert ($dialog.Background.Color -eq $main.Background.Color) 'open dialog follows toggle'
             Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'toggle keeps Windows accent'
             $mode = if ($dark) { 'Dark' } else { 'Light' }
-            CheckRestart $mode
+            if ($click -eq 1) { CheckRestart $mode } else { CheckRestart 'Windows' }
             Write-Output "Passed $mode mode toggle and restart"
         }
         $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
@@ -290,6 +295,16 @@ try {
         CheckRestart 'Custom'
         CheckGallery $true
         CheckRestart 'Windows'
+        CheckGallery $false
+        $targetDark = $catalog.themes[-1].appearance -eq 'light'
+        $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        Pump
+        AssertMode $targetDark
+        Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'custom theme replaced by Windows colors'
+        Assert ($follow.IsEnabled -eq ($targetDark -ne $dark)) 'follow desktop when target matches Windows'
+        if ($targetDark -eq $dark) { CheckRestart 'Windows' }
+        elseif ($targetDark) { CheckRestart 'Dark' }
+        else { CheckRestart 'Light' }
         [IO.File]::WriteAllText($AppearancePath, '"custom:missing"')
         CheckRestart 'Windows'
         [IO.File]::WriteAllText($AppearancePath, 'true')

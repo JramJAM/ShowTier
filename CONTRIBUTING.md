@@ -35,8 +35,11 @@ Retire any older root executable with its matching `data/` folder as a pair.
 
 Use the palette beside the sun or moon to select a theme. Arrow keys change
 the selection immediately. Press Escape or choose Done to close the gallery.
-System Default follows Windows again. The sun or moon switches to a Windows
-light or dark override. Contrast themes take priority over saved choices.
+System Default follows Windows again. The sun switches to Windows light colors
+and the crescent switches to dark, even from a custom theme. Choosing the mode
+Windows currently uses restores automatic updates. The other choice is saved
+as an app-only override.
+In a contrast theme the button restores System Default and keeps contrast colors.
 
 The appearance service maps roles from `assets/modern-color-schemes.json`
 to live WPF resources. Only update the catalog on explicit request. From

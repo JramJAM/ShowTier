@@ -13,6 +13,21 @@ namespace AnimeOrganizer
     // WPF 4.8 system brushes alone do not track the Windows app-mode preference.
     internal sealed class SystemAppearance
     {
+        private static readonly Geometry Sun = Geometry.Parse(
+            "M16,12 A4,4 0 1 1 8,12 A4,4 0 1 1 16,12 Z " +
+            "M12,2 V4 M12,20 V22 M2,12 H4 M20,12 H22 " +
+            "M6,6 L4.93,4.93 M18,6 L19.07,4.93 M6,18 L4.93,19.07 M18,18 L19.07,19.07");
+        private static readonly Geometry Moon = Geometry.Parse("M21,12.8 A9,9 0 1 1 11.2,3 A7,7 0 0 0 21,12.8 Z");
+
+        internal bool? NextMode { get; private set; }
+
+        private static void SetModeButton(ResourceDictionary resources, bool dark, bool contrast)
+        {
+            resources["ModeIcon"] = dark ? Sun : Moon;
+            resources["ModeAction"] = contrast ? "Use system default" :
+                (dark ? "Switch to light mode" : "Switch to dark mode");
+        }
+
         private readonly Window main;
         private readonly UISettings settings = new UISettings();
         private bool? darkOverride;
@@ -112,10 +127,13 @@ namespace AnimeOrganizer
             if (state.Equals(lastSettings) && dictionaries.Count > 0 && dictionaries[0] == activeResources) return;
             bool windowsDark = Luminance(background) < Luminance(foreground);
             bool dark = contrast ? windowsDark : selectedTheme != null ? selectedTheme.Dark : darkOverride ?? windowsDark;
+            // Match the desktop by following it, so future system changes still apply.
+            NextMode = contrast || dark != windowsDark ? (bool?)null : !dark;
             bool invert = dark != windowsDark;
             var resources = CreateResources(invert ? foreground : background, invert ? background : foreground,
                 accent, dark ? lightAccent : darkAccent, contrast);
             if (!contrast && selectedTheme != null) selectedTheme.Apply(resources);
+            SetModeButton(resources, dark, contrast);
             resources["SwatchVisibility"] = contrast ? Visibility.Collapsed : Visibility.Visible;
             resources["AdvancedEffects"] = state.effects;
             resources["TextScale"] = state.scale;
@@ -180,11 +198,6 @@ namespace AnimeOrganizer
                 accent = SystemColors.HighlightColor;
                 variant = SystemColors.HotTrackColor;
             }
-            bool darkSurface = Luminance(bg) < Luminance(fg);
-            r["ModeGlyph"] = darkSurface ? "\uE708" : "\uE706";
-            r["ModeAction"] = contrast ? "Windows contrast theme is active" :
-                (darkSurface ? "Switch to light mode" : "Switch to dark mode");
-            r["CanSwitchMode"] = !contrast;
             Color surface = contrast ? bg : Blend(bg, fg, dark ? .105 : .035);
             Color control = contrast ? SystemColors.ControlColor : Blend(bg, fg, dark ? .18 : .065);
             Color edge = contrast ? fg : Blend(bg, fg, .43);

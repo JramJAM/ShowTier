@@ -139,8 +139,6 @@ namespace AnimeOrganizer
         {
             foreach (var pair in resources) target[pair.Key] = pair.Value;
             target["DarkFrame"] = Dark;
-            target["ModeGlyph"] = Dark ? "\uE708" : "\uE706";
-            target["ModeAction"] = Dark ? "Switch to light mode" : "Switch to dark mode";
             // The same swatch may represent several statuses. Keep text labels visible.
             target["ContrastLabelVisibility"] = Visibility.Visible;
         }
