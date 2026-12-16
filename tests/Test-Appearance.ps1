@@ -1,5 +1,5 @@
 # Run in 64-bit Windows PowerShell (-STA) after building the executable.
-param([string]$VerifySavedMode, [string]$AppearancePath)
+param([string]$VerifySavedMode, [string]$AppearancePath, [string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\Video Library Organizer'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework
 Add-Type @'
@@ -10,7 +10,7 @@ public static class AppearanceNotification {
     public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
 }
 '@
-$path = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'Video Library Organizer.exe'
+$path = Join-Path $AppFolder 'Video Library Organizer.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
 $theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
 $instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'
@@ -57,7 +57,7 @@ function CheckModal($title, [scriptblock]$open) {
 $button = $main.FindName('AppearanceButton')
 $follow = $button.ContextMenu.Items[0]
 function CheckRestart($mode) {
-    & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File $PSCommandPath -VerifySavedMode $mode -AppearancePath $AppearancePath
+    & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File $PSCommandPath -VerifySavedMode $mode -AppearancePath $AppearancePath -AppFolder $AppFolder
     Assert ($LASTEXITCODE -eq 0) "fresh process restored $mode mode"
 }
 function AssertMode([bool]$dark) {

@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-SCANNER = Path(__file__).resolve().parents[2] / "tools" / "linux_privacy.py"
+SCANNER = Path(__file__).resolve().parents[1] / "tools" / "linux_privacy.py"
 LABEL = "SyntheticPresetOnly"
 LOCATION = "SyntheticDrive" + chr(92) + "Sample"
 

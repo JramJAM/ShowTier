@@ -19,7 +19,7 @@ The scanner reads local preset labels and locations in memory. The default label
 Run these commands at the repository root.
 
 ```sh
-python3 -I -B data/Tests/test_linux_privacy.py -v
+python3 -I -B tests/test_linux_privacy.py -v
 python3 -I -B tools/linux_privacy.py --staged
 python3 -I -B tools/linux_privacy.py --range HEAD
 ```

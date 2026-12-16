@@ -23,6 +23,9 @@ MoveHistory/
 # Local build and editor output
 .vs/
 bin/
+/build/
+/dist/
+__pycache__/
 obj/
 *.user
 *.suo

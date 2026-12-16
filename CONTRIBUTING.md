@@ -1,0 +1,56 @@
+# Contributing to JAM Video Library Sorter
+
+The Windows app is called **Video Library Organizer**. Use 64-bit Windows 11,
+Windows PowerShell 5.1, .NET Framework 4.8 or 4.8.1 and Git for Windows.
+The build uses the Windows C# compiler and Windows metadata. No NuGet restore
+or personal profile is needed. Run commands from the checkout root.
+
+## Build and run
+
+Edit C# and WPF XAML in `src/`. The compiler embeds the window and icon.
+Keep the reviewed x64 MediaInfo library and license in `data/`.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Build.ps1
+& '.\dist\windows\Video Library Organizer\Video Library Organizer.exe'
+```
+
+The app uses the same per-user presets and move history as earlier builds.
+Use the automated tests below for isolated runs. For a manual check, use a
+test Windows account and disposable media. Never apply moves to a real library.
+
+Build a standalone ZIP in `dist/packages/` with the following command.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Build.ps1 -Package
+```
+
+Each build stages only the app, runtime dependency, license and manual.
+Both modes protect existing outputs. To repeat, pass `-OutputDirectory` with
+an existing empty folder. Use `-AppFolder` with the resulting application
+folder for the Appearance, MediaInfo and Staging tests. The ignored executable
+from older checkouts stays untouched. Launch the new build from `dist/windows/`.
+
+## Test
+
+After a default build, run each check in a fresh process.
+
+```powershell
+foreach ($test in 'Appearance','MediaInfo','Staging','Package','Privacy','Sync') {
+    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File ".\tests\Test-$test.ps1"
+    if ($LASTEXITCODE) { throw "$test failed." }
+}
+```
+
+The tests use synthetic folders and settings, generated audio, isolated builds
+and disposable repositories. For Linux or WSL, see [privacy tests](docs/Linux-Privacy.md).
+The desktop app requires Windows.
+
+## Submit a change
+
+Create a topic branch and open a pull request against `main`. Explain the
+problem, the behavior change and the checks you ran. Include a regression
+test where practical. Review `git diff --check` and the staged files. Keep
+presets, media paths, profiles, logs, generated apps and archives out of Git.
+Use your own identity. The owner sync procedure in [AGENTS.md](AGENTS.md)
+is for the maintainer's checkout.

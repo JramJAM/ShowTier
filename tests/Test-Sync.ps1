@@ -8,7 +8,7 @@ $fixture = Join-Path $temp ('organizer-sync-' + [Guid]::NewGuid().ToString('N'))
 $first = Join-Path $fixture 'First copy'
 $second = Join-Path $fixture 'Second copy'
 $remote = Join-Path $fixture 'Remote.git'
-$project = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$project = Split-Path -Parent $PSScriptRoot
 $privateValue = 'Synthetic-' + [Guid]::NewGuid().ToString('N')
 $originalData = $env:LOCALAPPDATA
 $originalProtocol = $env:GIT_ALLOW_PROTOCOL
@@ -27,7 +27,7 @@ function Invoke-FixtureSync([string]$Repo, [string]$Phase, [switch]$Blocked) {
     Push-Location -LiteralPath $Repo
     try {
         $ErrorActionPreference = 'Continue'
-        $lines = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Tools\Sync-Project.ps1 -Phase $Phase 2>&1
+        $lines = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Sync-Project.ps1 -Phase $Phase 2>&1
         $failed = $LASTEXITCODE -ne 0
         if (($lines -join "`n").Contains($privateValue)) { throw 'Sync exposed a private value.' }
         if ($failed -ne $Blocked.IsPresent) { throw "Unexpected $Phase result at test line $($MyInvocation.ScriptLineNumber)." }
@@ -72,10 +72,10 @@ try {
         Copy-Item -LiteralPath (Join-Path $project '.githooks') -Destination $copy -Recurse
         $guard = 'function Assert-PrivateOrigin { if ($env:GIT_ALLOW_PROTOCOL -ne "file") { throw "Unexpected protocol" } }'
         [IO.File]::WriteAllText((Join-Path $copy '.githooks\PrivateOrigin.ps1'), $guard)
-        [void][IO.Directory]::CreateDirectory((Join-Path $copy 'data\Tools'))
-        Copy-Item -LiteralPath (Join-Path $project 'data\Tools\Sync-Project.ps1') -Destination (Join-Path $copy 'data\Tools')
+        [void][IO.Directory]::CreateDirectory((Join-Path $copy 'tools'))
+        Copy-Item -LiteralPath (Join-Path $project 'tools\Sync-Project.ps1') -Destination (Join-Path $copy 'tools')
         [IO.File]::WriteAllText((Join-Path $copy '.gitignore'), "incoming.txt`n")
-        Invoke-FixtureGit $copy @('add', '.githooks', 'data/Tools', '.gitignore')
+        Invoke-FixtureGit $copy @('add', '.githooks', 'tools', '.gitignore')
         Invoke-FixtureGit $copy @('commit', '-m', 'Initialize fixture')
         Invoke-FixtureGit $copy @('push', '-u', 'origin', 'main')
     }

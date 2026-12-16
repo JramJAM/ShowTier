@@ -14,19 +14,19 @@ Video Library Organizer sorts TV shows into three libraries based on the size or
 
 ## Installation
 
-The download includes a script that creates the Windows app. Run it once for each version you download.
+If you already have a folder containing `Video Library Organizer.exe` and `data`, keep them together and go to **Getting Started**. To build the app from a source download, use a fresh folder for each version.
 
 1. Sign in to GitHub, open the repository and select **Code → Download ZIP**.
 2. In File Explorer, right-click the ZIP file and select **Extract All**. Choose a folder where you can save files.
-3. Open the extracted folder that contains the `data` and `docs` folders. Stay in that folder for the next steps.
+3. Open the extracted folder that contains the `src` and `tools` folders. Stay in that folder for the next steps.
 4. Click the File Explorer address bar, type `powershell` and press **Enter**.
 5. Paste this command into PowerShell and press **Enter**.
 
    ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\data\Source\Build.ps1
+   powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Build.ps1
    ```
 
-6. When the command finishes, look for `Video Library Organizer.exe` next to the `data` folder. Keep them together if you move the app. The `data` folder contains `MediaInfo.dll` and its license.
+6. When the command finishes, open `dist`, then `windows`, then `Video Library Organizer`. You can move this whole folder anywhere you have write access. Keep `Video Library Organizer.exe` beside `data`. The `data` folder contains `MediaInfo.dll` and its license.
 
 ## Getting Started
 
@@ -100,8 +100,8 @@ A library qualifies when **at least half** of the main episodes fit its range. F
 
 | Problem | What to try |
 | --- | --- |
-| PowerShell cannot find the script | Open PowerShell in the folder containing `data` and `docs`, then repeat step 5 of Installation. |
-| Windows says the script is unsigned | If you trust the download, open `data` and then `Source`. Right-click `Build.ps1` and select **Properties**. If **Unblock** appears, select it, click **OK** and retry step 5 from the folder containing `data` and `docs`. |
+| PowerShell cannot find the script | Open PowerShell in the folder containing `src` and `tools`, then repeat step 5 of Installation. |
+| Windows says the script is unsigned | If you trust the download, open `tools`. Right-click `Build.ps1` and select **Properties**. If **Unblock** appears, select it, click **OK** and retry step 5 from the folder containing `src` and `tools`. |
 | The app cannot use a folder | Check that the drive or network share is available. Choose separate folders and avoid symbolic links and junctions. |
 | No shows appear | Choose **All results**. Check that each show has its own folder one level below the selected location. |
 | Bitrate fails or an episode has no duration | Check that `data` is beside the app and contains `MediaInfo.dll`. If you updated an older copy, close the app and repeat the build in step 5. Use **Explain decision** to identify unreadable files or try **File size**. |
