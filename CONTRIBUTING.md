@@ -7,7 +7,7 @@ or personal profile is needed. Run commands from the checkout root.
 
 ## Build and run
 
-Edit C# and WPF XAML in `src/`. The compiler embeds the window and icon.
+Edit C# and WPF XAML in `src/`. The compiler embeds the window, theme picker, theme collection and icon.
 Keep the reviewed x64 MediaInfo library and license in `assets/`.
 
 ```powershell
@@ -30,6 +30,22 @@ Both modes protect existing outputs. To repeat, pass `-OutputDirectory` with
 an existing empty folder. Use `-AppFolder` with the resulting application
 folder for the Appearance, MediaInfo and Staging tests. Launch the new build from `dist/windows/`.
 Retire any older root executable with its matching `data/` folder as a pair.
+
+## Color themes
+
+Use the palette beside the sun or moon to select a theme. Arrow keys change
+the selection immediately. Press Escape or choose Done to close the gallery.
+System Default follows Windows again. The sun or moon switches to a Windows
+light or dark override. Contrast themes take priority over saved choices.
+
+The appearance service maps roles from `assets/modern-color-schemes.json`
+to live WPF resources. Only update the catalog on explicit request. From
+Modern Color Schemes, check the sibling checkout with
+`npm run catalog -- --only JAM-Video-Library-Sorter`. Use `--checkout <path>`
+for a different checkout. Review the export and its SHA-256 before appending
+`--apply <reviewed-sha256>`. Review the JSON and `tests/catalog.sha256`
+together. The approval file is used only by tests. Run the Appearance and
+Package checks against fresh builds to verify the embedded data.
 
 ## Test
 

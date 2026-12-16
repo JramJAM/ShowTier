@@ -12,6 +12,19 @@ public static class AppearanceNotification {
 '@
 $path = Join-Path $AppFolder 'Video Library Organizer.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
+$stream = $assembly.GetManifestResourceStream('modern-color-schemes.json')
+try {
+    $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
+    $approval = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'catalog.sha256'))
+    if ($approval.Length -ne 65 -or [Text.Encoding]::ASCII.GetString($approval) -cne ($hash + [char]10)) {
+        throw 'Embedded theme collection differs from the approved export.'
+    }
+    $stream.Position = 0
+    $reader = [IO.StreamReader]::new($stream)
+    try { $catalog = $reader.ReadToEnd() | ConvertFrom-Json }
+    finally { $reader.Dispose() }
+} finally { $stream.Dispose() }
+if ($catalog.schemaVersion -ne 2 -or !$catalog.themes.Count) { throw 'Invalid theme collection.' }
 $theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
 $instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'
 $apply = $theme.GetMethod('ApplyWindows', $instanceFlags)
@@ -69,11 +82,66 @@ function AssertMode([bool]$dark) {
     Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
 }
 
+function CheckGallery([bool]$restore) {
+    $result = @{ Error = $null; Opened = $false }
+    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+        $gallery = $main.OwnedWindows | Where-Object Title -eq 'Color themes' | Select-Object -First 1
+        try {
+            $result.Opened = $true
+            $list = $gallery.Content.FindName('ThemeList')
+            Assert ($list.Items.Count -eq ($catalog.themes.Count + 1)) 'all themes loaded'
+            Assert ($list.Items[0].Name -ceq 'System Default') 'System Default first'
+            if ($restore) {
+                Assert ($list.SelectedItem.Id -ceq $catalog.themes[-1].id) 'gallery reopens at current theme'
+                $list.SelectedIndex = 0
+                Assert (!$follow.IsEnabled) 'System Default clears overrides'
+                return
+            }
+            Assert ($list.SelectedIndex -eq 0) 'initial selection'
+            for ($i = 0; $i -lt $catalog.themes.Count; $i++) {
+                $entry = $catalog.themes[$i]
+                $list.SelectedIndex = $i + 1
+                $item = $list.SelectedItem
+                $list.ScrollIntoView($item)
+                $gallery.UpdateLayout()
+                Assert ($item.Id -ceq $entry.id -and $item.Name -ceq $entry.name) "theme order $i"
+                $card = $list.ItemContainerGenerator.ContainerFromIndex($i + 1)
+                Assert ($card.Template.FindName('Check', $card).Visibility -eq 'Visible') "selected indicator $i"
+                Assert ($card.Template.FindName('Colors', $card).Items.Count -eq 5) 'five visible swatches'
+                for ($j=0; $j -lt 5; $j++) {
+                    Assert ($item.Swatches[$j].Color -eq [Windows.Media.Color]$entry.swatches.('s'+($j+1))) 'swatch color'
+                }
+                Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'live surface'
+                Assert ($main.FindResource('Selection').Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.primaryAction)) 'live action'
+                Assert ($gallery.Background.Color -eq $main.Background.Color -and $dialog.Background.Color -eq $main.Background.Color) 'live dialogs'
+                Assert (([IO.File]::ReadAllText($AppearancePath) | ConvertFrom-Json) -ceq ('custom:' + $entry.id)) 'saved ID'
+            }
+            $apply.Invoke($appearance,@([Windows.Media.Colors]::White,[Windows.Media.Colors]::Black,
+                [Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,$true,1.5,$false,$false))
+            $gallery.UpdateLayout()
+            Assert ($gallery.Content.LayoutTransform.ScaleX -eq 1.5) 'gallery scaling'
+            Assert ($list.Tag -eq 'Compact') 'swatches move below the name at larger text sizes'
+            Assert ($gallery.Background.Color -eq [Windows.SystemColors]::WindowColor -and !$button.IsEnabled) 'high contrast overrides custom theme'
+            Assert ($gallery.FindResource('SwatchVisibility') -eq 'Collapsed') 'contrast suppresses custom colors'
+            $theme.GetMethod('ReadWindows',$instanceFlags).Invoke($appearance,$null)
+            Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'custom theme resumed'
+            Assert ($list.SelectedItem.Id -ceq $entry.id) 'selection survives contrast changes'
+        } catch { $result.Error = $_ } finally { if ($gallery) { $gallery.Close() } }
+    })
+    $palette.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($result.Error) { throw $result.Error }
+    Assert $result.Opened 'gallery opened'
+}
+
 if ($VerifySavedMode) {
     try {
         $main.Show()
         Pump
-        if ($VerifySavedMode -eq 'Windows') {
+        if ($VerifySavedMode -eq 'Custom') {
+            $last = $catalog.themes[-1]
+            Assert $follow.IsEnabled 'custom theme restored'
+            Assert ($main.Background.Color -eq [Windows.Media.Color]$last.swatches.($last.roles.appBackground)) 'saved theme color'
+        } elseif ($VerifySavedMode -eq 'Windows') {
             Assert (!$follow.IsEnabled) 'no manual override'
             AssertMode ($system.GetColorValue('Background').R -lt $system.GetColorValue('Foreground').R)
         } else {
@@ -86,8 +154,18 @@ if ($VerifySavedMode) {
 
 try {
     $main.Show()
-    Assert (!$main.FindName('ThemesButton')) 'only the mode toggle remains'
-    Assert (!($assembly.GetManifestResourceNames() -match 'Theme')) 'no bundled picker or catalog'
+    $palette = $main.FindName('ThemesButton')
+    Assert ($palette -and [Windows.Automation.AutomationProperties]::GetName($palette) -eq 'Color themes') 'accessible palette button'
+    $position = $palette.TranslatePoint([Windows.Point]::new($palette.ActualWidth,0), $button)
+    Assert ($position.X -lt 0 -and $position.X -gt -14 -and $position.Y -eq 0) 'palette immediately left of appearance toggle'
+    $parse = $assembly.GetType('AnimeOrganizer.ColorTheme').GetMethod('Parse', [Reflection.BindingFlags]'Static,NonPublic')
+    Assert (!$parse.Invoke($null,@('{')).Length) 'invalid theme collection falls back'
+    $fixture = $catalog | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+    $fixture.themes = @($fixture.themes[0])
+    $fixture.themes[0].id = 'sample-theme'
+    Assert ($parse.Invoke($null,@([string]($fixture | ConvertTo-Json -Depth 8)))[0].Id -eq 'sample-theme') 'new theme ID recognized'
+    $fixture.themes[0].roles.primaryText = 'missing'
+    Assert (!$parse.Invoke($null,@([string]($fixture | ConvertTo-Json -Depth 8))).Length) 'invalid role rejected'
     $review = $assembly.GetType('AnimeOrganizer.ReviewWindows')
     $table = $review.GetMethod('Table').Invoke($null, @('Comparison'))
     $dialog = $review.GetMethod('Dialog').Invoke($null, @($main, 'Comparison', $table, 800, 500))
@@ -208,7 +286,11 @@ try {
         Pump
         AssertMode $dark
         CheckRestart 'Windows'
-        [IO.File]::WriteAllText($AppearancePath, '"concrete-sage"')
+        CheckGallery $false
+        CheckRestart 'Custom'
+        CheckGallery $true
+        CheckRestart 'Windows'
+        [IO.File]::WriteAllText($AppearancePath, '"custom:missing"')
         CheckRestart 'Windows'
         [IO.File]::WriteAllText($AppearancePath, 'true')
         CheckRestart 'Dark'

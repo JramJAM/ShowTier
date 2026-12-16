@@ -52,7 +52,7 @@ try {
     }
     & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File $PSCommandPath -ExtractedApp $folder
     if ($LASTEXITCODE) { throw 'Entry point check failed.' }
-    foreach ($test in 'MediaInfo','Staging') {
+    foreach ($test in 'Appearance','MediaInfo','Staging') {
         & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File (Join-Path $PSScriptRoot "Test-$test.ps1") -AppFolder $folder
         if ($LASTEXITCODE) { throw "Packaged $test failed." }
     }

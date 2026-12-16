@@ -102,6 +102,8 @@ namespace AnimeOrganizer
             using (var stream = assembly.GetManifestResourceStream("MainWindow.xaml"))
                 Window = (Window)XamlReader.Load(stream);
             string startup = "Ready";
+            var themes = ColorTheme.Load();
+            ColorTheme selected = null;
             bool? darkMode = null;
             try
             {
@@ -112,13 +114,14 @@ namespace AnimeOrganizer
                     if (saved is bool) darkMode = (bool)saved;
                     else if (Equals(saved, "system:dark")) darkMode = true;
                     else if (Equals(saved, "system:light")) darkMode = false;
+                    else selected = themes.FirstOrDefault(t => Equals(saved, "custom:" + t.Id));
                 }
             }
             catch (Exception ex)
             {
                 startup = "Saved appearance could not be read. " + ex.Message;
             }
-            appearance = new SystemAppearance(Window, darkMode);
+            appearance = new SystemAppearance(Window, darkMode, selected);
             if (Application.Current != null) Application.Current.Resources = Window.Resources;
             Window.TaskbarItemInfo = new TaskbarItemInfo();
             Window.Height = Math.Max(Window.MinHeight, Math.Min(Window.Height, SystemParameters.WorkArea.Height));
@@ -147,18 +150,49 @@ namespace AnimeOrganizer
             status = Find<TextBlock>("StatusLine");
             summary = Find<TextBlock>("Summary");
             var modeButton = Find<Button>("AppearanceButton");
-            var followWindows = new MenuItem { Header = "_Follow Windows", IsEnabled = darkMode.HasValue };
+            var followWindows = new MenuItem { Header = "_Follow Windows", IsEnabled = darkMode.HasValue || selected != null };
             modeButton.ContextMenu = new ContextMenu { Resources = Window.Resources };
             modeButton.ContextMenu.Items.Add(followWindows);
-            Action<bool?> setMode = delegate(bool? dark)
+            Func<bool?, ColorTheme, bool> setMode = delegate(bool? dark, ColorTheme choice)
             {
-                appearance.SetMode(dark);
-                followWindows.IsEnabled = dark.HasValue;
-                try { LocalData.Write(appearancePath, !dark.HasValue ? "system:default" : dark.Value ? "system:dark" : "system:light"); }
-                catch (Exception ex) { SetStatus("Could not save the appearance for next time. " + ex.Message); }
+                darkMode = dark;
+                selected = choice;
+                appearance.SetMode(dark, choice);
+                followWindows.IsEnabled = dark.HasValue || choice != null;
+                string key = choice != null ? "custom:" + choice.Id :
+                    !dark.HasValue ? "system:default" : dark.Value ? "system:dark" : "system:light";
+                try { LocalData.Write(appearancePath, key); return true; }
+                catch (Exception ex) { SetStatus("Could not save the appearance for next time. " + ex.Message); return false; }
             };
-            modeButton.Click += delegate { setMode(!(bool)Window.FindResource("DarkFrame")); };
-            followWindows.Click += delegate { setMode(null); };
+            modeButton.Click += delegate { setMode(!(bool)Window.FindResource("DarkFrame"), null); };
+            followWindows.Click += delegate { setMode(null, null); };
+            Find<Button>("ThemesButton").Click += delegate
+            {
+                Grid body;
+                using (var stream = assembly.GetManifestResourceStream("ThemeGallery.xaml"))
+                    body = (Grid)XamlReader.Load(stream);
+                var dialog = ReviewWindows.Dialog(Window, "Color themes", body, 680, 620);
+                var list = (ListBox)body.FindName("ThemeList");
+                var notice = (TextBlock)body.FindName("Notice");
+                list.SizeChanged += delegate { list.Tag = list.ActualWidth < 440 ? "Compact" : "Wide"; };
+                list.ItemsSource = themes;
+                list.SelectedItem = selected ?? (darkMode.HasValue ? null : themes[0]);
+                notice.Text = themes.Count == 1 ? "The theme collection is unavailable." :
+                    darkMode.HasValue ? "A manual light or dark mode is active." : "Windows contrast themes take priority.";
+                list.SelectionChanged += delegate
+                {
+                    var theme = list.SelectedItem as ColorTheme;
+                    if (theme == null) return;
+                    notice.Text = setMode(null, theme == themes[0] ? null : theme)
+                        ? "Windows contrast themes take priority." : "Could not save this choice for next time.";
+                };
+                dialog.Loaded += delegate
+                {
+                    if (list.SelectedItem != null) list.ScrollIntoView(list.SelectedItem);
+                    list.Focus();
+                };
+                dialog.ShowDialog();
+            };
             try { settings = Settings.Load(); }
             catch (Exception ex)
             {

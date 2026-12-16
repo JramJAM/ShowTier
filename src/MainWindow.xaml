@@ -546,11 +546,31 @@
         </Grid>
       </Border>
       <DockPanel Grid.Row="2" Margin="2,8,2,0" MinHeight="20">
-        <Button x:Name="AppearanceButton" DockPanel.Dock="Right" Width="34" Height="34" Padding="0" Margin="12,0,0,0"
+        <Button x:Name="AppearanceButton" DockPanel.Dock="Right" Width="34" Height="34" Padding="0" Margin="6,0,0,0"
                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" FontSize="16"
                 Content="{DynamicResource ModeGlyph}" IsEnabled="{DynamicResource CanSwitchMode}"
                 ToolTip="{DynamicResource ModeAction}" ToolTipService.ShowOnDisabled="True"
                 AutomationProperties.Name="{DynamicResource ModeAction}"/>
+        <Button x:Name="ThemesButton" DockPanel.Dock="Right" Width="34" Height="34" Padding="0" Margin="12,0,0,0"
+                ToolTip="Color themes" AutomationProperties.Name="Color themes">
+          <Viewbox Width="19" Height="19">
+            <Canvas Width="24" Height="24" IsHitTestVisible="False">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    StrokeThickness="1.8" StrokeLineJoin="Round"
+                    Data="M12,2 C6,2 2,6 2,12 C2,18 7,22 12,22 C15,22 15,20 14,18 C13,16 14,15 16,15 L18,15 C21,15 22,13 22,11 C22,6 17,2 12,2 Z"/>
+              <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                <Path.Data>
+                  <GeometryGroup>
+                    <EllipseGeometry Center="6.5,12" RadiusX="1.6" RadiusY="1.6"/>
+                    <EllipseGeometry Center="9,7.5" RadiusX="1.6" RadiusY="1.6"/>
+                    <EllipseGeometry Center="14,6.8" RadiusX="1.6" RadiusY="1.6"/>
+                    <EllipseGeometry Center="18,10" RadiusX="1.6" RadiusY="1.6"/>
+                  </GeometryGroup>
+                </Path.Data>
+              </Path>
+            </Canvas>
+          </Viewbox>
+        </Button>
         <ProgressBar x:Name="BusyIndicator" Width="90" Height="4" Margin="12,0,0,0" DockPanel.Dock="Right"
                      Value="100" IsIndeterminate="{DynamicResource ProgressMotion}" Foreground="{DynamicResource Selection}"
                      Background="{DynamicResource InputSurface}" BorderBrush="{DynamicResource SurfaceBorder}" Visibility="Collapsed"/>

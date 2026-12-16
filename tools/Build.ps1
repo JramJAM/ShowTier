@@ -61,6 +61,7 @@ public static class OrganizerIconHandle {
             (Join-Path $wpf 'WindowsBase.dll')
             (Join-Path $wpf 'UIAutomationTypes.dll')
             (Join-Path $framework 'System.Xaml.dll')
+            (Join-Path $framework 'System.Web.Extensions.dll')
             (Join-Path $framework 'System.Runtime.Serialization.dll')
             (Join-Path $framework 'System.Windows.Forms.dll')
             (Join-Path $framework 'System.Runtime.dll')
@@ -70,7 +71,9 @@ public static class OrganizerIconHandle {
             (Join-Path $env:WINDIR 'System32\WinMetadata\Windows.UI.winmd')
         )
         $arguments = @('/nologo', '/target:winexe', '/optimize+', '/platform:x64', "/out:$output", "/win32icon:$iconPath",
-            "/resource:$iconPath,Organizer.ico", "/resource:$src\MainWindow.xaml,MainWindow.xaml")
+            "/resource:$iconPath,Organizer.ico", "/resource:$src\MainWindow.xaml,MainWindow.xaml",
+            "/resource:$src\ThemeGallery.xaml,ThemeGallery.xaml",
+            "/resource:$root\assets\modern-color-schemes.json,modern-color-schemes.json")
         $arguments += $references | ForEach-Object { "/reference:$_" }
         $arguments += Get-ChildItem -LiteralPath $src -Filter '*.cs' | ForEach-Object FullName
         & (Join-Path $framework 'csc.exe') @arguments

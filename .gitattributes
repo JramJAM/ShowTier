@@ -11,3 +11,4 @@
 MediaInfo.License.html -text
 *.exe binary
 *.dll binary
+tests/catalog.sha256 text eol=lf

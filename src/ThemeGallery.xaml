@@ -1,0 +1,91 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Name="ThemeGallery" Margin="20">
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <StackPanel Margin="4,0,4,12">
+    <TextBlock FontSize="23" FontWeight="SemiBold" Text="Color themes"/>
+    <TextBlock Text="Choose a theme to apply it immediately." Margin="0,4,0,0"
+               Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+  </StackPanel>
+  <ListBox x:Name="ThemeList" Grid.Row="1" BorderThickness="0" Background="Transparent"
+           ScrollViewer.CanContentScroll="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+           TextSearch.TextPath="Name" AutomationProperties.Name="Color themes" SelectedValuePath="Id">
+    <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding Description}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <Border x:Name="Card" Margin="4,3,7,3" CornerRadius="9" Padding="12,10"
+                      BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1" Background="{DynamicResource Surface}">
+                <Grid>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="28"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel x:Name="Title" VerticalAlignment="Center">
+                    <WrapPanel>
+                      <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Mode}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Description}" FontSize="13" Margin="0,3,0,0"
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <ItemsControl x:Name="Colors" Grid.Column="1" Margin="8,0" ItemsSource="{Binding Swatches}"
+                                Visibility="{DynamicResource SwatchVisibility}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Width="20" Height="30" CornerRadius="5" Background="{Binding}" Margin="1"
+                                BorderBrush="{DynamicResource ControlBorder}" BorderThickness="0.5"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Border Grid.Column="2" Grid.RowSpan="2" x:Name="Check" Background="{DynamicResource Selection}" Visibility="Hidden"
+                          Width="23" Height="23" CornerRadius="12">
+                    <Path Stroke="{DynamicResource SelectionText}" StrokeThickness="2" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L4,9 L12,0"/>
+                  </Border>
+                </Grid>
+              </Border>
+              <ControlTemplate.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="Compact">
+                  <Setter TargetName="Title" Property="Grid.ColumnSpan" Value="2"/>
+                  <Setter TargetName="Colors" Property="Grid.Column" Value="0"/>
+                  <Setter TargetName="Colors" Property="Grid.Row" Value="1"/>
+                  <Setter TargetName="Colors" Property="HorizontalAlignment" Value="Left"/>
+                  <Setter TargetName="Colors" Property="Margin" Value="0,6,0,0"/>
+                </DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SelectedBorder}"/>
+                  <Setter TargetName="Card" Property="BorderThickness" Value="2"/>
+                  <Setter TargetName="Card" Property="Padding" Value="11,9"/>
+                  <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ListBox.ItemContainerStyle>
+  </ListBox>
+  <DockPanel Grid.Row="2" Margin="4,12,4,0">
+    <Button Content="_Done" DockPanel.Dock="Right" MinWidth="86" IsCancel="True" Margin="12,0,0,0"/>
+    <TextBlock x:Name="Notice" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+  </DockPanel>
+</Grid>

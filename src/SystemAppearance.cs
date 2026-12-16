@@ -16,16 +16,17 @@ namespace AnimeOrganizer
         private readonly Window main;
         private readonly UISettings settings = new UISettings();
         private bool? darkOverride;
+        private ColorTheme selectedTheme;
         private object lastSettings;
         private ResourceDictionary activeResources;
         private bool pending;
         private bool closed;
 
-        internal SystemAppearance(Window main, bool? darkMode)
+        internal SystemAppearance(Window main, bool? darkMode, ColorTheme theme)
         {
             this.main = main;
             Attach(main);
-            SetMode(darkMode);
+            SetMode(darkMode, theme);
             settings.ColorValuesChanged += ColorsChanged;
             settings.AdvancedEffectsEnabledChanged += EffectsChanged;
             settings.TextScaleFactorChanged += ScaleChanged;
@@ -53,9 +54,10 @@ namespace AnimeOrganizer
             window.SourceInitialized += delegate { RefreshFrame(window); };
         }
 
-        internal void SetMode(bool? darkMode)
+        internal void SetMode(bool? darkMode, ColorTheme theme)
         {
             darkOverride = darkMode;
+            selectedTheme = theme;
             ReadWindows();
         }
 
@@ -104,15 +106,17 @@ namespace AnimeOrganizer
         private void ApplyWindows(Color background, Color foreground, Color accent, Color lightAccent, Color darkAccent,
             bool contrast, double scale, bool advancedEffects, bool motion)
         {
-            var state = new { background, foreground, accent, lightAccent, darkAccent, contrast, darkOverride,
+            var state = new { background, foreground, accent, lightAccent, darkAccent, contrast, darkOverride, selectedTheme,
                 effects = advancedEffects && !contrast, scale, motion };
             var dictionaries = main.Resources.MergedDictionaries;
             if (state.Equals(lastSettings) && dictionaries.Count > 0 && dictionaries[0] == activeResources) return;
             bool windowsDark = Luminance(background) < Luminance(foreground);
-            bool dark = contrast ? windowsDark : darkOverride ?? windowsDark;
+            bool dark = contrast ? windowsDark : selectedTheme != null ? selectedTheme.Dark : darkOverride ?? windowsDark;
             bool invert = dark != windowsDark;
             var resources = CreateResources(invert ? foreground : background, invert ? background : foreground,
                 accent, dark ? lightAccent : darkAccent, contrast);
+            if (!contrast && selectedTheme != null) selectedTheme.Apply(resources);
+            resources["SwatchVisibility"] = contrast ? Visibility.Collapsed : Visibility.Visible;
             resources["AdvancedEffects"] = state.effects;
             resources["TextScale"] = state.scale;
             resources["ProgressMotion"] = state.motion;
@@ -252,6 +256,13 @@ namespace AnimeOrganizer
 
         private static void ScaleContent(Window window, double scale)
         {
+            // Keep the gallery bounded so its own list handles scrolling.
+            var gallery = window.Content as FrameworkElement;
+            if (gallery != null && gallery.Name == "ThemeGallery")
+            {
+                gallery.LayoutTransform = scale > 1 ? new ScaleTransform(scale, scale) : Transform.Identity;
+                return;
+            }
             var host = window.Content as ScrollViewer;
             if (host == null && scale <= 1) return;
             if (host == null)
