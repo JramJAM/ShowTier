@@ -14,7 +14,7 @@ Video Library Organizer sorts TV shows into three libraries based on the size or
 
 ## Installation
 
-If you already have a folder containing `Video Library Organizer.exe` and `data`, keep them together and go to **Getting Started**. To build the app from a source download, use a fresh folder for each version.
+If you already have a folder containing `Video Library Organizer.exe` and `app`, keep them together and go to **Getting Started**. Older versions use `data` instead. Keep each version in a separate folder with its matching files.
 
 1. Sign in to GitHub, open the repository and select **Code → Download ZIP**.
 2. In File Explorer, right-click the ZIP file and select **Extract All**. Choose a folder where you can save files.
@@ -26,7 +26,7 @@ If you already have a folder containing `Video Library Organizer.exe` and `data`
    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Build.ps1
    ```
 
-6. When the command finishes, open `dist`, then `windows`, then `Video Library Organizer`. You can move this whole folder anywhere you have write access. Keep `Video Library Organizer.exe` beside `data`. The `data` folder contains `MediaInfo.dll` and its license.
+6. When the command finishes, open `dist`, then `windows`, then `Video Library Organizer`. You can move this whole folder anywhere you have write access. Keep `Video Library Organizer.exe` beside `app`. The `app` folder contains `MediaInfo.dll` and its license.
 
 ## Getting Started
 
@@ -115,6 +115,6 @@ To follow Windows at any time, choose **System Default** or right-click the sun 
 | Windows says the script is unsigned | If you trust the download, open `tools`. Right-click `Build.ps1` and select **Properties**. If **Unblock** appears, select it, click **OK** and retry step 5 from the folder containing `src` and `tools`. |
 | The app cannot use a folder | Check that the drive or network share is available. Choose separate folders and avoid symbolic links and junctions. |
 | No shows appear | Choose **All results**. Check that each show has its own folder one level below the selected location. |
-| Bitrate fails or an episode has no duration | Check that `data` is beside the app and contains `MediaInfo.dll`. If you updated an older copy, close the app and repeat the build in step 5. Use **Explain decision** to identify unreadable files or try **File size**. |
+| Bitrate fails or an episode has no duration | Check that `app` is beside the executable and contains `MediaInfo.dll`. If you updated an older copy, close the app and repeat the build in step 5. Use **Explain decision** to identify unreadable files or try **File size**. |
 | A move failed | Choose **Needs review**, select the failed row and read the details. Check permissions and whether the destination is occupied, then scan again. |
 | Undo is blocked | Check that both locations are available, nothing occupies the original folder name and the moved folder is unchanged. After an interruption, inspect both locations before moving anything again. |

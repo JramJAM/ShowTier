@@ -7,7 +7,7 @@ namespace AnimeOrganizer
 {
     internal static class MediaMetadata
     {
-        private const string Library = @"data\MediaInfo.dll";
+        private const string Library = @"app\MediaInfo.dll";
         private const DllImportSearchPath SearchPath = DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32;
 
         [DllImport(Library, ExactSpelling = true)]
@@ -31,7 +31,7 @@ namespace AnimeOrganizer
         {
             string folder = Path.GetDirectoryName(typeof(MediaMetadata).Assembly.Location);
             if (!File.Exists(Path.Combine(folder, Library)))
-                throw new FileNotFoundException("Bitrate mode needs MediaInfo.dll in the data folder next to Video Library Organizer.exe.");
+                throw new FileNotFoundException("Bitrate mode needs MediaInfo.dll in the app folder next to Video Library Organizer.exe.");
             try
             {
                 var handle = CreateHandle();

@@ -2,9 +2,9 @@
 param([string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\Video Library Organizer'))
 $ErrorActionPreference = 'Stop'
 if (![Environment]::Is64BitProcess) { throw 'Use 64-bit Windows PowerShell.' }
-$data = Join-Path $AppFolder 'data'
+$support = Join-Path $AppFolder 'app'
 $program = Join-Path $AppFolder 'Video Library Organizer.exe'
-$expected = Join-Path $data 'MediaInfo.dll'
+$expected = Join-Path $support 'MediaInfo.dll'
 $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $fixture = Join-Path $temp ('organizer-mediainfo-' + [Guid]::NewGuid().ToString('N'))
 $originalDirectory = [Environment]::CurrentDirectory
@@ -45,7 +45,7 @@ try {
 
     $modules = @([Diagnostics.Process]::GetCurrentProcess().Modules | Where-Object ModuleName -eq 'MediaInfo.dll')
     if ($modules.Count -ne 1 -or $modules[0].FileName -ne $expected) {
-        throw 'The organizer must load only the bundled data\MediaInfo.dll.'
+        throw 'The organizer must load only the bundled app\MediaInfo.dll.'
     }
 } finally {
     Set-Location -LiteralPath $originalLocation.Path

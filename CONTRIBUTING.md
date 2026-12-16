@@ -29,7 +29,7 @@ Each build stages only the app, runtime dependency, license and manual.
 Both modes protect existing outputs. To repeat, pass `-OutputDirectory` with
 an existing empty folder. Use `-AppFolder` with the resulting application
 folder for the Appearance, MediaInfo and Staging tests. Launch the new build from `dist/windows/`.
-Retire any older root executable with its matching `data/` folder as a pair.
+Keep the executable beside its matching `app/` folder. Leave older builds with their original `data/` folder.
 
 ## Color themes
 

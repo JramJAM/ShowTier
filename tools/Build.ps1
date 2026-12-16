@@ -21,7 +21,7 @@ $name = '.organizer-' + [guid]::NewGuid().ToString('N')
 $work = Join-Path $destination.FullName $name
 if (Test-Path -LiteralPath $work) { throw 'Build workspace already exists.' }
 $stage = Join-Path $work $product
-$data = Join-Path $stage 'data'
+$support = Join-Path $stage 'app'
 $output = Join-Path $stage "$product.exe"
 $iconPath = Join-Path $work 'Organizer.ico'
 
@@ -88,16 +88,16 @@ public static class OrganizerIconHandle {
 }
 
 try {
-    [void][IO.Directory]::CreateDirectory($data)
+    [void][IO.Directory]::CreateDirectory($support)
     foreach ($file in 'MediaInfo.dll','MediaInfo.License.html') {
-        Copy-Item -LiteralPath (Join-Path $root "assets\$file") -Destination $data
+        Copy-Item -LiteralPath (Join-Path $root "assets\$file") -Destination $support
     }
-    if ((Get-FileHash -LiteralPath (Join-Path $data 'MediaInfo.dll')).Hash -ne
+    if ((Get-FileHash -LiteralPath (Join-Path $support 'MediaInfo.dll')).Hash -ne
         '8AA4687977E8624DC78504D83C51BEC9FC6CA6A1DF01444FB51D0B61F4C8B29C') {
         throw 'Unexpected MediaInfo library. Restore the reviewed dependency.'
     }
-    Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $data
-    $images = Join-Path $data 'docs\screenshots'
+    Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $support
+    $images = Join-Path $support 'docs\screenshots'
     [void][IO.Directory]::CreateDirectory($images)
     foreach ($imageName in 'organizer.png','color-themes.png') {
         Copy-Item -LiteralPath (Join-Path $root "docs\screenshots\$imageName") -Destination $images

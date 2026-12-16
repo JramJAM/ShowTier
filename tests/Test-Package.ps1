@@ -37,17 +37,17 @@ try {
     $outside = Join-Path $work "Moved $([char]0x3A9) folder"
     [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $outside)
     $folder = Join-Path $outside $product
-    $expected = @("$product.exe",'data\README.md','data\MediaInfo.dll','data\MediaInfo.License.html')
+    $expected = @("$product.exe",'app\README.md','app\MediaInfo.dll','app\MediaInfo.License.html')
     $screens = @('docs/screenshots/organizer.png','docs/screenshots/color-themes.png')
-    $manual = Get-Content -Raw -LiteralPath (Join-Path $folder 'data\README.md')
+    $manual = Get-Content -Raw -LiteralPath (Join-Path $folder 'app\README.md')
     foreach ($image in $screens) {
         if (!$manual.Contains("]($image)")) { throw 'Missing screenshot reference.' }
-        $expected += 'data\' + $image.Replace('/','\')
+        $expected += 'app\' + $image.Replace('/','\')
     }
     $manifest = Get-ChildItem -LiteralPath $outside -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($outside.Length+1) }
     if (Compare-Object ($expected | ForEach-Object { "$product\$_" }) $manifest -CaseSensitive) { throw 'Unexpected portable files.' }
     foreach ($file in $expected[1..($expected.Count-1)]) {
-        $source = if ($file -eq 'data\README.md') { 'README.md' } elseif ($file.StartsWith('data\docs\')) { $file.Substring(5) } else { Join-Path 'assets' (Split-Path $file -Leaf) }
+        $source = if ($file -eq 'app\README.md') { 'README.md' } elseif ($file.StartsWith('app\docs\')) { $file.Substring('app\'.Length) } else { Join-Path 'assets' (Split-Path $file -Leaf) }
         if ((Get-FileHash -LiteralPath (Join-Path $root $source)).Hash -ne
             (Get-FileHash -LiteralPath (Join-Path $folder $file)).Hash) { throw "Unexpected $file." }
     }
