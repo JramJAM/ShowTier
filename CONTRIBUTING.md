@@ -35,10 +35,11 @@ Retire any older root executable with its matching `data/` folder as a pair.
 
 Use the palette beside the sun or moon to select a theme. Arrow keys change
 the selection immediately. Press Escape or choose Done to close the gallery.
-System Default follows Windows again. The sun switches to Windows light colors
-and the crescent switches to dark, even from a custom theme. Choosing the mode
-Windows currently uses restores automatic updates. The other choice is saved
-as an app-only override.
+System Default follows Windows again. The sun means light mode is active and
+the moon means dark mode is active. The tooltip describes the next action.
+Click to switch to the opposite Windows mode, even from a custom theme.
+Choosing the mode Windows currently uses restores automatic updates.
+The other choice is saved as an app-only override.
 In a contrast theme the button restores System Default and keeps contrast colors.
 
 The appearance service maps roles from `assets/modern-color-schemes.json`

@@ -23,7 +23,7 @@ namespace AnimeOrganizer
 
         private static void SetModeButton(ResourceDictionary resources, bool dark, bool contrast)
         {
-            resources["ModeIcon"] = dark ? Sun : Moon;
+            resources["ModeIcon"] = dark ? Moon : Sun;
             resources["ModeAction"] = contrast ? "Use system default" :
                 (dark ? "Switch to light mode" : "Switch to dark mode");
         }

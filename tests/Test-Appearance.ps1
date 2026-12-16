@@ -81,7 +81,7 @@ function AssertMode([bool]$dark) {
     Assert ($button.ToolTip -eq $action) 'mode tooltip'
     Assert ($button.Content.Width -eq 19 -and $icon.StrokeThickness -eq 2) 'vector mode icon'
     $figures = [Windows.Media.PathGeometry]::CreateFromGeometry($icon.Data).Figures.Count
-    Assert ($figures -eq $(if ($dark) { 9 } else { 1 })) 'sun for light action, crescent for dark action'
+    Assert ($figures -eq $(if ($dark) { 1 } else { 9 })) 'moon for active dark mode, sun for active light mode'
     Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
 }
 
