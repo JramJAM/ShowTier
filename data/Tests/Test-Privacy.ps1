@@ -41,14 +41,16 @@ function Test-OriginGuard {
     $other = 'https://example.invalid/other.git'
     $LASTEXITCODE = 0
     function git { if ('--push' -in $args) { $push } else { $fetch } }
-    function gh { @{ nameWithOwner = $identity; visibility = $visibility; defaultBranchRef = @{ name = $defaultBranch } } | ConvertTo-Json }
+    function gh { @{ full_name = $identity; id = $number; visibility = $visibility; private = $isPrivate; default_branch = $defaultBranch } | ConvertTo-Json }
 
     foreach ($case in 'valid', 'extra push URL', 'wrong fetch', 'wrong destination', 'wrong remote',
-        'wrong owner', 'public', 'unavailable', 'wrong default branch') {
+        'wrong owner', 'wrong ID', 'inconsistent', 'public', 'unavailable', 'wrong default branch') {
         $fetch = $push = $target = $url
         $remoteName = 'origin'
         $identity = $owner
-        $visibility = 'PRIVATE'
+        $visibility = 'private'
+        $number = 1490148903
+        $isPrivate = $true
         $defaultBranch = 'main'
         switch ($case) {
             'extra push URL' { $push = @($url, $other) }
@@ -56,16 +58,18 @@ function Test-OriginGuard {
             'wrong destination' { $target = $other }
             'wrong remote' { $remoteName = 'other' }
             'wrong owner' { $identity = 'another/repository' }
-            'public' { $visibility = 'PUBLIC' }
+            'public' { $visibility = 'public'; $isPrivate = $false }
+            'wrong ID' { $number = 1 }
+            'inconsistent' { $isPrivate = $false }
             'unavailable' { $visibility = $null }
             'wrong default branch' { $defaultBranch = 'other' }
         }
         $blocked = $false
         try { Assert-PrivateOrigin -RemoteName $remoteName -PushUrl $target }
         catch { $blocked = $true }
-        if ($blocked -ne ($case -ne 'valid')) { throw "Unexpected destination check result for $case." }
+        if ($blocked -ne ($case -notin 'valid', 'public')) { throw "Unexpected destination check result for $case." }
     }
-    Write-Output 'Passed private repository, destination, visibility and failure checks.'
+    Write-Output 'Passed public and private repository, destination, visibility and failure checks.'
 }
 
 try {

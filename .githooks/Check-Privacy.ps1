@@ -147,7 +147,7 @@ try {
             Assert-PrivateDataAbsent ([IO.File]::ReadAllText((Resolve-Path -LiteralPath $MessageFile).ProviderPath))
         }
         Push {
-            $reason = 'the private GitHub destination could not be verified'
+            $reason = 'the GitHub destination could not be verified'
             . (Join-Path $PSScriptRoot 'PrivateOrigin.ps1')
             Assert-PrivateOrigin -RemoteName $RemoteName -PushUrl $PushUrl
             $reason = 'Git could not verify the proposed changes'

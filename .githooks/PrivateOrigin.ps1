@@ -18,13 +18,15 @@ function Assert-PrivateOrigin {
     if ($LASTEXITCODE -ne 0 -or $push.Count -ne 1 -or $push[0] -cnotmatch $allowed) {
         throw 'Unexpected origin push URL.'
     }
-    $details = gh repo view "github.com/$repo" --json nameWithOwner,visibility,defaultBranchRef 2>$null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not verify the private repository.' }
+    $details = gh api --hostname github.com "repos/$repo" 2>$null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not verify the repository.' }
     $identity = $details | ConvertFrom-Json
-    if ($identity.nameWithOwner -cne $repo -or $identity.visibility -cne 'PRIVATE') {
+    if ($identity.full_name -cne $repo -or $identity.id -ne 1490148903 -or
+        $identity.visibility -cnotin 'private', 'public' -or
+        ![object]::Equals($identity.private, ($identity.visibility -ceq 'private'))) {
         throw 'The repository identity or visibility is incorrect.'
     }
-    if ($identity.defaultBranchRef.name -cne 'main') {
+    if ($identity.default_branch -cne 'main') {
         throw 'Expected main as the GitHub default branch. Verify the repository before synchronizing.'
     }
 }
