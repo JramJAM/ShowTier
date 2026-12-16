@@ -85,7 +85,7 @@ function AssertMode([bool]$dark) {
     Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
 }
 
-function CheckGallery([bool]$restore) {
+function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
     $result = @{ Error = $null; Opened = $false }
     [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
         $gallery = $main.OwnedWindows | Where-Object Title -eq 'Color themes' | Select-Object -First 1
@@ -94,6 +94,23 @@ function CheckGallery([bool]$restore) {
             $list = $gallery.Content.FindName('ThemeList')
             Assert ($list.Items.Count -eq ($catalog.themes.Count + 1)) 'all themes loaded'
             Assert ($list.Items[0].Name -ceq 'System Default') 'System Default first'
+            if ($toggleIndex -ge 0) {
+                $list.SelectedIndex = $toggleIndex + 1
+                $gallery.UpdateLayout()
+                AssertMode ($catalog.themes[$toggleIndex].appearance -eq 'dark')
+                if ($catalog.themes[$toggleIndex].appearance -eq 'dark') {
+                    $source = [Windows.PresentationSource]::FromVisual($gallery)
+                    $key = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice,$source,0,[Windows.Input.Key]::Escape)
+                    $key.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
+                    $list.RaiseEvent($key)
+                    Assert $key.Handled 'Escape handled'
+                } else {
+                    $done = $gallery.Content.FindName('DoneButton')
+                    $done.GetType().GetMethod('OnClick', $instanceFlags).Invoke($done, $null)
+                }
+                Assert (!$gallery.IsVisible) 'picker closed'
+                return
+            }
             if ($restore) {
                 Assert ($list.SelectedItem.Id -ceq $catalog.themes[-1].id) 'gallery reopens at current theme'
                 $list.SelectedIndex = 0
@@ -131,11 +148,12 @@ function CheckGallery([bool]$restore) {
             $theme.GetMethod('ReadWindows',$instanceFlags).Invoke($appearance,$null)
             Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'custom theme resumed'
             Assert ($list.SelectedItem.Id -ceq $entry.id) 'selection survives contrast changes'
-        } catch { $result.Error = $_ } finally { if ($gallery) { $gallery.Close() } }
+        } catch { $result.Error = $_ } finally { if ($gallery -and $gallery.IsVisible) { $gallery.Close() } }
     })
     $palette.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     if ($result.Error) { throw $result.Error }
     Assert $result.Opened 'gallery opened'
+    Assert ($palette.IsFocused) 'palette regains logical focus'
 }
 
 if ($VerifySavedMode) {
@@ -295,16 +313,21 @@ try {
         CheckRestart 'Custom'
         CheckGallery $true
         CheckRestart 'Windows'
-        CheckGallery $false
-        $targetDark = $catalog.themes[-1].appearance -eq 'light'
-        $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-        Pump
-        AssertMode $targetDark
-        Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'custom theme replaced by Windows colors'
-        Assert ($follow.IsEnabled -eq ($targetDark -ne $dark)) 'follow desktop when target matches Windows'
-        if ($targetDark -eq $dark) { CheckRestart 'Windows' }
-        elseif ($targetDark) { CheckRestart 'Dark' }
-        else { CheckRestart 'Light' }
+        foreach ($mode in 'light','dark') {
+            $index = [array]::IndexOf($catalog.themes.appearance, $mode)
+            Assert ($index -ge 0) "fixture for $mode"
+            CheckGallery $false $index
+            AssertMode ($mode -eq 'dark')
+            $targetDark = $mode -eq 'light'
+            $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            Pump
+            AssertMode $targetDark
+            Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'custom theme replaced by Windows colors'
+            Assert ($follow.IsEnabled -eq ($targetDark -ne $dark)) 'follow desktop when target matches Windows'
+            if ($targetDark -eq $dark) { CheckRestart 'Windows' }
+            elseif ($targetDark) { CheckRestart 'Dark' }
+            else { CheckRestart 'Light' }
+        }
         [IO.File]::WriteAllText($AppearancePath, '"custom:missing"')
         CheckRestart 'Windows'
         [IO.File]::WriteAllText($AppearancePath, 'true')

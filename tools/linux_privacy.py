@@ -10,6 +10,11 @@ import sys
 GIT = ["git", "--no-replace-objects"]
 APP = "Intelligent Anime Library Organizer"
 VENDOR = b"8d999343dd13cbec73f3fcbc3062d4aac723c5d8"
+# Keep approved blob/path pairs for every reachable revision.
+SCREENSHOTS = {
+    b"acde0221836ffe5ceda902309af48ed9602dfd52": "docs/screenshots/organizer.png",
+    b"e4fadf49b90b0bf397cbbeb4b6113c94e2e8f64c": "docs/screenshots/color-themes.png",
+}
 PRIVATE_FILE = re.compile(
     r"presets\.json|appearance\.json|episode-durations-v1\.json|MoveHistory|"
     r"Intelligent Anime Library Organizer|(?:Video|Intelligent Anime) Library Organizer\.exe|"
@@ -87,7 +92,7 @@ def check_text(text, values):
 
 
 def check_vendor(data, values):
-    # Only the exact reviewed MediaInfo binary is exempt from generic path
+    # Only an exact reviewed binary is exempt from generic path
     # checks. Search installed preset values in narrow and wide strings.
     if values:
         for encoding, start in (("utf-8", 0), ("utf-16-le", 0), ("utf-16-le", 1),
@@ -107,6 +112,8 @@ def check_names(tree, values):
         path = name.decode()
         check_text(path, values)
         require(not PRIVATE_FILE.fullmatch(path.rsplit("/", 1)[-1]))
+        if oid in SCREENSHOTS or path in SCREENSHOTS.values():
+            require(SCREENSHOTS.get(oid) == path)
         if oid == VENDOR:
             require(path in ("MediaInfo.dll", "data/MediaInfo.dll", "assets/MediaInfo.dll"))
 
@@ -132,7 +139,7 @@ def check_history(tip, values):
             if kind == b"tree":
                 if oid == tip:
                     trees.add(oid)
-            elif kind == b"blob" and oid == VENDOR:
+            elif kind == b"blob" and (oid == VENDOR or oid in SCREENSHOTS):
                 check_vendor(data, values)
             else:
                 require(kind in (b"commit", b"tag", b"blob"))

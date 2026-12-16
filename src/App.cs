@@ -166,7 +166,8 @@ namespace AnimeOrganizer
             };
             modeButton.Click += delegate { setMode(appearance.NextMode, null); };
             followWindows.Click += delegate { setMode(null, null); };
-            Find<Button>("ThemesButton").Click += delegate
+            var paletteButton = Find<Button>("ThemesButton");
+            paletteButton.Click += delegate
             {
                 Grid body;
                 using (var stream = assembly.GetManifestResourceStream("ThemeGallery.xaml"))
@@ -191,7 +192,14 @@ namespace AnimeOrganizer
                     if (list.SelectedItem != null) list.ScrollIntoView(list.SelectedItem);
                     list.Focus();
                 };
+                dialog.PreviewKeyDown += (sender, args) =>
+                {
+                    if (args.Key != System.Windows.Input.Key.Escape) return;
+                    args.Handled = true;
+                    dialog.Close();
+                };
                 dialog.ShowDialog();
+                paletteButton.Focus();
             };
             try { settings = Settings.Load(); }
             catch (Exception ex)

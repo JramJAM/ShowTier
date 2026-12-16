@@ -30,6 +30,8 @@ If you already have a folder containing `Video Library Organizer.exe` and `data`
 
 ## Getting Started
 
+![Video Library Organizer showing the four library locations and move preview](docs/screenshots/organizer.png)
+
 1. Double-click `Video Library Organizer.exe`.
 2. Under **Library locations**, use **Browse…** to choose an existing folder for each of **Gigas**, **High** and **Low**. Create empty folders in File Explorer if needed. The folders can have any names, but they must be separate. None can be inside another.
 3. For incoming shows, choose a fourth, separate folder for **Staging**. The app can move shows out of Staging. Leave it blank to scan just the three libraries.
@@ -90,11 +92,20 @@ A library qualifies when **at least half** of the main episodes fit its range. F
 2. Select **Undo selected move** for one show or **Undo batch** for all eligible moves from the same confirmation.
 3. Confirm the restore, then scan again. Shows originally moved from Staging return there.
 
-### Manage presets and appearance
+### Manage presets
 
 - Choose a **Preset** to reload your folders, sorting mode, limits for both modes and **Parallel shows** setting. Save under the same name to update it or a new name to keep both. **Delete** removes only the saved preset.
 - Presets, appearance, cached episode durations and move history are stored locally for your Windows account. Set up the folders separately on another computer.
-- The app follows Windows by default. Click the sun or moon button at the bottom right to switch modes. Right-click it and select **Follow Windows** to resume automatic changes. Windows contrast themes take priority.
+
+### Choose colors
+
+Select the **palette** at the bottom right to open **Color themes**. Click a card or use the arrow keys to apply and save a theme immediately. Press **Home** for **System Default** or **End** for the last theme. **Done** and **Esc** close the list and keep your choice.
+
+![Color themes with Graphite Blush selected and five sample colors per theme](docs/screenshots/color-themes.png)
+
+The **sun** means light mode is active. The **moon** means dark mode is active. Click that button to leave a custom theme and switch directly to the opposite Windows appearance. This changes only the organizer. When the chosen mode matches Windows, the app follows Windows again. Otherwise it remembers your choice.
+
+To follow Windows at any time, choose **System Default** or right-click the sun or moon and choose **Follow Windows**. Windows contrast colors take priority. In contrast mode, clicking the button clears your saved override.
 
 ## Troubleshooting
 

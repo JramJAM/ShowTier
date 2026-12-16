@@ -54,6 +54,22 @@ class Privacy(unittest.TestCase):
         else:
             self.assertEqual(result.stderr, b"")
 
+    def test_only_reviewed_screenshot_bytes_and_paths(self):
+        folder = self.repo / "docs/screenshots"
+        folder.mkdir(parents=True)
+        for name in ("organizer.png", "color-themes.png"):
+            image = folder / name
+            image.write_bytes((SCANNER.parents[1] / "docs/screenshots" / name).read_bytes())
+            self.git("add", ".")
+            self.check("--staged")
+            image.write_bytes(b"unreviewed")
+            self.git("add", ".")
+            self.check("--staged", blocked=True)
+            image.unlink()
+            self.git("add", ".")
+        self.stage((SCANNER.parents[1] / "docs/screenshots/organizer.png").read_bytes())
+        self.check("--staged", blocked=True)
+
     def save_presets(self):
         presets = [dict(Name=LABEL, Paths=[LOCATION, "", ""]),
                    dict(Name="Anime Library", Paths=["", "", "", ""])]

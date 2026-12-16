@@ -97,6 +97,11 @@ try {
         throw 'Unexpected MediaInfo library. Restore the reviewed dependency.'
     }
     Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $data
+    $images = Join-Path $data 'docs\screenshots'
+    [void][IO.Directory]::CreateDirectory($images)
+    foreach ($imageName in 'organizer.png','color-themes.png') {
+        Copy-Item -LiteralPath (Join-Path $root "docs\screenshots\$imageName") -Destination $images
+    }
     Build-Executable
     if ($Package) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem

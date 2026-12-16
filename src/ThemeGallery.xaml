@@ -85,7 +85,7 @@
     </ListBox.ItemContainerStyle>
   </ListBox>
   <DockPanel Grid.Row="2" Margin="4,12,4,0">
-    <Button Content="_Done" DockPanel.Dock="Right" MinWidth="86" IsCancel="True" Margin="12,0,0,0"/>
+    <Button x:Name="DoneButton" Content="_Done" DockPanel.Dock="Right" MinWidth="86" IsCancel="True" Margin="12,0,0,0"/>
     <TextBlock x:Name="Notice" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
   </DockPanel>
 </Grid>
