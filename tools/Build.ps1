@@ -87,7 +87,7 @@ public static class OrganizerIconHandle {
 try {
     [void][IO.Directory]::CreateDirectory($data)
     foreach ($file in 'MediaInfo.dll','MediaInfo.License.html') {
-        Copy-Item -LiteralPath (Join-Path $root "data\$file") -Destination $data
+        Copy-Item -LiteralPath (Join-Path $root "assets\$file") -Destination $data
     }
     if ((Get-FileHash -LiteralPath (Join-Path $data 'MediaInfo.dll')).Hash -ne
         '8AA4687977E8624DC78504D83C51BEC9FC6CA6A1DF01444FB51D0B61F4C8B29C') {

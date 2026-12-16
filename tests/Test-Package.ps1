@@ -41,7 +41,7 @@ try {
     $manifest = Get-ChildItem -LiteralPath $outside -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($outside.Length+1) }
     if (Compare-Object ($expected | ForEach-Object { "$product\$_" }) $manifest -CaseSensitive) { throw 'Unexpected portable files.' }
     foreach ($file in $expected[1..3]) {
-        $source = if ($file -eq 'data\README.md') { 'README.md' } else { $file }
+        $source = if ($file -eq 'data\README.md') { 'README.md' } else { Join-Path 'assets' (Split-Path $file -Leaf) }
         if ((Get-FileHash -LiteralPath (Join-Path $root $source)).Hash -ne
             (Get-FileHash -LiteralPath (Join-Path $folder $file)).Hash) { throw "Unexpected $file." }
     }

@@ -8,7 +8,7 @@ Video Library Organizer is a Windows desktop app built with WPF and .NET Framewo
 - `SystemAppearance.cs` maps Windows colors, light and dark mode, and accessibility settings to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service.
 - `Organizer.cs` owns presets, episode classification, scan results, and folder moves. `WindowsPath.cs` handles Windows path resolution and alternate data streams.
 - `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. Keep `MediaInfo.dll` and `MediaInfo.License.html` inside the `data` folder next to the executable.
-- `Build.ps1` generates the icon, embeds it and the XAML, and stages `Video Library Organizer.exe` and its `data/` files under `dist/windows/Video Library Organizer/`. Keep `data/MediaInfo.dll` at its approved repository path. The ignored legacy root executable is separate. See [contributor instructions](CONTRIBUTING.md).
+- `Build.ps1` generates the icon, embeds it and the XAML, and stages `Video Library Organizer.exe` and its `data/` files under `dist/windows/Video Library Organizer/`. Keep `assets/MediaInfo.dll` at its approved repository path. Keep compiled programs under `dist/`. See [contributor instructions](CONTRIBUTING.md).
 
 ## Build and Run
 

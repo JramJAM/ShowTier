@@ -108,7 +108,7 @@ def check_names(tree, values):
         check_text(path, values)
         require(not PRIVATE_FILE.fullmatch(path.rsplit("/", 1)[-1]))
         if oid == VENDOR:
-            require(path in ("MediaInfo.dll", "data/MediaInfo.dll"))
+            require(path in ("MediaInfo.dll", "data/MediaInfo.dll", "assets/MediaInfo.dll"))
 
 
 def check_history(tip, values):
