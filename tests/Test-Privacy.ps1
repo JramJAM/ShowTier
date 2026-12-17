@@ -36,7 +36,7 @@ function Invoke-TestGit([string[]]$Arguments, [string]$BlockReason) {
 function Test-OriginGuard {
     # Stub only the two CLI queries. No credentials or network are needed.
     . (Join-Path $project '.githooks\PrivateOrigin.ps1')
-    $owner = 'JramJAM/JAM-Video-Library-Sorter'
+    $owner = 'JramJAM/Smart-Show-Sorter'
     $url = "https://github.com/$owner.git"
     $other = 'https://example.invalid/other.git'
     $LASTEXITCODE = 0

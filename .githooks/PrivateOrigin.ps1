@@ -3,7 +3,7 @@
 function Assert-PrivateOrigin {
     param([string]$RemoteName = 'origin', [string]$PushUrl)
 
-    $repo = 'JramJAM/JAM-Video-Library-Sorter'
+    $repo = 'JramJAM/Smart-Show-Sorter'
     $allowed = '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)' +
         [regex]::Escape($repo) + '(\.git)?/?$'
     if ($RemoteName -cne 'origin' -or

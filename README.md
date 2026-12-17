@@ -9,7 +9,7 @@ Video Library Organizer sorts TV shows into three libraries based on the size or
 ## System Requirements
 
 - A 64-bit Windows PC with Windows PowerShell 5.1 and .NET Framework 4.8 or 4.8.1. The steps below were tested on Windows 11.
-- Access to the [JAM Video Library Sorter repository](https://github.com/JramJAM/JAM-Video-Library-Sorter) to download the app.
+- Access to the [Smart Show Sorter repository](https://github.com/JramJAM/Smart-Show-Sorter) to download the app.
 - Read access to scan your folders and permission to move files between them.
 
 ## Installation
