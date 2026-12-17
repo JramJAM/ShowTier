@@ -43,11 +43,8 @@ The other choice is saved as an app-only override.
 In a contrast theme the button restores System Default and keeps contrast colors.
 
 The appearance service maps roles from `assets/modern-color-schemes.json`
-to live WPF resources. Only update the catalog on explicit request. From
-Modern Color Schemes, check the sibling checkout with
-`npm run catalog -- --only Smart-Show-Sorter`. Use `--checkout <path>`
-for a different checkout. Review the export and its SHA-256 before appending
-`--apply <reviewed-sha256>`. Review the JSON and `tests/catalog.sha256`
+to live WPF resources. Maintain the catalog independently in this repository.
+Only change it on explicit request. Review the JSON and `tests/catalog.sha256`
 together. The approval file is used only by tests. Run the Appearance and
 Package checks against fresh builds to verify the embedded data.
 
