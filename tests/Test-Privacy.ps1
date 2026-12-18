@@ -49,7 +49,7 @@ function Test-OriginGuard {
         $remoteName = 'origin'
         $identity = $owner
         $visibility = 'private'
-        $number = 1490148903
+        $number = 1502554296
         $isPrivate = $true
         $defaultBranch = 'main'
         switch ($case) {

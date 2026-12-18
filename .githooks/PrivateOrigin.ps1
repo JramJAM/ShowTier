@@ -21,7 +21,7 @@ function Assert-PrivateOrigin {
     $details = gh api --hostname github.com "repos/$repo" 2>$null
     if ($LASTEXITCODE -ne 0) { throw 'Could not verify the repository.' }
     $identity = $details | ConvertFrom-Json
-    if ($identity.full_name -cne $repo -or $identity.id -ne 1490148903 -or
+    if ($identity.full_name -cne $repo -or $identity.id -ne 1502554296 -or
         $identity.visibility -cnotin 'private', 'public' -or
         ![object]::Equals($identity.private, ($identity.visibility -ceq 'private'))) {
         throw 'The repository identity or visibility is incorrect.'
