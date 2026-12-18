@@ -66,7 +66,7 @@ function Assert-SafeObject([string]$Type, [byte[]]$Bytes) {
     if ($Type -eq 'tree') {
         # Git stores each entry as mode, space, name, NUL, then a raw object ID.
         $privateFiles = 'presets\.json|appearance\.json|episode-durations-v1\.json|MoveHistory|' +
-            'Intelligent Anime Library Organizer|(?:Video|Intelligent Anime) Library Organizer\.exe|' +
+            'Intelligent Anime Library Organizer|JAM ShowTier\.exe|(?:Video|Intelligent Anime) Library Organizer\.exe|' +
             '\.env(?:\.(?!example\x00)[^\x00]+)?|\.git-credentials|\.ssh|hosts\.yml|' +
             '[^\x00]+\.(?:tmp|log|bak|local\.json|sqlite3?(?:-wal|-shm)?|db|pfx|p12|key|pem)'
         if ($text -match "[0-7]{5,6} ($privateFiles)\x00") {

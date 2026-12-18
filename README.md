@@ -1,20 +1,22 @@
-# Video Library Organizer
+# JAM ShowTier
 
 ## Overview
 
-Video Library Organizer sorts TV shows into three libraries based on the size or bitrate of individual episodes. It scans your existing collection and can include new shows from an optional **Staging** folder.
+JAM ShowTier sorts TV shows into three libraries based on the size or bitrate of individual episodes. It scans your existing collection and can include new shows from an optional **Staging** folder.
 
 **Scanning leaves your files in place.** You review the proposed moves and choose which ones to confirm. Each show moves as a whole folder, including seasons, subtitles, artwork and extras. You can undo eligible moves from **Move history**.
 
 ## System Requirements
 
 - A 64-bit Windows PC with Windows PowerShell 5.1 and .NET Framework 4.8 or 4.8.1. The steps below were tested on Windows 11.
-- Access to the [Smart Show Sorter repository](https://github.com/JramJAM/Smart-Show-Sorter) to download the app.
+- Access to the [ShowTier repository](https://github.com/JramJAM/ShowTier) to download the app.
 - Read access to scan your folders and permission to move files between them.
 
 ## Installation
 
-If you already have a folder containing `Video Library Organizer.exe` and `app`, keep them together and go to **Getting Started**. Older versions use `data` instead. Keep each version in a separate folder with its matching files.
+If you used Video Library Organizer on this Windows account, JAM ShowTier uses your existing presets, appearance and move history. Close the older app before starting JAM ShowTier.
+
+If you already have a folder containing `JAM ShowTier.exe` and `app`, keep them together and go to **Getting Started**. Older versions use `data` instead. Keep each version in a separate folder with its matching files.
 
 1. Sign in to GitHub, open the repository and select **Code → Download ZIP**.
 2. In File Explorer, right-click the ZIP file and select **Extract All**. Choose a folder where you can save files.
@@ -26,13 +28,13 @@ If you already have a folder containing `Video Library Organizer.exe` and `app`,
    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Build.ps1
    ```
 
-6. When the command finishes, open `dist`, then `windows`, then `Video Library Organizer`. You can move this whole folder anywhere you have write access. Keep `Video Library Organizer.exe` beside `app`. The `app` folder contains `MediaInfo.dll` and its license.
+6. When the command finishes, open `dist`, then `windows`, then `ShowTier`. You can move this whole folder anywhere you have write access. Keep `JAM ShowTier.exe` beside `app`. The `app` folder contains `MediaInfo.dll` and its license.
 
 ## Getting Started
 
-![Video Library Organizer showing the four library locations and move preview](docs/screenshots/organizer.png)
+![JAM ShowTier showing the four library locations and move preview](docs/screenshots/organizer.png)
 
-1. Double-click `Video Library Organizer.exe`.
+1. Double-click `JAM ShowTier.exe`.
 2. Under **Library locations**, use **Browse…** to choose an existing folder for each of **Gigas**, **High** and **Low**. Create empty folders in File Explorer if needed. The folders can have any names, but they must be separate. None can be inside another.
 3. For incoming shows, choose a fourth, separate folder for **Staging**. The app can move shows out of Staging. Leave it blank to scan just the three libraries.
 4. Put each show in its own folder directly inside a library or Staging. The app looks inside season folders and skips loose videos at the top level.
@@ -103,7 +105,7 @@ Select the **palette** at the bottom right to open **Color themes**. Click a car
 
 ![Color themes with Graphite Blush selected and five sample colors per theme](docs/screenshots/color-themes.png)
 
-The **sun** means light mode is active. The **moon** means dark mode is active. Click that button to leave a custom theme and switch directly to the opposite Windows appearance. This changes only the organizer. When the chosen mode matches Windows, the app follows Windows again. Otherwise it remembers your choice.
+The **sun** means light mode is active. The **moon** means dark mode is active. Click that button to leave a custom theme and switch directly to the opposite Windows appearance. This changes only JAM ShowTier. When the chosen mode matches Windows, the app follows Windows again. Otherwise it remembers your choice.
 
 To follow Windows at any time, choose **System Default** or right-click the sun or moon and choose **Follow Windows**. Windows contrast colors take priority. In contrast mode, clicking the button clears your saved override.
 

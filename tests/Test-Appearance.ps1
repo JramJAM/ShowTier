@@ -1,5 +1,5 @@
 # Run in 64-bit Windows PowerShell (-STA) after building the executable.
-param([string]$VerifySavedMode, [string]$AppearancePath, [string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\Video Library Organizer'))
+param([string]$VerifySavedMode, [string]$AppearancePath, [string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\ShowTier'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework
 Add-Type @'
@@ -10,7 +10,7 @@ public static class AppearanceNotification {
     public static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
 }
 '@
-$path = Join-Path $AppFolder 'Video Library Organizer.exe'
+$path = Join-Path $AppFolder 'JAM ShowTier.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
 $stream = $assembly.GetManifestResourceStream('modern-color-schemes.json')
 try {

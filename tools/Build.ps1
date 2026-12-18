@@ -6,7 +6,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root 'src'
-$product = 'Video Library Organizer'
+$product = 'JAM ShowTier'
+$portableFolder = 'ShowTier'
 if (!$PSBoundParameters.ContainsKey('OutputDirectory')) {
     $folder = if ($Package) { 'dist\packages' } else { 'dist\windows' }
     $OutputDirectory = Join-Path $root $folder
@@ -14,13 +15,13 @@ if (!$PSBoundParameters.ContainsKey('OutputDirectory')) {
 }
 $destination = Get-Item -LiteralPath $OutputDirectory -Force
 if (!$destination.PSIsContainer) { throw 'Choose an existing output directory.' }
-$leaf = if ($Package) { "$product-$(Get-Date -Format yyyyMMdd).zip" } else { $product }
+$leaf = if ($Package) { "$product-$(Get-Date -Format yyyyMMdd).zip" } else { $portableFolder }
 $target = Join-Path $destination.FullName $leaf
 if (Test-Path -LiteralPath $target) { throw 'Output already exists. Choose a fresh folder with -OutputDirectory.' }
 $name = '.organizer-' + [guid]::NewGuid().ToString('N')
 $work = Join-Path $destination.FullName $name
 if (Test-Path -LiteralPath $work) { throw 'Build workspace already exists.' }
-$stage = Join-Path $work $product
+$stage = Join-Path $work $portableFolder
 $support = Join-Path $stage 'app'
 $output = Join-Path $stage "$product.exe"
 $iconPath = Join-Path $work 'Organizer.ico'

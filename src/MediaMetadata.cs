@@ -31,7 +31,7 @@ namespace AnimeOrganizer
         {
             string folder = Path.GetDirectoryName(typeof(MediaMetadata).Assembly.Location);
             if (!File.Exists(Path.Combine(folder, Library)))
-                throw new FileNotFoundException("Bitrate mode needs MediaInfo.dll in the app folder next to Video Library Organizer.exe.");
+                throw new FileNotFoundException("Bitrate mode needs MediaInfo.dll in the app folder next to JAM ShowTier.exe.");
             try
             {
                 var handle = CreateHandle();

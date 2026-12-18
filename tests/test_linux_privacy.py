@@ -100,7 +100,8 @@ class Privacy(unittest.TestCase):
             self.stage(text.encode())
             self.check("--staged", blocked=True)
         self.stage(b"Safe")
-        for name in ("presets.json", "cache.sqlite3", ".env", "data.key", "appearance.json"):
+        for name in ("presets.json", "cache.sqlite3", ".env", "data.key", "appearance.json",
+                     "JAM ShowTier.exe", "Video Library Organizer.exe", "Intelligent Anime Library Organizer.exe"):
             (self.repo / name).write_text("{}")
             self.git("add", "-f", name)
             self.check("--staged", blocked=True)

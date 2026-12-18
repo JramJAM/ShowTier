@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Video Library Organizer" Width="1150" Height="850"
+        Title="JAM ShowTier" Width="1150" Height="850"
         MinWidth="870" MinHeight="675" ResizeMode="CanResize" SizeToContent="Manual" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowSurface}" Foreground="{DynamicResource Text}" FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" FontSize="14"
         UseLayoutRounding="True">
@@ -296,7 +296,7 @@
           </StackPanel>
         </Border>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="Video Library Organizer" Foreground="{DynamicResource HeaderText}" FontSize="25" FontWeight="SemiBold"/>
+          <TextBlock Name="ProductHeading" Text="JAM ShowTier" Foreground="{DynamicResource HeaderText}" FontSize="25" FontWeight="SemiBold"/>
           <TextBlock Text="Sort whole show folders by episode size or bitrate." Foreground="{DynamicResource HeaderSecondaryText}" Margin="0,4,0,0"/>
         </StackPanel>
       </DockPanel>

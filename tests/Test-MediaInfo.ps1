@@ -1,9 +1,9 @@
 # Run in a fresh 64-bit Windows PowerShell process after building the organizer.
-param([string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\Video Library Organizer'))
+param([string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\ShowTier'))
 $ErrorActionPreference = 'Stop'
 if (![Environment]::Is64BitProcess) { throw 'Use 64-bit Windows PowerShell.' }
 $support = Join-Path $AppFolder 'app'
-$program = Join-Path $AppFolder 'Video Library Organizer.exe'
+$program = Join-Path $AppFolder 'JAM ShowTier.exe'
 $expected = Join-Path $support 'MediaInfo.dll'
 $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $fixture = Join-Path $temp ('organizer-mediainfo-' + [Guid]::NewGuid().ToString('N'))

@@ -2,20 +2,20 @@
 
 ## Project Structure
 
-Video Library Organizer is a Windows desktop app built with WPF and .NET Framework 4.8. The app source is in `src/`, tests in `tests/`, tools in `tools/` and the user manual in `README.md`.
+JAM ShowTier is a Windows desktop app built with WPF and .NET Framework 4.8. The app source is in `src/`, tests in `tests/`, tools in `tools/` and the user manual in `README.md`.
 
 - `App.cs` handles startup, window events, and scan and move progress. `MainWindow.xaml` defines the interface and result row styles.
 - `SystemAppearance.cs` maps Windows colors, light and dark mode, and accessibility settings to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service.
 - `Organizer.cs` owns presets, episode classification, scan results, and folder moves. `WindowsPath.cs` handles Windows path resolution and alternate data streams.
 - `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. Keep `MediaInfo.dll` and `MediaInfo.License.html` inside the `app` folder next to the executable.
-- `Build.ps1` generates the icon, embeds it and the XAML, and stages `Video Library Organizer.exe` and its `app/` files under `dist/windows/Video Library Organizer/`. Keep `assets/MediaInfo.dll` at its approved repository path. Keep compiled programs under `dist/`. See [contributor instructions](CONTRIBUTING.md).
+- `Build.ps1` generates the icon, embeds it and the XAML, and stages `JAM ShowTier.exe` and its `app/` files under `dist/windows/ShowTier/`. Keep `assets/MediaInfo.dll` at its approved repository path. Keep compiled programs under `dist/`. See [contributor instructions](CONTRIBUTING.md).
 
 ## Build and Run
 
 Run these commands from the repository root in PowerShell on 64-bit Windows. Use a fresh destination for each build. Existing outputs are protected.
 
 - `& '.\tools\Build.ps1'` builds the app with the Windows .NET Framework compiler. Use `-Package` for a ZIP in `dist/packages/` or `-OutputDirectory` for an existing alternate directory.
-- `& '.\dist\windows\Video Library Organizer\Video Library Organizer.exe'` launches the built app. You can also double-click it in Explorer.
+- `& '.\dist\windows\ShowTier\JAM ShowTier.exe'` launches the built app. You can also double-click it in Explorer.
 
 ## Coding Style
 
@@ -54,7 +54,7 @@ On another computer with a copy from before the privacy cleanup, preserve any un
 
 ## Automatic Git synchronization for Codex
 
-Routine fetches, fast-forwards, local commits and pushes to the personal GitHub repository `JramJAM/Smart-Show-Sorter` are authorized for every development task on every computer. The GitHub default and shared development branch is `main`, tracking `origin/main` on Windows and Linux. Use the current branch's corresponding upstream when working on an explicitly requested feature branch.
+Routine fetches, fast-forwards, local commits and pushes to the personal GitHub repository `JramJAM/ShowTier` are authorized for every development task on every computer. The GitHub default and shared development branch is `main`, tracking `origin/main` on Windows and Linux. Use the current branch's corresponding upstream when working on an explicitly requested feature branch.
 
 On Windows, run the following automatically from the project root on each development task. Use the Linux workflow on Linux. The helper handles the remote checks, fetch, safe fast-forward and verified push described below. Continue to review files, commits and test results yourself. Never upload unreviewed work.
 
@@ -63,7 +63,7 @@ On Windows, run the following automatically from the project root on each develo
 - Stop uploads if the helper or privacy checks fail. Resolve the reported issue and retry. Use a GitHub noreply address for local commits. For an explicitly requested new branch with no upstream, complete the first reviewed push with tracking as described below.
 - Verify changes to synchronization with `tests/Test-Privacy.ps1` and `tests/Test-Sync.ps1`. Both use disposable repositories.
 
-1. Before editing, run `git status --short --branch`, inspect the current branch and its upstream, and verify the origin fetch URL and all push URLs point exclusively to this repository. Check `gh api --hostname github.com repos/JramJAM/Smart-Show-Sorter` for the exact owner/name, ID `1490148903`, public or private visibility and default branch `main`. Stop remote operations if any check fails. Never change visibility.
+1. Before editing, run `git status --short --branch`, inspect the current branch and its upstream, and verify the origin fetch URL and all push URLs point exclusively to this repository. Check `gh api --hostname github.com repos/JramJAM/ShowTier` for the exact owner/name, ID `1490148903`, public or private visibility and default branch `main`. Stop remote operations if any check fails. Never change visibility.
 2. Fetch origin. Compare the current branch with its upstream using `git rev-list --left-right --count HEAD...@{upstream}` (quote the revision expression in PowerShell). If only behind, fast-forward with `git merge --ff-only '@{upstream}'` when local work is safe. Check tracked, untracked and ignored local files for overlap with incoming changes. Preserve staged and unstaged work, avoid automatic stashing, and stop on a collision or divergence. Establish a reviewed local baseline for eligible pre-task changes before making edits. Keep unrelated or incomplete user work separate.
 3. Use descriptive, focused commits at validated milestones. Review candidate files, tracked files and the staged diff for secrets, private data, machine settings and generated output before committing. Inspect all outgoing history before pushing. If sensitive history is found, stop before upload and explain remediation. Keep credentials and runtime data local.
 4. After validation, commit completed changes, recheck the destination and privacy, and push normally to the matching branch on origin. Set upstream tracking on the first push of an intended new branch. Fetch again and verify the local and upstream commit IDs match, the ahead/behind counts are both zero, and any remaining working-tree changes are accounted for. Report the commit ID, checks and sync status.

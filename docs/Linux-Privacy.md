@@ -1,4 +1,4 @@
-# Video Library Organizer privacy checks on Linux
+# JAM ShowTier privacy checks on Linux
 
 The Python scanner protects the development checkout. The Windows application continues to use its existing PowerShell checks. Keep the repository private.
 

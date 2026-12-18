@@ -19,8 +19,8 @@ using System.Windows.Shell;
 using Forms = System.Windows.Forms;
 
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyTitle("Video Library Organizer")]
-[assembly: AssemblyProduct("Video Library Organizer")]
+[assembly: AssemblyTitle("JAM ShowTier")]
+[assembly: AssemblyProduct("JAM ShowTier")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 
@@ -28,7 +28,7 @@ namespace AnimeOrganizer
 {
     internal static class Program
     {
-        internal const string Title = "Video Library Organizer";
+        internal const string Title = "JAM ShowTier";
 
         [STAThread]
         private static void Main()
@@ -38,7 +38,7 @@ namespace AnimeOrganizer
             {
                 if (!first)
                 {
-                    MessageBox.Show("The organizer is already open.", Title);
+                    MessageBox.Show("JAM ShowTier is already open.", Title);
                     return;
                 }
                 try

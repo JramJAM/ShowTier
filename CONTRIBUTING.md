@@ -1,6 +1,6 @@
-# Contributing to JAM Video Library Sorter
+# Contributing to JAM ShowTier
 
-The Windows app is called **Video Library Organizer**. Use 64-bit Windows 11,
+Use 64-bit Windows 11,
 Windows PowerShell 5.1, .NET Framework 4.8 or 4.8.1 and Git for Windows.
 The build uses the Windows C# compiler and Windows metadata. No NuGet restore
 or personal profile is needed. Run commands from the checkout root.
@@ -12,7 +12,7 @@ Keep the reviewed x64 MediaInfo library and license in `assets/`.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Build.ps1
-& '.\dist\windows\Video Library Organizer\Video Library Organizer.exe'
+& '.\dist\windows\ShowTier\JAM ShowTier.exe'
 ```
 
 The app uses the same per-user presets and move history as earlier builds.

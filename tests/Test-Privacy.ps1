@@ -36,7 +36,7 @@ function Invoke-TestGit([string[]]$Arguments, [string]$BlockReason) {
 function Test-OriginGuard {
     # Stub only the two CLI queries. No credentials or network are needed.
     . (Join-Path $project '.githooks\PrivateOrigin.ps1')
-    $owner = 'JramJAM/Smart-Show-Sorter'
+    $owner = 'JramJAM/ShowTier'
     $url = "https://github.com/$owner.git"
     $other = 'https://example.invalid/other.git'
     $LASTEXITCODE = 0
@@ -128,7 +128,8 @@ try {
     Invoke-TestGit @('commit', '-m', 'Add settings') 'a forced settings file'
     Invoke-TestGit @('rm', '--cached', 'presets.json')
 
-    foreach ($privateFile in 'cache.sqlite3', 'settings.local.json', '.env', 'backup.key') {
+    foreach ($privateFile in 'cache.sqlite3', 'settings.local.json', '.env', 'backup.key',
+        'JAM ShowTier.exe', 'Video Library Organizer.exe', 'Intelligent Anime Library Organizer.exe') {
         [IO.File]::WriteAllText((Join-Path $repo $privateFile), 'Synthetic fixture')
         Invoke-TestGit @('add', '-f', $privateFile)
         Invoke-TestGit @('commit', '-m', 'Add data') 'a forced local file'
