@@ -19,7 +19,7 @@ function Invoke-SyncGit {
 }
 
 function Confirm-SyncHooks {
-    foreach ($hook in 'pre-commit', 'commit-msg', 'pre-push', 'Check-Privacy.ps1', 'PrivateOrigin.ps1') {
+    foreach ($hook in 'pre-commit', 'commit-msg', 'pre-push', 'Check-Privacy.ps1', 'ShowTierPrivacy.cs', 'PrivateOrigin.ps1') {
         if (-not (Test-Path -LiteralPath ".githooks/$hook" -PathType Leaf)) {
             throw 'Required privacy checks are missing.'
         }

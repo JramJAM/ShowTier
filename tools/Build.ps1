@@ -89,6 +89,11 @@ public static class OrganizerIconHandle {
 }
 
 try {
+    if ($Package) {
+        $scanner = Join-Path $root '.githooks\Check-Privacy.ps1'
+        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File $scanner -Action Source -SourceRoot $root | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Source privacy check failed. No package was created.' }
+    }
     [void][IO.Directory]::CreateDirectory($support)
     foreach ($file in 'MediaInfo.dll','MediaInfo.License.html') {
         Copy-Item -LiteralPath (Join-Path $root "assets\$file") -Destination $support
@@ -106,8 +111,16 @@ try {
     Build-Executable
     if ($Package) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $zip = Join-Path $work 'portable.zip'
-        [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, 'Optimal', $true)
+        $zip = Join-Path $work $leaf
+        # Windows PowerShell otherwise uses backslashes inside archive names.
+        $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+        try {
+            foreach ($file in Get-ChildItem -LiteralPath $stage -File -Recurse -Force) {
+                $entry = $file.FullName.Substring($work.Length + 1).Replace('\', '/')
+                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry)
+            }
+        } finally { $archive.Dispose() }
+        & (Join-Path $PSScriptRoot 'Test-ReleasePrivacy.ps1') -PackagePath $zip | Out-Null
         [IO.File]::Move($zip, $target)
     } else {
         [IO.Directory]::Move($stage, $target)

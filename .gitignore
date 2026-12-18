@@ -30,6 +30,11 @@ obj/
 *.user
 *.suo
 *.pdb
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
 JAM ShowTier.exe
 Video Library Organizer.exe
 Intelligent Anime Library Organizer.exe

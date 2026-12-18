@@ -31,6 +31,22 @@ an existing empty folder. Use `-AppFolder` with the resulting application
 folder for the Appearance, MediaInfo and Staging tests. Launch the new build from `dist/windows/`.
 Keep the executable beside its matching `app/` folder. Leave older builds with their original `data/` folder.
 
+## Privacy checks
+
+After reviewing the Windows hooks, use `git config --local core.hooksPath .githooks` in a new clone with no custom hooks. Preserve existing hooks and resolve conflicts first. The checks inspect the staged snapshot, commit messages, tag and branch names being pushed, and the history behind them. The push guard also requires the maintainer's verified origin. Linux uses [a separate scanner](docs/Linux-Privacy.md).
+
+Windows reads local settings, Move History and the episode cache under the original application data folder in memory. Checks cover saved presets and folders, staging paths, move details, copied values and common serialized forms. A missing profile limits what the scanner can recognize. If a file is unreadable, preserve it and investigate privately. Never copy personal data into a test or another checkout. Review common words, transformed text and data known only on other devices yourself.
+
+The ZIP build scans the source inputs and finished archive. It requires the expected six files, exact support file contents and reviewed images. Use only screenshots captured with disposable data. Check each image visually and inspect its metadata before registering its path and Git blob ID in both scanners. Keep previous approvals for history checks.
+
+Before uploading a release, set `$zip` and `$notes` to the final archive and the local UTF-8 release notes file. Run this from the reviewed checkout.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Test-ReleasePrivacy.ps1 -PackagePath $zip -MessageFile $notes
+```
+
+Stop if a check fails. Review the extracted files and notes, record the printed SHA-256 and upload only the verified builder output. Rerun the checks after any change. A matching hash identifies the checked archive. The scanner cannot establish where an arbitrary executable came from or read text from pixels.
+
 ## Color themes
 
 Use the palette beside the sun or moon to select a theme. Arrow keys change
