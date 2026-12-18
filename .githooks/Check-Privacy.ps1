@@ -18,6 +18,7 @@ $reason = 'could not read local privacy settings, move history or duration cache
 $vendor = '8d999343dd13cbec73f3fcbc3062d4aac723c5d8'
 # Approved Git blob IDs include earlier, visually reviewed screenshots for history.
 $screenshots = @{
+    '071b83dbfe8cb2c870a292f0de00ef74f0bf9ac4' = 'docs/screenshots/organizer.png'
     '7adcf272a9db18c4325e2f9d8abd5eb19d0d5039' = 'docs/screenshots/organizer.png'
     'acde0221836ffe5ceda902309af48ed9602dfd52' = 'docs/screenshots/organizer.png'
     'e4fadf49b90b0bf397cbbeb4b6113c94e2e8f64c' = 'docs/screenshots/color-themes.png'

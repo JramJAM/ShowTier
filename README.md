@@ -26,8 +26,6 @@ If you already use JAM ShowTier, close it before opening a new copy. Extract the
 
 For your first scan, try a copy of one show in **Staging** and three empty destination folders. That way you can see what the app will do before using your full collection.
 
-![JAM ShowTier with empty library fields, the default size limits and the Scan library button](docs/screenshots/organizer.png)
-
 1. Create three separate folders in File Explorer. In **Library locations**, use **Browse…** beside **Gigas**, **High** and **Low** to select them. You can also choose existing libraries. The folder names are up to you.
 2. If you have incoming shows, select a fourth folder beside **Staging**. Leave this field blank to scan only the three libraries. None of the selected folders can be inside another.
 3. Put each show in its own folder directly inside one of those locations. Episodes can be inside season folders. Loose video files at the top level are skipped.
@@ -42,7 +40,7 @@ For your first scan, try a copy of one show in **Staging** and three empty desti
            └── Trailer.mp4
    ```
 
-4. Leave **Sort by** on **File size**. Choose **Save preset…**, enter a name and select **Save**.
+4. Under **Sort by**, choose **Bitrate** to match the scan below. The default **File size** option works without reading episode durations. Choose **Save preset…**, enter a name and select **Save**.
 5. Select **Scan library**. In **Move preview**, select a show to see why the app chose its destination.
 
 In the example above, the two episodes determine where the show belongs. The trailer travels with the show but does not count toward the decision.
@@ -50,6 +48,12 @@ In the example above, the two episodes determine where the show belongs. The tra
 ## How to Use
 
 ### Check the preview and move shows
+
+This completed **Bitrate** scan uses seven fictional shows. JAM ShowTier proposes four moves, keeps two shows where they are and leaves one for review.
+
+![JAM ShowTier with Bitrate selected and a completed Move preview showing four moves, two kept shows and one tie](docs/screenshots/organizer.png)
+
+Look at **Paper Kite Club** in the selected row. Three episodes fall in **High** and three in **Low**. Because the show is in **Staging**, the tie leaves it there for you to review.
 
 The **Current** and **Destination** columns show where each folder is now and where it would go. Use **Show** to narrow the list.
 
