@@ -20,14 +20,14 @@ JAM ShowTier helps you decide where to store each TV show. It checks the size or
 
 Keep `JAM ShowTier.exe` and the `app` folder together. To move the program, close it and move the entire `ShowTier` folder. You can read this guide offline in `app/README.md`. The bundled MediaInfo library and its license, `MediaInfo.License.html`, are also in `app`.
 
-If you already use JAM ShowTier, close it before opening a new copy. Extract the new ZIP separately and check your presets before moving any shows. Settings and move history belong to your Windows account on that computer.
+**Upgrading?** Save any preset changes and let any moves finish before closing the old copy. Extract the new ZIP into a separate folder. Open the new copy under the same Windows account on the same computer. Check your presets and **Move history**, then scan again before moving shows. You do not need to copy settings into the new folder.
 
 ## Getting Started
 
 For your first scan, try a copy of one show in **Staging** and three empty destination folders. That way you can see what the app will do before using your full collection.
 
-1. Create three separate folders in File Explorer. In **Library locations**, use **Browse…** beside **Gigas**, **High** and **Low** to select them. You can also choose existing libraries. The folder names are up to you.
-2. If you have incoming shows, select a fourth folder beside **Staging**. Leave this field blank to scan only the three libraries. None of the selected folders can be inside another.
+1. Create three separate folders in File Explorer. In the **Library locations** sidebar, use the three-dot button to the right of each path under **Gigas**, **High** and **Low**. You can also type the full paths to existing folders.
+2. For incoming shows, use the three-dot button beside **Staging** at the top of **Move preview**, next to **Parallel Scan**. Leave this field blank to scan only the three libraries. None of the selected folders can be inside another.
 3. Put each show in its own folder directly inside one of those locations. Episodes can be inside season folders. Loose video files at the top level are skipped.
 
    ```text
@@ -40,8 +40,8 @@ For your first scan, try a copy of one show in **Staging** and three empty desti
            └── Trailer.mp4
    ```
 
-4. Under **Sort by**, choose **Bitrate** to match the scan below. The default **File size** option works without reading episode durations. Choose **Save preset…**, enter a name and select **Save**.
-5. Select **Scan library**. In **Move preview**, select a show to see why the app chose its destination.
+4. Under **Sort by**, choose **Bitrate** to match the scan below. The default **File size** option works without reading episode durations. Open the three-dot menu beside **Preset**, choose **Save preset…**, enter a name and select **Save**.
+5. Select **Scan library** at the bottom of the sidebar. Select a row in **Move preview** to read the explanation below the table.
 
 In the example above, the two episodes determine where the show belongs. The trailer travels with the show but does not count toward the decision.
 
@@ -49,13 +49,19 @@ In the example above, the two episodes determine where the show belongs. The tra
 
 ### Check the preview and move shows
 
-This completed **Bitrate** scan uses seven fictional shows. JAM ShowTier proposes four moves, keeps two shows where they are and leaves one for review.
+Drag the divider to resize the sidebar. Select **«** to hide it and give the preview more room. Select **»** to bring it back.
+
+The preset, folders and seven shows below are fictional examples. This **Bitrate** scan proposes four moves, keeps two shows in place and leaves one for review.
 
 ![JAM ShowTier with Bitrate selected and a completed Move preview showing four moves, two kept shows and one tie](docs/screenshots/organizer.png)
 
 Look at **Paper Kite Club** in the selected row. Three episodes fall in **High** and three in **Low**. Because the show is in **Staging**, the tie leaves it there for you to review.
 
-The **Current** and **Destination** columns show where each folder is now and where it would go. Use **Show** to narrow the list.
+Read **Current** and **Destination** to see where a folder is and where it would go. **Note** summarizes the reason. For example, the first row shows that five of the six main episodes qualify for High.
+
+- Show names are always bold. A proposed move also makes both folder columns and the note bold, even if you clear its check. The check determines whether the move will run.
+- Every decision except **Keep** is bold. Select **Explain decision** below the table to see which files counted. The app skips recognized extras, specials, OVAs, empty videos and disc images when sorting.
+- Choose a result type under **Show**, type part of a folder name in **Filter shows…**, or use both together. Press **Esc** in the search box to clear the name. In a narrow window, look for **Filter…**.
 
 | Decision | What happens |
 | --- | --- |
@@ -63,11 +69,9 @@ The **Current** and **Destination** columns show where each folder is now and wh
 | **Keep** | The show already fits its current library. |
 | **Review** | The show stays in place. Select the row to see what needs attention. |
 
-Select **Explain decision** to see which files counted. The app skips recognized extras, specials, OVAs, empty videos and disc images when sorting.
+> **Search and filters can hide checked moves.** The app includes all checked rows when you apply changes. **Clear checks** and **Select all moves** also affect the full list.
 
-> **A filter can hide checked moves.** The app includes all checked rows when you apply changes. **Clear checks** and **Select all moves** also affect the full list.
-
-1. Choose **All results** and select **Clear checks**.
+1. Clear the search box, choose **All results** and select **Clear checks**.
 2. Check only the shows you want to move. For a first try, choose one.
 3. Select the button showing the number of moves, such as **Apply 1 move**. Review the totals for each destination and select **Yes** to proceed.
 
@@ -89,7 +93,7 @@ A library qualifies when **at least half** the main episodes fall in its range. 
 - If no library qualifies, the app marks the show **Review**.
 - To change the ranges, edit the limits next to the library names. Ranges cannot overlap. A shared cutoff belongs to the higher range. Episodes in a gap count toward the total but do not qualify for any library.
 
-**Parallel shows** sets how many shows the app scans at once. Choose from 1 to 5. The default is 4.
+**Parallel Scan** sets how many shows the app scans at once. Choose from 1 to 5. The default is 4.
 
 ### Compare folders and resolve conflicts
 
@@ -107,13 +111,13 @@ To choose a destination yourself, right-click a **Review** row and choose **Over
 
 ### Save and reuse settings
 
-Choose a **Preset** to reload its folders, sorting method, limits for both methods and **Parallel shows** setting. Use **Save preset…** with the same name to replace the settings, or enter a new name to keep both. **Delete** removes the saved preset and leaves your shows in place.
+Choose a **Preset** to reload its folders, sorting method, limits for both methods and **Parallel Scan** setting. Open the three-dot menu beside **Preset**. Choose **Save preset…** and use the same name to replace the settings, or enter a new name to keep both. **Delete preset…** removes the saved preset and leaves your shows in place.
 
 JAM ShowTier stores presets, appearance, cached episode durations and move history locally. Set up your folders separately on another computer.
 
 ### Change the appearance
 
-Select the **palette** in the bottom-right corner to open **Color themes**. Click a theme or use the arrow keys to apply and save it immediately. **Home** selects **System Default** and **End** selects the last theme. Choose **Done** or press **Esc** to close the picker.
+Select the **palette** beside the sun or moon in the upper-right corner to open **Color themes**. Click a theme or use the arrow keys to apply and save it immediately. **Home** selects **System Default** and **End** selects the last theme. Choose **Done** or press **Esc** to close the picker.
 
 ![JAM ShowTier color picker with Graphite Blush selected](docs/screenshots/color-themes.png)
 
@@ -128,7 +132,7 @@ To follow Windows at any time, choose **System Default** or right-click the sun 
 | I cannot find the launcher. | Download the JAM ShowTier ZIP under **Assets**. Extract the whole ZIP and open **ShowTier**. A folder containing `src` and `tools` is the source code. |
 | The app will not open. | Check the system requirements and close any copy already running. Extract a fresh copy and keep the `app` folder beside the launcher. |
 | A folder is unavailable. | Check that its drive or network share is connected. Choose separate folders and avoid symbolic links and junctions. |
-| The preview is empty. | Set **Show** to **All results**. Check that each show has its own folder one level below the chosen location, then scan again. |
+| The preview is empty. | Clear the search box and choose **All results**. Check that each show has its own folder one level below the chosen location, then scan again. |
 | Bitrate is unavailable. | Check that `app/MediaInfo.dll` is present. Use **Explain decision** to find episodes with unreadable durations, or switch to **File size** and scan again. |
 | A move failed. | Choose **Needs review** and select the row for details. Check permissions and whether the destination is occupied before scanning again. |
 | I cannot undo a move. | Check that both locations are available, the original folder name is free and the moved folder is unchanged. After an interruption, inspect both locations before trying again. |
