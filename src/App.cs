@@ -128,6 +128,8 @@ namespace AnimeOrganizer
             presetPicker = Find<ComboBox>("PresetPicker");
             modePicker = Find<ComboBox>("ModePicker");
             parallelPicker = Find<ComboBox>("ParallelPicker");
+            // Keep the previous Alt+W shortcut after renaming the label.
+            System.Windows.Input.AccessKeyManager.Register("W", Find<Label>("ParallelLabel"));
             parallelPicker.ItemsSource = Enumerable.Range(1, Organizer.MaxParallelShows).ToArray();
             filterPicker = Find<ComboBox>("FilterPicker");
             paths = Organizer.SourceNames.Select(name => Find<TextBox>(name + "Path")).ToArray();

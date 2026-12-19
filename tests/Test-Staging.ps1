@@ -34,6 +34,13 @@ function Assert-PreviewWeights($item, $tierWeight) {
         $text = ($grid.Columns | Where-Object Header -eq $header).GetCellContent($item)
         Assert ($text.Text -eq $item.$header -and $text.FontWeight -eq $tierWeight) "Expected $tierWeight $header for $($item.Status)."
     }
+    $noteCell = ($grid.Columns | Where-Object Header -eq 'Note').GetCellContent($item)
+    $note = [Windows.Media.VisualTreeHelper]::GetChild($noteCell, 0)
+    Assert ($note.Text -eq $item.Note -and $note.FontWeight -eq $tierWeight) "Note should match tier weight for $($item.Status)."
+    $decisionCell = ($grid.Columns | Where-Object Header -eq 'Decision').GetCellContent($item)
+    $decision = [Windows.Media.VisualTreeHelper]::GetChild($decisionCell, 0).Child
+    $weight = if ($item.Decision -eq 'Keep') { [Windows.FontWeights]::Normal } else { [Windows.FontWeights]::Bold }
+    Assert ($decision.Text -eq $item.Decision -and $decision.FontWeight -eq $weight) "Expected $weight decision for $($item.Decision)."
 }
 function Invoke-WindowButton($name) {
     $button = $window.FindName($name)
@@ -120,9 +127,12 @@ try {
     $splitter = $window.FindName('LocationSplitter')
     $grid = $window.FindName('ResultGrid')
     $parallel = $window.FindName('ParallelPicker')
+    $label = $window.FindName('ParallelLabel')
+    Assert ($label.IsVisible -and $label.Content -ceq 'Parallel Scan' -and $label.Target -eq $parallel) 'Expected visible Parallel Scan label.'
+    Assert ([Windows.Automation.AutomationProperties]::GetName($parallel) -ceq 'Parallel Scan') 'Expected accessible Parallel Scan name.'
     $stagePoint = $stageBox.TranslatePoint($origin,$window)
     $workers = $parallel.TranslatePoint($origin,$window)
-    Assert ($workers.X + $parallel.ActualWidth -lt $stagePoint.X -and [Math]::Abs($stagePoint.Y - $workers.Y) -lt 6) 'Staging should follow Parallel shows.'
+    Assert ($workers.X + $parallel.ActualWidth -lt $stagePoint.X -and [Math]::Abs($stagePoint.Y - $workers.Y) -lt 6) 'Staging should follow Parallel Scan.'
     foreach ($tier in 'Gigas','High','Low','Staging') {
         $field = $window.FindName($tier + 'Path')
         $picker = $window.FindName('Browse' + $tier)
@@ -179,6 +189,7 @@ try {
     Assert-PreviewWeights $keep ([Windows.FontWeights]::Normal)
     Assert-PreviewWeights $move ([Windows.FontWeights]::Bold)
     Assert-PreviewWeights $tie ([Windows.FontWeights]::Normal)
+    Assert-PreviewWeights $duplicate ([Windows.FontWeights]::Normal)
     $static = [Reflection.BindingFlags]'NonPublic, Static'
     $refresh = $controllerType.GetMethod('UpdateView',$instance)
     $organizer.GetMethod('QueueReviewMove',$static).Invoke($null,@($tie.PSObject.BaseObject,1,$roots,$rows))
@@ -200,7 +211,7 @@ try {
     Invoke-WindowButton 'ClearMoves'
     Assert ($true -notin $rows.SelectedForMove) 'Clear checks should include hidden moves.'
     Assert-PreviewWeights $grid.Items[0] ([Windows.FontWeights]::Bold)
-    Write-Output 'Passed rendered folder and tier weights for kept, moving, unchecked, review, overridden and restored rows.'
+    Write-Output 'Passed rendered folder, tier, note and decision weights for kept, moving, unchecked, review, overridden and restored rows.'
     Invoke-WindowButton 'SelectMoves'
     Assert (@($rows | Where-Object { $_.SelectedForMove -ne $_.CanSelect }).Count -eq 0) 'Select all should check every eligible move, including hidden ones.'
     $stageBox.Clear()

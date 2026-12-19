@@ -274,7 +274,7 @@
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/>
     </Style>
-    <Style x:Key="PreviewTier" TargetType="TextBlock" BasedOn="{x:Static DataGridTextColumn.DefaultElementStyle}">
+    <Style x:Key="PreviewChange" TargetType="TextBlock" BasedOn="{x:Static DataGridTextColumn.DefaultElementStyle}">
       <Style.Triggers>
         <DataTrigger Binding="{Binding ChangesTier}" Value="True">
           <Setter Property="FontWeight" Value="Bold"/>
@@ -514,8 +514,8 @@
               <TextBlock Text="Move preview" Style="{StaticResource PaneTitle}"/>
             </StackPanel>
             <DockPanel x:Name="ScanOptions" Grid.Column="1" Margin="0,0,12,0">
-              <Label Content="Parallel sho_ws" Target="{Binding ElementName=ParallelPicker}" Padding="0" Margin="0,0,8,0" VerticalAlignment="Center"/>
-              <ComboBox x:Name="ParallelPicker" Width="65" Height="34" MaxDropDownHeight="285" AutomationProperties.Name="Parallel shows"
+              <Label x:Name="ParallelLabel" Content="Parallel Scan" Target="{Binding ElementName=ParallelPicker}" Padding="0" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ParallelPicker" Width="65" Height="34" MaxDropDownHeight="285" AutomationProperties.Name="Parallel Scan"
                         ToolTip="Maximum number of show folders scanned at the same time. Saved with your preset."/>
               <Grid x:Name="StagingControls" Margin="20,0,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition MaxWidth="345"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -654,8 +654,8 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Current" Width="75" MinWidth="75" Binding="{Binding Current}" ElementStyle="{StaticResource PreviewTier}"/>
-                <DataGridTextColumn Header="Destination" Width="96" MinWidth="96" Binding="{Binding Destination}" ElementStyle="{StaticResource PreviewTier}"/>
+                <DataGridTextColumn Header="Current" Width="75" MinWidth="75" Binding="{Binding Current}" ElementStyle="{StaticResource PreviewChange}"/>
+                <DataGridTextColumn Header="Destination" Width="96" MinWidth="96" Binding="{Binding Destination}" ElementStyle="{StaticResource PreviewChange}"/>
                 <DataGridTextColumn Header="Main episodes" Width="109" MinWidth="109" Binding="{Binding Episodes}"/>
                 <DataGridTextColumn Header="Gigas" Width="61" MinWidth="61" Binding="{Binding Gigas}"/>
                 <DataGridTextColumn Header="High" Width="59" MinWidth="59" Binding="{Binding High}"/>
@@ -675,10 +675,12 @@
                             </Style.Triggers>
                           </Style>
                         </Border.Style>
-                        <TextBlock Text="{Binding Decision}" FontSize="12" FontWeight="SemiBold">
+                        <TextBlock Text="{Binding Decision}" FontSize="12">
                           <TextBlock.Style><Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="{DynamicResource ButtonText}"/>
+                            <Setter Property="FontWeight" Value="Bold"/>
                             <Style.Triggers>
+                              <DataTrigger Binding="{Binding Decision}" Value="Keep"><Setter Property="FontWeight" Value="Normal"/></DataTrigger>
                               <DataTrigger Binding="{Binding Status}" Value="Move"><Setter Property="Foreground" Value="{DynamicResource InfoText}"/></DataTrigger>
                               <DataTrigger Binding="{Binding Status}" Value="Moved"><Setter Property="Foreground" Value="{DynamicResource SuccessText}"/></DataTrigger>
                               <DataTrigger Binding="{Binding Status}" Value="Review"><Setter Property="Foreground" Value="{DynamicResource WarningText}"/></DataTrigger>
@@ -693,7 +695,7 @@
                 <DataGridTemplateColumn Header="Note" Width="1.2*" MinWidth="178" SortMemberPath="Note">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                      <TextBlock Text="{Binding Note}" ToolTip="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Note}" Style="{StaticResource PreviewChange}" Margin="0" ToolTip="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
