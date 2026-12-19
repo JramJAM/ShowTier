@@ -288,9 +288,9 @@ try {
         Assert (!(Test-Path -LiteralPath $AppearancePath)) 'first launch follows Windows without saving an override'
         $body = $main.Content
         if ($body -is [Windows.Controls.ScrollViewer]) { $body = $body.Content }
-        $corner = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth, $button.ActualHeight), $body)
+        $corner = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth, 0), $body)
         Assert (($body.ActualWidth - $corner.X) -in 0..32 -and
-            ($body.ActualHeight - $corner.Y) -in 0..24) 'button in bottom right corner'
+            $corner.Y -ge 0 -and $corner.Y -lt 30) 'appearance controls at top right of app header'
         foreach ($click in 1..2) {
             $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
             [void][AppearanceNotification]::SendMessage($hwnd, 0x1a, [IntPtr]::Zero, [IntPtr]::Zero)

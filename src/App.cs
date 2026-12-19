@@ -66,8 +66,8 @@ namespace AnimeOrganizer
         private readonly TextBox[] paths;
         private readonly TextBox[] sizeLimits;
         private readonly TextBlock criteriaError;
-        private readonly Button saveButton;
-        private readonly Button deleteButton;
+        private readonly MenuItem saveButton;
+        private readonly MenuItem deleteButton;
         private readonly Button scanButton;
         private readonly Button applyButton;
         private readonly Button cancelButton;
@@ -134,8 +134,15 @@ namespace AnimeOrganizer
             sizeLimits = new[] { Find<TextBox>("GigasOver"), Find<TextBox>("HighMin"),
                 Find<TextBox>("HighMax"), Find<TextBox>("LowUnder") };
             criteriaError = Find<TextBlock>("CriteriaError");
-            saveButton = Find<Button>("SavePreset");
-            deleteButton = Find<Button>("DeletePreset");
+            ConfigureWorkspace();
+            var actions = Find<Button>("PresetActions");
+            var menu = actions.ContextMenu;
+            menu.Resources = Window.Resources;
+            menu.PlacementTarget = actions;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            actions.Click += delegate { menu.IsOpen = true; };
+            saveButton = Find<MenuItem>("SavePreset");
+            deleteButton = Find<MenuItem>("DeletePreset");
             scanButton = Find<Button>("ScanButton");
             applyButton = Find<Button>("ApplyButton");
             cancelButton = Find<Button>("CancelButton");
@@ -238,6 +245,14 @@ namespace AnimeOrganizer
             grid.SelectionChanged += delegate { ShowDetails(); };
             grid.LoadingRow += AddResultMenu;
             filterPicker.SelectionChanged += delegate { UpdateView(); };
+            var search = Find<TextBox>("SearchBox");
+            search.TextChanged += delegate { UpdateView(); };
+            search.PreviewKeyDown += (sender, args) =>
+            {
+                if (args.Key != System.Windows.Input.Key.Escape || search.Text.Length == 0) return;
+                search.Clear();
+                args.Handled = true;
+            };
             scanButton.Click += async delegate { await Scan(); };
             applyButton.Click += async delegate { await Apply(); };
             selectMoves.Click += delegate { CheckMoves(true); };
@@ -247,6 +262,7 @@ namespace AnimeOrganizer
             compareButton.Click += delegate { CompareSelection(); };
             conflictCount.Click += delegate
             {
+                search.Clear();
                 filterPicker.SelectedIndex = ConflictFilter;
                 if (grid.Items.Count == 1) CompareSelection();
             };
@@ -258,6 +274,73 @@ namespace AnimeOrganizer
                 SetStatus("Canceling safely…");
             };
             Window.Closing += OnClosing;
+        }
+
+        private void ConfigureWorkspace()
+        {
+            Window.Width = Math.Max(Window.MinWidth, Math.Min(Window.Width, SystemParameters.WorkArea.Width));
+            var sidebar = Find<Border>("LocationsCard");
+            var column = Find<ColumnDefinition>("SidebarColumn");
+            var splitter = Find<GridSplitter>("LocationSplitter");
+            var collapse = Find<Button>("CollapseSidebar");
+            var expand = Find<Button>("ExpandSidebar");
+            var minimum = column.MinWidth;
+            var workspace = (Grid)sidebar.Parent;
+            var previewColumn = workspace.ColumnDefinitions[2];
+            var content = (Grid)workspace.Parent;
+            // Keep the chosen width when possible, leaving room for both panes on small screens.
+            GridLength? preferred = null;
+            var lastWidth = column.Width;
+            Action sizeSidebar = delegate
+            {
+                if (sidebar.Visibility != Visibility.Visible) return;
+                if (column.Width != lastWidth) preferred = column.Width;
+                double available = content.ActualWidth - workspace.Margin.Left -
+                    workspace.Margin.Right - splitter.Width;
+                column.MaxWidth = Math.Max(minimum, available - previewColumn.MinWidth);
+                lastWidth = column.Width = preferred ?? new GridLength(Math.Max(minimum, available * 0.195));
+            };
+            content.SizeChanged += delegate { sizeSidebar(); };
+            collapse.Click += delegate
+            {
+                sizeSidebar();
+                sidebar.Visibility = splitter.Visibility = Visibility.Collapsed;
+                column.MinWidth = 0;
+                column.Width = new GridLength(0);
+                expand.Visibility = Visibility.Visible;
+                expand.Focus();
+            };
+            expand.Click += delegate
+            {
+                column.MinWidth = minimum;
+                column.Width = lastWidth;
+                sidebar.Visibility = splitter.Visibility = Visibility.Visible;
+                sizeSidebar();
+                expand.Visibility = Visibility.Collapsed;
+                collapse.Focus();
+            };
+
+            // Reflow the toolbars independently as the divider or window moves.
+            var options = Find<DockPanel>("ScanOptions");
+            var filters = Find<WrapPanel>("PreviewFilters");
+            var actions = Find<StackPanel>("PreviewActions");
+            Find<Grid>("Preview").SizeChanged += (sender, args) =>
+            {
+                if (!args.WidthChanged) return;
+                double width = args.NewSize.Width;
+                bool narrow = width < 760;
+                Grid.SetRow(options, narrow ? 1 : 0);
+                Grid.SetColumn(options, narrow ? 0 : 1);
+                Grid.SetColumnSpan(options, narrow ? 3 : 1);
+                options.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(0, 0, 12, 0);
+                bool compact = width < 660;
+                Find<Label>("FilterLabel").Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+                Find<Grid>("SearchField").Width = compact ? 114 : 186;
+                Find<TextBlock>("SearchHint").Text = compact ? "Filter…" : "Filter shows…";
+                DockPanel.SetDock(filters, width < 1000 ? Dock.Bottom : Dock.Right);
+                filters.Margin = width < 1000 ? new Thickness(0, 6, 0, 0) : new Thickness(10, 0, 0, 0);
+                DockPanel.SetDock(actions, narrow ? Dock.Bottom : Dock.Right);
+            };
         }
 
         private T Find<T>(string name) where T : class
@@ -635,6 +718,7 @@ namespace AnimeOrganizer
         {
             operation = new CancellationTokenSource();
             Find<Border>("LocationsCard").IsEnabled = false;
+            Find<Grid>("StagingControls").IsEnabled = false;
             scanButton.IsEnabled = false;
             parallelPicker.IsEnabled = false;
             grid.IsEnabled = false;
@@ -663,6 +747,7 @@ namespace AnimeOrganizer
             operation.Dispose();
             operation = null;
             Find<Border>("LocationsCard").IsEnabled = true;
+            Find<Grid>("StagingControls").IsEnabled = true;
             grid.IsEnabled = true;
             historyButton.IsEnabled = true;
             parallelPicker.IsEnabled = true;
@@ -679,6 +764,7 @@ namespace AnimeOrganizer
                 foreach (var row in rows) row.PropertyChanged -= MoveCheckChanged;
             rows = null;
             scannedRoots = null;
+            Find<TextBox>("SearchBox").Clear();
             filterPicker.SelectedIndex = 0;
             UpdateView();
         }
@@ -687,8 +773,10 @@ namespace AnimeOrganizer
         {
             var selected = grid.SelectedItem as Row;
             var current = rows ?? new List<Row>();
+            string query = Find<TextBox>("SearchBox").Text.Trim();
             var view = current.Where(row =>
             {
+                if (query.Length > 0 && row.Show.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) return false;
                 switch (filterPicker.SelectedIndex)
                 {
                     case 1: return row.Status == "Move";
@@ -704,14 +792,16 @@ namespace AnimeOrganizer
             else if (filterPicker.SelectedIndex == ConflictFilter && view.Count > 0) grid.SelectedItem = view[0];
             Find<Border>("EmptyOverlay").Visibility = view.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             Find<TextBlock>("EmptyText").Text = rows == null ? "Scan your library to see where each show belongs."
-                : current.Count == 0 ? "No show folders were found in these locations." : "No shows match this filter.";
+                : current.Count == 0 ? "No show folders were found in these locations."
+                : query.Length > 0 ? "No matches in these results. Press Esc in the search box to clear it."
+                : "No shows match this filter.";
             int moves = current.Count(row => row.Status == "Move");
             int kept = current.Count(row => row.Status == "Keep");
             int review = current.Count(row => row.Status == "Review" || row.Status == "Failed");
             int moved = current.Count(row => row.Status == "Moved");
             int conflicts = current.Count(row => row.HasDuplicateMergeConflict);
             conflictCount.Content = string.Format(CultureInfo.CurrentCulture, "Merge conflicts ({0:N0})", conflicts);
-            conflictCount.Visibility = rows == null ? Visibility.Collapsed : Visibility.Visible;
+            conflictCount.Visibility = conflicts == 0 ? Visibility.Collapsed : Visibility.Visible;
             conflictCount.IsEnabled = conflicts > 0 && operation == null;
             summary.Text = rows == null ? "Ready to scan" : string.Format(CultureInfo.CurrentCulture,
                 "{0:N0} {1}  ·  {2:N0} proposed  ·  {3:N0} kept  ·  {4:N0} to review{5}",

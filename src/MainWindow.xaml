@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="JAM ShowTier" Width="1150" Height="850"
+        Title="JAM ShowTier" Width="1520" Height="850"
         MinWidth="870" MinHeight="675" ResizeMode="CanResize" SizeToContent="Manual" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowSurface}" Foreground="{DynamicResource Text}" FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" FontSize="14"
         UseLayoutRounding="True">
@@ -283,11 +283,77 @@
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
+    <Style x:Key="TierSection" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Padding" Value="0,10"/>
+    </Style>
+    <Style x:Key="Folder" TargetType="Path">
+      <Setter Property="Data" Value="M0,3 Q0,1 2,1 H7 L10,4 H18 Q20,4 20,6 V15 Q20,17 18,17 H2 Q0,17 0,15 Z"/>
+      <Setter Property="Fill" Value="{DynamicResource Selection}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+    </Style>
+    <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Content" Value="•••"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Width" Value="34"/>
+      <Setter Property="Margin" Value="6,0,0,0"/>
+    </Style>
+    <Style x:Key="Directory" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="Padding" Value="5,3"/>
+      <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </Style>
+    <Style x:Key="Limit" TargetType="TextBox" BasedOn="{StaticResource Directory}">
+      <Setter Property="Height" Value="29"/>
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="MaxLength" Value="24"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="1,2"/>
+    </Style>
+    <Style x:Key="PaneTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="19"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
   </Window.Resources>
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="76"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <Border Background="{DynamicResource HeaderSurface}" Grid.Row="0">
-      <DockPanel Margin="26,0" LastChildFill="True">
+      <DockPanel Margin="16,0,10,0" LastChildFill="True">
+        <Button x:Name="AppearanceButton" DockPanel.Dock="Right" VerticalAlignment="Center" Width="34" Height="34" Padding="0" Margin="6,0,0,0"
+                ToolTip="{DynamicResource ModeAction}" ToolTipService.ShowOnDisabled="True"
+                AutomationProperties.Name="{DynamicResource ModeAction}">
+          <Viewbox Width="19" Height="19">
+            <Canvas Width="24" Height="24" IsHitTestVisible="False">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                    Data="{DynamicResource ModeIcon}"/>
+            </Canvas>
+          </Viewbox>
+        </Button>
+        <Button x:Name="ThemesButton" DockPanel.Dock="Right" VerticalAlignment="Center" Width="34" Height="34" Padding="0" Margin="12,0,0,0"
+                ToolTip="Color themes" AutomationProperties.Name="Color themes">
+          <Viewbox Width="19" Height="19">
+            <Canvas Width="24" Height="24" IsHitTestVisible="False">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    StrokeThickness="1.8" StrokeLineJoin="Round"
+                    Data="M12,2 C6,2 2,6 2,12 C2,18 7,22 12,22 C15,22 15,20 14,18 C13,16 14,15 16,15 L18,15 C21,15 22,13 22,11 C22,6 17,2 12,2 Z"/>
+              <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                <Path.Data>
+                  <GeometryGroup>
+                    <EllipseGeometry Center="6.5,12" RadiusX="1.6" RadiusY="1.6"/>
+                    <EllipseGeometry Center="9,7.5" RadiusX="1.6" RadiusY="1.6"/>
+                    <EllipseGeometry Center="14,6.8" RadiusX="1.6" RadiusY="1.6"/>
+                    <EllipseGeometry Center="18,10" RadiusX="1.6" RadiusY="1.6"/>
+                  </GeometryGroup>
+                </Path.Data>
+              </Path>
+            </Canvas>
+          </Viewbox>
+        </Button>
         <Border Width="48" Height="48" Margin="0,0,15,0" CornerRadius="11" Background="{DynamicResource Selection}" VerticalAlignment="Center">
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
             <Border Width="24" Height="4" CornerRadius="2" Background="{DynamicResource SelectionText}" Margin="0,0,0,4"/>
@@ -301,100 +367,191 @@
         </StackPanel>
       </DockPanel>
     </Border>
-    <Grid Grid.Row="1" Margin="24,16,24,12">
-      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <Border x:Name="LocationsCard" Grid.Row="0" Style="{StaticResource Card}" Padding="16,12">
-        <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <WrapPanel Grid.ColumnSpan="4" Margin="0,0,0,6">
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,5">
-              <TextBlock Text="Library locations" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <Label Content="Sor_t by" Target="{Binding ElementName=ModePicker}" VerticalAlignment="Center" Margin="12,0,4,0"/>
-              <ComboBox x:Name="ModePicker" Width="106" Height="34" AutomationProperties.Name="Sorting mode">
-                <ComboBoxItem Content="File size"/>
-                <ComboBoxItem Content="Bitrate"/>
-              </ComboBox>
+    <Grid Grid.Row="1" Margin="10,10,10,6">
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition x:Name="SidebarColumn" Width="288" MinWidth="264"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*" MinWidth="550"/>
+      </Grid.ColumnDefinitions>
+      <Border x:Name="LocationsCard" Style="{StaticResource Card}" Padding="12">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button x:Name="CollapseSidebar" DockPanel.Dock="Right" Width="32" MinHeight="32" Padding="0" Content="&#xAB;" FontSize="20"
+                    ToolTip="Hide library locations" AutomationProperties.Name="Hide library locations"/>
+            <TextBlock Text="Library locations" Style="{StaticResource PaneTitle}"/>
+          </DockPanel>
+          <Button x:Name="ScanButton" DockPanel.Dock="Bottom" Content="_Scan library" Style="{StaticResource Primary}" Margin="0,8,0,0" MinHeight="37"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel>
+              <Grid Margin="0,0,0,14">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Label Content="_Preset" Target="{Binding ElementName=PresetPicker}" Padding="0" VerticalAlignment="Center"/>
+                <ComboBox x:Name="PresetPicker" Grid.Column="1" Height="34" DisplayMemberPath="Name" AutomationProperties.Name="Library preset"
+                          ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}"/>
+                <Button x:Name="PresetActions" Grid.Column="2" Style="{StaticResource More}" ToolTip="Preset actions" AutomationProperties.Name="Preset actions">
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem x:Name="SavePreset" Header="_Save preset…"/>
+                      <MenuItem x:Name="DeletePreset" Header="_Delete preset…"/>
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
+                <Label Grid.Row="1" Content="Sor_t by" Target="{Binding ElementName=ModePicker}" Padding="0" Margin="0,8,0,0" VerticalAlignment="Center"/>
+                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="ModePicker" Height="34" Margin="0,8,0,0" AutomationProperties.Name="Sorting mode">
+                  <ComboBoxItem Content="File size"/>
+                  <ComboBoxItem Content="Bitrate"/>
+                </ComboBox>
+              </Grid>
+              <Border Style="{StaticResource TierSection}">
+                <StackPanel>
+                  <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                      <TextBlock Style="{StaticResource Threshold}" Text="≥" Margin="0,0,5,0"/>
+                      <TextBox x:Name="GigasOver" Style="{StaticResource Limit}" AutomationProperties.Name="Gigas cutoff in GB"/>
+                      <TextBlock x:Name="GigasUnit" Text="GB" Style="{StaticResource Threshold}" Width="34" Margin="5,0,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource Folder}"/>
+                      <TextBlock Text="Gigas" Style="{StaticResource TierName}"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="GigasPath" Style="{StaticResource Directory}" AutomationProperties.Name="Gigas folder path"/>
+                    <Button Grid.Column="1" x:Name="BrowseGigas" Style="{StaticResource More}" ToolTip="Choose Gigas folder" AutomationProperties.Name="Browse Gigas folder"/>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource TierSection}">
+                <StackPanel>
+                  <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                      <TextBox x:Name="HighMin" Style="{StaticResource Limit}" AutomationProperties.Name="High minimum in GB"/>
+                      <TextBlock Style="{StaticResource Threshold}" Text="–" Margin="3,0"/>
+                      <TextBox x:Name="HighMax" Style="{StaticResource Limit}" AutomationProperties.Name="High maximum in GB"/>
+                      <TextBlock x:Name="HighUnit" Text="GB" Style="{StaticResource Threshold}" Width="34" Margin="5,0,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource Folder}"/>
+                      <TextBlock Text="High" Style="{StaticResource TierName}"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="HighPath" Style="{StaticResource Directory}" AutomationProperties.Name="High folder path"/>
+                    <Button Grid.Column="1" x:Name="BrowseHigh" Style="{StaticResource More}" ToolTip="Choose High folder" AutomationProperties.Name="Browse High folder"/>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource TierSection}">
+                <StackPanel>
+                  <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                      <TextBlock Style="{StaticResource Threshold}" Text="&lt;" Margin="0,0,5,0"/>
+                      <TextBox x:Name="LowUnder" Style="{StaticResource Limit}" AutomationProperties.Name="Low limit in GB"/>
+                      <TextBlock x:Name="LowUnit" Text="GB" Style="{StaticResource Threshold}" Width="34" Margin="5,0,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource Folder}"/>
+                      <TextBlock Text="Low" Style="{StaticResource TierName}"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="LowPath" Style="{StaticResource Directory}" AutomationProperties.Name="Low folder path"/>
+                    <Button Grid.Column="1" x:Name="BrowseLow" Style="{StaticResource More}" ToolTip="Choose Low folder" AutomationProperties.Name="Browse Low folder"/>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource TierSection}">
+                <StackPanel>
+                  <TextBlock x:Name="CriteriaError" TextWrapping="Wrap" Foreground="{DynamicResource ErrorText}" FontWeight="SemiBold"
+                             Margin="0,0,0,6" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                  <TextBlock x:Name="CriteriaHelp" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                  <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,3,0,0"
+                             Text="A tier needs at least half of the main episodes. The current tier wins a tie. Labeled extras, specials, and OVAs move with the show and are excluded from the count."/>
+                </StackPanel>
+              </Border>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,5"
-                        ToolTip="Optional source for new shows. Clear the path to scan only the three libraries.">
-              <Label Content="Sta_ging" Target="{Binding ElementName=StagingPath}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-              <TextBox x:Name="StagingPath" Width="166" Height="34" AutomationProperties.Name="Staging folder path (optional)"/>
-              <Button x:Name="BrowseStaging" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse Staging folder"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-              <Label Content="_Preset" Target="{Binding ElementName=PresetPicker}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-              <ComboBox x:Name="PresetPicker" Width="140" Height="34" DisplayMemberPath="Name" AutomationProperties.Name="Library preset"/>
-              <Button x:Name="SavePreset" Content="_Save preset…" Margin="6,0,0,0"/>
-              <Button x:Name="DeletePreset" Content="Delete" Margin="6,0,0,0" AutomationProperties.Name="Delete preset"/>
-            </StackPanel>
-          </WrapPanel>
-          <TextBlock Grid.Row="1" Text="Gigas" Style="{StaticResource TierName}"/>
-          <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="At least" Style="{StaticResource Threshold}" Margin="0,0,6,0"/>
-            <TextBox x:Name="GigasOver" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="Gigas cutoff in GB"/>
-            <TextBlock x:Name="GigasUnit" Text="GB" Style="{StaticResource Threshold}" Margin="6,0,0,0"/>
-          </StackPanel>
-          <TextBox Grid.Row="1" Grid.Column="2" x:Name="GigasPath" Height="34" AutomationProperties.Name="Gigas folder path"/>
-          <Button Grid.Row="1" Grid.Column="3" x:Name="BrowseGigas" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse Gigas folder"/>
-          <TextBlock Grid.Row="2" Text="High" Style="{StaticResource TierName}"/>
-          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,5,0,0">
-            <TextBox x:Name="HighMin" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="High minimum in GB"/>
-            <TextBlock Text="to" Style="{StaticResource Threshold}" Margin="6,0"/>
-            <TextBox x:Name="HighMax" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="High maximum in GB"/>
-            <TextBlock x:Name="HighUnit" Text="GB" Style="{StaticResource Threshold}" Margin="6,0,0,0"/>
-          </StackPanel>
-          <TextBox Grid.Row="2" Grid.Column="2" x:Name="HighPath" Height="34" Margin="0,5,0,0" AutomationProperties.Name="High folder path"/>
-          <Button Grid.Row="2" Grid.Column="3" x:Name="BrowseHigh" Content="Browse…" Margin="7,5,0,0" AutomationProperties.Name="Browse High folder"/>
-          <TextBlock Grid.Row="3" Text="Low" Style="{StaticResource TierName}"/>
-          <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,5,0,0">
-            <TextBlock Text="Under" Style="{StaticResource Threshold}" Margin="0,0,6,0"/>
-            <TextBox x:Name="LowUnder" Width="68" Height="32" MaxLength="24" AutomationProperties.Name="Low limit in GB"/>
-            <TextBlock x:Name="LowUnit" Text="GB" Style="{StaticResource Threshold}" Margin="6,0,0,0"/>
-          </StackPanel>
-          <TextBox Grid.Row="3" Grid.Column="2" x:Name="LowPath" Height="34" Margin="0,5,0,0" AutomationProperties.Name="Low folder path"/>
-          <Button Grid.Row="3" Grid.Column="3" x:Name="BrowseLow" Content="Browse…" Margin="7,5,0,0" AutomationProperties.Name="Browse Low folder"/>
-          <StackPanel Grid.Row="4" Grid.ColumnSpan="4" Margin="0,9,0,0">
-            <TextBlock x:Name="CriteriaHelp" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12"/>
-            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"
-                       Text="A tier needs at least half of the main episodes. The current tier wins a tie. Labeled extras, specials, and OVAs move with the show and are excluded from the count."/>
-            <TextBlock x:Name="CriteriaError" TextWrapping="Wrap" Foreground="{DynamicResource ErrorText}" FontSize="12" FontWeight="SemiBold"
-                       Margin="0,5,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
-          </StackPanel>
-        </Grid>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
-      <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,13,0,0" Padding="16,11,16,8">
-        <Grid>
+      <GridSplitter x:Name="LocationSplitter" Grid.Column="1" Width="10" HorizontalAlignment="Stretch" ResizeDirection="Columns"
+                    ResizeBehavior="PreviousAndNext" Background="Transparent" KeyboardIncrement="10"
+                    ToolTip="Drag or use the arrow keys to resize library locations" AutomationProperties.Name="Resize library locations">
+        <GridSplitter.Template>
+          <ControlTemplate TargetType="GridSplitter">
+            <Grid Background="{TemplateBinding Background}">
+              <Border x:Name="Grip" Width="3" Height="48" CornerRadius="2" Background="{DynamicResource SurfaceBorder}"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource AccentEdge}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource AccentEdge}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </GridSplitter.Template>
+      </GridSplitter>
+      <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12">
+        <Grid x:Name="Preview">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <DockPanel Margin="0,0,0,8">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="Move preview" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold"/>
-              <Label Content="Parallel sho_ws" Target="{Binding ElementName=ParallelPicker}" Margin="12,0,3,0" VerticalAlignment="Center"/>
-              <ComboBox x:Name="ParallelPicker" Width="65" Height="34" MaxDropDownHeight="285"
-                        AutomationProperties.Name="Parallel shows"
+          <Grid Margin="0,0,0,10">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Margin="0,0,20,0">
+              <Button x:Name="ExpandSidebar" Margin="0,0,9,0" Width="32" Padding="0" Content="&#xBB;" FontSize="20" Visibility="Collapsed"
+                      ToolTip="Show library locations" AutomationProperties.Name="Show library locations"/>
+              <TextBlock Text="Move preview" Style="{StaticResource PaneTitle}"/>
+            </StackPanel>
+            <DockPanel x:Name="ScanOptions" Grid.Column="1" Margin="0,0,12,0">
+              <Label Content="Parallel sho_ws" Target="{Binding ElementName=ParallelPicker}" Padding="0" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ParallelPicker" Width="65" Height="34" MaxDropDownHeight="285" AutomationProperties.Name="Parallel shows"
                         ToolTip="Maximum number of show folders scanned at the same time. Saved with your preset."/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="HistoryButton" Content="Move _history" Margin="0,0,7,0"/>
-              <Button x:Name="ScanButton" Content="_Scan library" Style="{StaticResource Primary}"/>
-              <Button x:Name="ApplyButton" Content="Apply _moves" Margin="7,0,0,0" IsEnabled="False"/>
-              <Button x:Name="CancelButton" Content="Cancel" Margin="7,0,0,0" Visibility="Collapsed"/>
-            </StackPanel>
-          </DockPanel>
-          <DockPanel Grid.Row="1" Margin="0,0,0,7">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-              <Button x:Name="SelectMoves" Content="Select all moves" Margin="0,0,6,0" IsEnabled="False"/>
-              <Button x:Name="ClearMoves" Content="Clear checks" Margin="0,0,10,0" IsEnabled="False"/>
-              <Label Content="_Show" Target="{Binding ElementName=FilterPicker}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-              <ComboBox x:Name="FilterPicker" Width="130" Height="29" SelectedIndex="0" AutomationProperties.Name="Filter results">
-                <ComboBoxItem Content="All results"/><ComboBoxItem Content="Proposed moves"/><ComboBoxItem Content="Needs review"/>
-                <ComboBoxItem Content="Kept in place"/><ComboBoxItem Content="Moved"/><ComboBoxItem Content="Merge conflicts"/>
-              </ComboBox>
-            </StackPanel>
+              <Grid x:Name="StagingControls" Margin="20,0,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition MaxWidth="345"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Label Content="Sta_ging" Target="{Binding ElementName=StagingPath}" VerticalAlignment="Center" Padding="0" Margin="0,0,8,0"
+                       ToolTip="Optional source for new shows. Clear the path to scan only the three libraries."/>
+                <TextBox Grid.Column="1" x:Name="StagingPath" Style="{StaticResource Directory}" AutomationProperties.Name="Staging folder path (optional)"/>
+                <Button Grid.Column="2" x:Name="BrowseStaging" Style="{StaticResource More}" ToolTip="Choose Staging folder" AutomationProperties.Name="Browse Staging folder"/>
+              </Grid>
+            </DockPanel>
+            <Button Grid.Column="2" x:Name="HistoryButton" Content="Move _history"/>
+          </Grid>
+          <DockPanel Grid.Row="1" Margin="0,0,0,10">
+            <WrapPanel x:Name="PreviewFilters" DockPanel.Dock="Right" HorizontalAlignment="Right">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="SelectMoves" Content="Select all moves" Padding="9,4" Margin="0,0,6,0" IsEnabled="False" ToolTip="Check every proposed move, including hidden rows"/>
+                <Button x:Name="ClearMoves" Content="Clear checks" Padding="9,4" Margin="0,0,10,0" IsEnabled="False" ToolTip="Clear checks on all rows, including hidden rows"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <Label x:Name="FilterLabel" Content="Sh_ow" Target="{Binding ElementName=FilterPicker}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <ComboBox x:Name="FilterPicker" Width="148" Height="34" SelectedIndex="0" AutomationProperties.Name="Filter results">
+                  <ComboBoxItem Content="All results"/><ComboBoxItem Content="Proposed moves"/><ComboBoxItem Content="Needs review"/>
+                  <ComboBoxItem Content="Kept in place"/><ComboBoxItem Content="Moved"/><ComboBoxItem Content="Merge conflicts"/>
+                </ComboBox>
+                <Grid x:Name="SearchField" Margin="10,0,0,0" Width="186">
+                  <TextBox x:Name="SearchBox" Height="34" BorderThickness="1" Padding="28,3,5,3" AutomationProperties.Name="Filter shows by name"
+                           ToolTip="Filter by show folder name. Press Escape to clear."/>
+                  <Path Data="M12,7 A5.5,5.5 0 1 1 1,7 A5.5,5.5 0 1 1 12,7 M11,11 L16,16" Stroke="{DynamicResource InputText}" StrokeThickness="1.5"
+                        Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                  <TextBlock x:Name="SearchHint" Text="Filter shows…" Margin="32,0,0,0" Foreground="{DynamicResource InputText}" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </Grid>
+              </StackPanel>
+            </WrapPanel>
             <WrapPanel VerticalAlignment="Center">
-              <TextBlock x:Name="Summary" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="Ready to scan"/>
+              <TextBlock x:Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Text="Ready to scan"/>
               <Button x:Name="ConflictCount" Margin="6,0,0,0" Padding="7,2" MinHeight="26" Foreground="{DynamicResource ConflictText}"
                       Visibility="Collapsed" ToolTip="Show rows whose proposed moves would combine show folders."/>
             </WrapPanel>
@@ -402,7 +559,7 @@
           <Grid Grid.Row="2">
             <DataGrid x:Name="ResultGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                       IsReadOnly="True" SelectionMode="Single" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLine}"
-                      RowHeight="32" ColumnHeaderHeight="34" AlternationCount="2" Background="{DynamicResource Surface}"
+                      RowHeight="36" ColumnHeaderHeight="38" AlternationCount="2" Background="{DynamicResource Surface}"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
                       BorderBrush="{DynamicResource SurfaceBorder}" Foreground="{DynamicResource Text}" HeadersVisibility="Column" AutomationProperties.Name="Show classification results">
               <DataGrid.RowStyle>
@@ -451,7 +608,7 @@
                 </Style>
               </DataGrid.CellStyle>
               <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Move" Width="55" CanUserSort="False">
+                <DataGridTemplateColumn Header="Move" Width="55" MinWidth="55" CanUserSort="False">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -485,18 +642,18 @@
                             </Style>
                           </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="{Binding Show}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Show}" ToolTip="{Binding Show}" TextTrimming="CharacterEllipsis"/>
                       </DockPanel>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Current" Width="75" Binding="{Binding Current}"/>
-                <DataGridTextColumn Header="Destination" Width="96" Binding="{Binding Destination}"/>
-                <DataGridTextColumn Header="Main episodes" Width="109" Binding="{Binding Episodes}"/>
-                <DataGridTextColumn Header="Gigas" Width="61" Binding="{Binding Gigas}"/>
-                <DataGridTextColumn Header="High" Width="59" Binding="{Binding High}"/>
-                <DataGridTextColumn Header="Low" Width="55" Binding="{Binding Low}"/>
-                <DataGridTemplateColumn Header="Decision" Width="95" SortMemberPath="Status">
+                <DataGridTextColumn Header="Current" Width="75" MinWidth="75" Binding="{Binding Current}"/>
+                <DataGridTextColumn Header="Destination" Width="96" MinWidth="96" Binding="{Binding Destination}"/>
+                <DataGridTextColumn Header="Main episodes" Width="109" MinWidth="109" Binding="{Binding Episodes}"/>
+                <DataGridTextColumn Header="Gigas" Width="61" MinWidth="61" Binding="{Binding Gigas}"/>
+                <DataGridTextColumn Header="High" Width="59" MinWidth="59" Binding="{Binding High}"/>
+                <DataGridTextColumn Header="Low" Width="55" MinWidth="55" Binding="{Binding Low}"/>
+                <DataGridTemplateColumn Header="Decision" Width="106" MinWidth="106" SortMemberPath="Status">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <Border HorizontalAlignment="Left" CornerRadius="4" Padding="7,2">
@@ -526,18 +683,26 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Note" Width="1.2*" MinWidth="178" SortMemberPath="Note">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Note}" ToolTip="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
-            <Border x:Name="EmptyOverlay" Margin="1,35,1,1" Background="{DynamicResource InputSurface}" IsHitTestVisible="False">
+            <Border x:Name="EmptyOverlay" Margin="1,39,1,1" Background="{DynamicResource InputSurface}" IsHitTestVisible="False">
               <TextBlock x:Name="EmptyText" Text="Scan your library to see where each show belongs."
                          HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                          Margin="15" Foreground="{DynamicResource Muted}"/>
             </Border>
           </Grid>
           <DockPanel Grid.Row="3" Margin="0,6,0,0">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+            <StackPanel x:Name="PreviewActions" Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right" VerticalAlignment="Center">
               <Button x:Name="ExplainButton" Content="_Explain decision" Margin="6,0,0,0" IsEnabled="False"/>
               <Button x:Name="CompareButton" Content="_Compare folders" Margin="6,0,0,0" IsEnabled="False"/>
+              <Button x:Name="ApplyButton" Content="Apply _moves" Margin="7,0,0,0" IsEnabled="False"/>
             </StackPanel>
             <TextBox x:Name="Details" MinHeight="32" MaxHeight="72" IsReadOnly="True" TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto" BorderThickness="0" Foreground="{DynamicResource Muted}" Background="{DynamicResource Surface}"
@@ -545,43 +710,13 @@
           </DockPanel>
         </Grid>
       </Border>
-      <DockPanel Grid.Row="2" Margin="2,8,2,0" MinHeight="20">
-        <Button x:Name="AppearanceButton" DockPanel.Dock="Right" Width="34" Height="34" Padding="0" Margin="6,0,0,0"
-                ToolTip="{DynamicResource ModeAction}" ToolTipService.ShowOnDisabled="True"
-                AutomationProperties.Name="{DynamicResource ModeAction}">
-          <Viewbox Width="19" Height="19">
-            <Canvas Width="24" Height="24" IsHitTestVisible="False">
-              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                    StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                    Data="{DynamicResource ModeIcon}"/>
-            </Canvas>
-          </Viewbox>
-        </Button>
-        <Button x:Name="ThemesButton" DockPanel.Dock="Right" Width="34" Height="34" Padding="0" Margin="12,0,0,0"
-                ToolTip="Color themes" AutomationProperties.Name="Color themes">
-          <Viewbox Width="19" Height="19">
-            <Canvas Width="24" Height="24" IsHitTestVisible="False">
-              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                    StrokeThickness="1.8" StrokeLineJoin="Round"
-                    Data="M12,2 C6,2 2,6 2,12 C2,18 7,22 12,22 C15,22 15,20 14,18 C13,16 14,15 16,15 L18,15 C21,15 22,13 22,11 C22,6 17,2 12,2 Z"/>
-              <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
-                <Path.Data>
-                  <GeometryGroup>
-                    <EllipseGeometry Center="6.5,12" RadiusX="1.6" RadiusY="1.6"/>
-                    <EllipseGeometry Center="9,7.5" RadiusX="1.6" RadiusY="1.6"/>
-                    <EllipseGeometry Center="14,6.8" RadiusX="1.6" RadiusY="1.6"/>
-                    <EllipseGeometry Center="18,10" RadiusX="1.6" RadiusY="1.6"/>
-                  </GeometryGroup>
-                </Path.Data>
-              </Path>
-            </Canvas>
-          </Viewbox>
-        </Button>
+      <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="2,5,2,0" MinHeight="20">
+        <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Margin="7,0,0,0" Visibility="Collapsed"/>
         <ProgressBar x:Name="BusyIndicator" Width="90" Height="4" Margin="12,0,0,0" DockPanel.Dock="Right"
                      Value="100" IsIndeterminate="{DynamicResource ProgressMotion}" Foreground="{DynamicResource Selection}"
                      Background="{DynamicResource InputSurface}" BorderBrush="{DynamicResource SurfaceBorder}" Visibility="Collapsed"/>
         <TextBlock x:Name="StatusLine" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12"
-                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Ready"/>
+                   MaxHeight="40" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Ready"/>
       </DockPanel>
     </Grid>
   </Grid>

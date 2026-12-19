@@ -22,6 +22,12 @@ function Add-Episode($root, $show, $file, $bytes) {
     $folder = [IO.Directory]::CreateDirectory((Join-Path $root $show))
     [IO.File]::WriteAllBytes((Join-Path $folder.FullName $file), [byte[]]::new($bytes))
 }
+function Invoke-WindowButton($name) {
+    $button = $window.FindName($name)
+    Assert ($button.IsVisible -and $button.IsEnabled) "Unavailable button: $name"
+    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $window.UpdateLayout()
+}
 
 try {
     $roots = [string[]]@('Gigas','High','Low','Staging' | ForEach-Object {
@@ -94,28 +100,49 @@ try {
     $window.Show()
     $window.UpdateLayout()
     $stageBox = $window.FindName('StagingPath')
-    $sortMode = $window.FindName('ModePicker')
     $presets = $window.FindName('PresetPicker')
     Assert ($window.FindName('GigasPath').Text -eq $roots[0] -and $stageBox.Text -eq '') 'Legacy preset did not load.'
     $origin = [Windows.Point]::new(0,0)
-    $m = $sortMode.TranslatePoint($origin,$window)
-    $s = $stageBox.TranslatePoint($origin,$window)
-    $p = $presets.TranslatePoint($origin,$window)
-    Assert ($m.X + $sortMode.ActualWidth -lt $s.X -and $s.X + $stageBox.ActualWidth -lt $p.X -and [Math]::Abs($s.Y - $p.Y) -lt 3) "Unexpected default layout: mode $m, Staging $s, preset $p at width $($window.ActualWidth)."
+    $sidebar = $window.FindName('LocationsCard')
+    $splitter = $window.FindName('LocationSplitter')
+    $grid = $window.FindName('ResultGrid')
+    $parallel = $window.FindName('ParallelPicker')
+    $stagePoint = $stageBox.TranslatePoint($origin,$window)
+    $workers = $parallel.TranslatePoint($origin,$window)
+    Assert ($workers.X + $parallel.ActualWidth -lt $stagePoint.X -and [Math]::Abs($stagePoint.Y - $workers.Y) -lt 6) 'Staging should follow Parallel shows.'
+    foreach ($tier in 'Gigas','High','Low','Staging') {
+        $field = $window.FindName($tier + 'Path')
+        $picker = $window.FindName('Browse' + $tier)
+        $offset = $picker.TranslatePoint($origin,$field)
+        Assert (!$field.IsReadOnly -and $field.ActualWidth -gt 0 -and $picker.IsVisible) "Missing editable location or picker: $tier"
+        Assert ($offset.X -ge $field.ActualWidth -and $offset.X -le $field.ActualWidth + 15 -and
+            [Math]::Abs($offset.Y + ($picker.ActualHeight - $field.ActualHeight) / 2) -lt 4) "Picker should sit directly beside the $tier path."
+        Assert ($picker.Content -notmatch 'Browse' -and [Windows.Automation.AutomationProperties]::GetName($picker)) "Expected compact named picker: $tier"
+    }
+    $previewWidth = $grid.ActualWidth
+    Assert ($splitter -is [Windows.Controls.GridSplitter] -and $previewWidth -gt $sidebar.ActualWidth * 2) 'Expected a wide preview and adjustable sidebar.'
+    Invoke-WindowButton 'CollapseSidebar'
+    Assert (!$sidebar.IsVisible -and !$splitter.IsVisible -and $grid.ActualWidth -gt $previewWidth -and $stageBox.IsVisible) 'Collapse should widen the preview and keep Staging visible.'
+    Invoke-WindowButton 'ExpandSidebar'
+    Assert ($sidebar.IsVisible -and $splitter.IsVisible -and [Math]::Abs($grid.ActualWidth - $previewWidth) -lt 2) 'Expand should restore the split.'
     $window.Width = $window.MinWidth
     $window.UpdateLayout()
-    foreach ($name in 'StagingPath','BrowseStaging','DeletePreset') {
+    foreach ($name in 'StagingPath','BrowseStaging','PresetActions','SearchBox') {
         $control = $window.FindName($name)
-        $position = $control.TranslatePoint($origin,$window.Content)
-        Assert ($position.X -ge 0 -and $position.X + $control.ActualWidth -le $window.Content.ActualWidth) "Clipped control: $name"
+        $right = $control.TranslatePoint([Windows.Point]::new($control.ActualWidth,0),$window.Content)
+        Assert ($control.ActualWidth -gt 0 -and $right.X -le $window.Content.ActualWidth + 1) "Clipped control: $name"
     }
+    $actions = $window.FindName('PresetActions').ContextMenu.Items
+    $save = $actions | Where-Object Name -eq 'SavePreset'
+    $delete = $actions | Where-Object Name -eq 'DeletePreset'
+    Assert ($save.IsEnabled -and $delete.IsEnabled) 'Preset actions should offer Save and Delete.'
     $stageBox.Text = $staging
     [void]$window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
         $dialog = @($window.OwnedWindows | Where-Object IsVisible)[0]
         $dialog.Content.Children[1].Text = 'With staging'
         $dialog.DialogResult = $true
     })
-    $controllerType.GetMethod('SavePreset',$instance).Invoke($controller,$null)
+    $save.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
     $saved = $settingsType.GetMethod('Load').Invoke($null,$null)
     Assert (($saved.Presets | Where-Object Name -eq 'With staging').Paths[3] -eq $staging) 'Preset should save Staging.'
     $presets.SelectedItem = $presets.Items | Where-Object Name -eq 'Legacy'
@@ -123,6 +150,34 @@ try {
     $presets.SelectedItem = $presets.Items | Where-Object Name -eq 'With staging'
     Assert ($stageBox.Text -eq $staging) 'Switching back should restore Staging.'
     Write-Output 'Passed window layout, loading a legacy preset, saving Staging and switching presets.'
+
+    # Exercise the same busy state and results view as a scan with the rows above.
+    [void]$controllerType.GetMethod('StartOperation',$instance).Invoke($controller,@('Scanning'))
+    try {
+        Assert (!$stageBox.IsEnabled -and !$window.FindName('BrowseStaging').IsEnabled) 'Staging must be locked during scans and moves.'
+        $controllerType.GetField('rows',$instance).SetValue($controller,$rows)
+    } finally {
+        $controllerType.GetMethod('FinishOperation',$instance).Invoke($controller,$null)
+    }
+    Assert ($stageBox.IsEnabled -and $window.FindName('BrowseStaging').IsEnabled) 'Staging should unlock after scanning.'
+    Assert ('Note' -in $grid.Columns.Header -and $tie.Note -and $duplicate.Note) 'Expected a Note column with review reasons.'
+    $search = $window.FindName('SearchBox')
+    $filter = $window.FindName('FilterPicker')
+    $search.Text = 'aRG'
+    Assert ($grid.Items.Count -eq 2) 'Search should find both Large folders by partial name, ignoring case.'
+    $filter.SelectedIndex = 2
+    Assert ($grid.Items.Count -eq 1 -and $grid.Items[0] -eq $duplicate) 'Search should combine with the review filter.'
+    $search.Text = 'edium'
+    Assert ($grid.Items.Count -eq 0 -and $window.FindName('EmptyOverlay').IsVisible) 'Expected no matches.'
+    $filter.SelectedIndex = 0
+    Assert ($grid.Items.Count -eq 1 -and $grid.Items[0].Show -eq 'Medium') 'Changing the result filter should retain search.'
+    Invoke-WindowButton 'ClearMoves'
+    Assert ($true -notin $rows.SelectedForMove) 'Clear checks should include hidden moves.'
+    Invoke-WindowButton 'SelectMoves'
+    Assert (@($rows | Where-Object { $_.SelectedForMove -ne $_.CanSelect }).Count -eq 0) 'Select all should check every eligible move, including hidden ones.'
+    $stageBox.Clear()
+    Assert ($grid.Items.Count -eq 0 -and !$search.Text) 'Editing Staging should clear the scan and search.'
+    Write-Output 'Passed busy-state protection, decision notes, combined search and filters, check selection and preview reset.'
 } finally {
     if ($window) { $window.Close() }
     $resolved = [IO.Path]::GetFullPath($fixture)

@@ -127,11 +127,23 @@ namespace AnimeOrganizer
                 Notify("Status");
                 Notify("CanSelect");
                 Notify("Decision");
+                Notify("Note");
                 Notify("HasDuplicateMergeConflict");
             }
         }
         public bool CanSelect { get { return Status == "Move"; } }
         public string Decision { get { return CanSelect && IsManualMove ? "Manual move" : Status; } }
+        public string Note
+        {
+            get
+            {
+                if (Status == "Moved") return "Moved to " + Destination + ".";
+                if (Status == "Failed") return "Move failed. See details.";
+                if (CanSelect && IsManualMove) return "Manual move to " + Destination + ".";
+                if (HasDuplicateMergeConflict) return "Same-name folders would merge.";
+                return ScanNote ?? Detail;
+            }
+        }
         public bool SelectedForMove
         {
             get { return selectedForMove; }
@@ -153,6 +165,7 @@ namespace AnimeOrganizer
         internal string Library { get { return Status == "Moved" ? Destination : Current; } }
         internal List<Entry> Snapshot;
         internal string ScanReason;
+        internal string ScanNote;
         internal string ScanDestination;
         internal string ScanTargetPath;
         internal bool ScanHasDuplicateMergeConflict;
@@ -349,7 +362,8 @@ namespace AnimeOrganizer
             string folder = row.SourcePath;
             if (row.Show.StartsWith(TemporaryPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                Review(row, "Recovery folder from a previous operation. Inspect this folder before removing it.");
+                Review(row, "Recovery folder from a previous operation. Inspect this folder before removing it.",
+                    "Check the recovery folder.");
                 return;
             }
             try
@@ -404,7 +418,7 @@ namespace AnimeOrganizer
                 {
                     Review(row, string.Format(CultureInfo.CurrentCulture,
                         "Could not read the duration for {0:N0} of {1:N0} main episodes. First affected file: {2}",
-                        unreadableCount, row.Episodes, unreadableEpisode));
+                        unreadableCount, row.Episodes, unreadableEpisode), "Episode duration unavailable.");
                     return;
                 }
                 var counts = new[] { row.Gigas, row.High, row.Low };
@@ -413,7 +427,8 @@ namespace AnimeOrganizer
                 if (qualifying.Length == 0)
                 {
                     Review(row, row.Episodes == 0 ? "No main episode videos found. Labeled extras, specials, OVAs, and disc files are excluded."
-                        : "No tier contains at least half of the episodes.");
+                        : "No tier contains at least half of the episodes.",
+                        row.Episodes == 0 ? "No main episodes found." : "No tier reaches half.");
                     return;
                 }
                 if (qualifying.Any(index => Tiers[index] == row.Current))
@@ -423,11 +438,14 @@ namespace AnimeOrganizer
                     row.Destination = row.Current;
                     row.Detail = qualifying.Length > 1 ? "Two tiers qualify. The current tier wins the tie."
                         : "The current tier contains at least half of the episodes.";
+                    row.ScanNote = qualifying.Length > 1 ? row.Current + " wins the tie."
+                        : string.Format("Stays in {0} ({1}/{2}).", row.Current, counts[qualifying[0]], row.Episodes);
                     return;
                 }
                 if (qualifying.Length > 1)
                 {
-                    Review(row, "Two tiers qualify and neither is the current tier. The folder stays in place for review.");
+                    Review(row, "Two tiers qualify and neither is the current tier. The folder stays in place for review.",
+                        "Two tiers qualify. Review needed.");
                     return;
                 }
                 int target = qualifying[0];
@@ -443,6 +461,7 @@ namespace AnimeOrganizer
                 }
                 row.Status = "Move";
                 row.Detail = "The whole show folder will move, including extras, specials, and OVAs.";
+                row.ScanNote = string.Format("Meets {0} threshold ({1}/{2}).", row.Destination, counts[target], row.Episodes);
             }
             catch (Exception ex)
             {
@@ -451,10 +470,11 @@ namespace AnimeOrganizer
             }
         }
 
-        private static void Review(Row row, string detail)
+        private static void Review(Row row, string detail, string note = null)
         {
             row.Status = "Review";
             row.Detail = detail;
+            row.ScanNote = note;
         }
 
         internal static void QueueReviewMove(Row row, int tier, string[] roots, IEnumerable<Row> rows)
