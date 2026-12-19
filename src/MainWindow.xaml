@@ -274,6 +274,13 @@
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/>
     </Style>
+    <Style x:Key="PreviewTier" TargetType="TextBlock" BasedOn="{x:Static DataGridTextColumn.DefaultElementStyle}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding ChangesTier}" Value="True">
+          <Setter Property="FontWeight" Value="Bold"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
     <Style x:Key="TierName" TargetType="TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
@@ -642,13 +649,13 @@
                             </Style>
                           </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="{Binding Show}" ToolTip="{Binding Show}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Show}" FontWeight="Bold" ToolTip="{Binding Show}" TextTrimming="CharacterEllipsis"/>
                       </DockPanel>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Current" Width="75" MinWidth="75" Binding="{Binding Current}"/>
-                <DataGridTextColumn Header="Destination" Width="96" MinWidth="96" Binding="{Binding Destination}"/>
+                <DataGridTextColumn Header="Current" Width="75" MinWidth="75" Binding="{Binding Current}" ElementStyle="{StaticResource PreviewTier}"/>
+                <DataGridTextColumn Header="Destination" Width="96" MinWidth="96" Binding="{Binding Destination}" ElementStyle="{StaticResource PreviewTier}"/>
                 <DataGridTextColumn Header="Main episodes" Width="109" MinWidth="109" Binding="{Binding Episodes}"/>
                 <DataGridTextColumn Header="Gigas" Width="61" MinWidth="61" Binding="{Binding Gigas}"/>
                 <DataGridTextColumn Header="High" Width="59" MinWidth="59" Binding="{Binding High}"/>

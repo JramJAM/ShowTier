@@ -116,7 +116,22 @@ namespace AnimeOrganizer
         public bool HasDuplicateMergeConflict { get { return ScanHasDuplicateMergeConflict && !IsManualMove; } }
         public bool IsEmptyFolder { get; set; }
         public string Current { get; set; }
-        public string Destination { get; set; }
+        private string destination;
+        public string Destination
+        {
+            get { return destination; }
+            set
+            {
+                if (destination == value) return;
+                destination = value;
+                Notify("Destination");
+                Notify("ChangesTier");
+            }
+        }
+        public bool ChangesTier
+        {
+            get { return Status != "Review" && Current != Destination && Organizer.Tiers.Contains(Destination); }
+        }
         public string Status
         {
             get { return status; }
@@ -125,6 +140,7 @@ namespace AnimeOrganizer
                 if (status == value) return;
                 status = value;
                 Notify("Status");
+                Notify("ChangesTier");
                 Notify("CanSelect");
                 Notify("Decision");
                 Notify("Note");

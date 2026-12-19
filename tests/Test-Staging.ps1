@@ -22,6 +22,19 @@ function Add-Episode($root, $show, $file, $bytes) {
     $folder = [IO.Directory]::CreateDirectory((Join-Path $root $show))
     [IO.File]::WriteAllBytes((Join-Path $folder.FullName $file), [byte[]]::new($bytes))
 }
+function Assert-PreviewWeights($item, $tierWeight) {
+    $grid.ScrollIntoView($item)
+    $grid.UpdateLayout()
+    $presenter = ($grid.Columns | Where-Object Header -eq 'Show folder').GetCellContent($item)
+    # The template displays a separate accessibility label beside the show name.
+    $panel = [Windows.Media.VisualTreeHelper]::GetChild($presenter, 0)
+    $name = $panel.Children | Where-Object Text -eq $item.Show
+    Assert ($name -and $name.FontWeight -eq [Windows.FontWeights]::Bold) "Expected bold folder name for $($item.Status)."
+    foreach ($header in 'Current','Destination') {
+        $text = ($grid.Columns | Where-Object Header -eq $header).GetCellContent($item)
+        Assert ($text.Text -eq $item.$header -and $text.FontWeight -eq $tierWeight) "Expected $tierWeight $header for $($item.Status)."
+    }
+}
 function Invoke-WindowButton($name) {
     $button = $window.FindName($name)
     Assert ($button.IsVisible -and $button.IsEnabled) "Unavailable button: $name"
@@ -161,6 +174,19 @@ try {
     }
     Assert ($stageBox.IsEnabled -and $window.FindName('BrowseStaging').IsEnabled) 'Staging should unlock after scanning.'
     Assert ('Note' -in $grid.Columns.Header -and $tie.Note -and $duplicate.Note) 'Expected a Note column with review reasons.'
+    $keep = $rows | Where-Object Status -eq 'Keep'
+    $move = $rows | Where-Object Show -eq 'Library show'
+    Assert-PreviewWeights $keep ([Windows.FontWeights]::Normal)
+    Assert-PreviewWeights $move ([Windows.FontWeights]::Bold)
+    Assert-PreviewWeights $tie ([Windows.FontWeights]::Normal)
+    $static = [Reflection.BindingFlags]'NonPublic, Static'
+    $refresh = $controllerType.GetMethod('UpdateView',$instance)
+    $organizer.GetMethod('QueueReviewMove',$static).Invoke($null,@($tie.PSObject.BaseObject,1,$roots,$rows))
+    $refresh.Invoke($controller,$null)
+    Assert-PreviewWeights $tie ([Windows.FontWeights]::Bold)
+    $organizer.GetMethod('ClearReviewOverride',$static).Invoke($null,(, $tie.PSObject.BaseObject))
+    $refresh.Invoke($controller,$null)
+    Assert-PreviewWeights $tie ([Windows.FontWeights]::Normal)
     $search = $window.FindName('SearchBox')
     $filter = $window.FindName('FilterPicker')
     $search.Text = 'aRG'
@@ -173,6 +199,8 @@ try {
     Assert ($grid.Items.Count -eq 1 -and $grid.Items[0].Show -eq 'Medium') 'Changing the result filter should retain search.'
     Invoke-WindowButton 'ClearMoves'
     Assert ($true -notin $rows.SelectedForMove) 'Clear checks should include hidden moves.'
+    Assert-PreviewWeights $grid.Items[0] ([Windows.FontWeights]::Bold)
+    Write-Output 'Passed rendered folder and tier weights for kept, moving, unchecked, review, overridden and restored rows.'
     Invoke-WindowButton 'SelectMoves'
     Assert (@($rows | Where-Object { $_.SelectedForMove -ne $_.CanSelect }).Count -eq 0) 'Select all should check every eligible move, including hidden ones.'
     $stageBox.Clear()
