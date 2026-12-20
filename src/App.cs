@@ -181,20 +181,26 @@ namespace AnimeOrganizer
                 Grid body;
                 using (var stream = assembly.GetManifestResourceStream("ThemeGallery.xaml"))
                     body = (Grid)XamlReader.Load(stream);
-                var dialog = ReviewWindows.Dialog(Window, "Color themes", body, 680, 620);
+                var dialog = ReviewWindows.Dialog(Window, "Color themes", body, 1056, 860);
+                var screen = Forms.Screen.FromHandle(new WindowInteropHelper(Window).Handle).WorkingArea;
+                var scale = PresentationSource.FromVisual(Window).CompositionTarget.TransformFromDevice;
+                dialog.Width = Math.Min(1056, screen.Width * scale.M11 - 16);
+                dialog.Height = Math.Min(860, screen.Height * scale.M22 - 16);
+                dialog.MinWidth = Math.Min(420, dialog.Width);
+                dialog.MinHeight = Math.Min(370, dialog.Height);
                 var list = (ListBox)body.FindName("ThemeList");
                 var notice = (TextBlock)body.FindName("Notice");
-                list.SizeChanged += delegate { list.Tag = list.ActualWidth < 440 ? "Compact" : "Wide"; };
+                ThemePanel.Configure(list);
                 list.ItemsSource = themes;
                 list.SelectedItem = selected ?? (darkMode.HasValue ? null : themes[0]);
                 notice.Text = themes.Count == 1 ? "The theme collection is unavailable." :
-                    darkMode.HasValue ? "A manual light or dark mode is active." : "Windows contrast themes take priority.";
+                    darkMode.HasValue ? "A manual light or dark mode is active." : ((ColorTheme)list.SelectedItem).Name + " selected.";
                 list.SelectionChanged += delegate
                 {
                     var theme = list.SelectedItem as ColorTheme;
                     if (theme == null) return;
                     notice.Text = setMode(null, theme == themes[0] ? null : theme)
-                        ? "Windows contrast themes take priority." : "Could not save this choice for next time.";
+                        ? theme.Name + " selected." : "Could not save this choice for next time.";
                 };
                 dialog.Loaded += delegate
                 {

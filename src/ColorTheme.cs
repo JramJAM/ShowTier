@@ -37,6 +37,16 @@ namespace AnimeOrganizer
         public bool Dark { get { return Mode == "Dark"; } }
         private readonly Dictionary<object, Brush> resources = new Dictionary<object, Brush>();
 
+        // The gallery previews use the same mapped brushes as the running organizer.
+        public Brush this[string role]
+        {
+            get
+            {
+                Brush brush;
+                return resources.TryGetValue(role, out brush) ? brush : null;
+            }
+        }
+
         internal static List<ColorTheme> Load()
         {
             var choices = new List<ColorTheme> {

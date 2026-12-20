@@ -135,6 +135,7 @@ namespace AnimeOrganizer
             if (!contrast && selectedTheme != null) selectedTheme.Apply(resources);
             SetModeButton(resources, dark, contrast);
             resources["SwatchVisibility"] = contrast ? Visibility.Collapsed : Visibility.Visible;
+            resources["ContrastNoticeVisibility"] = contrast ? Visibility.Visible : Visibility.Collapsed;
             resources["AdvancedEffects"] = state.effects;
             resources["TextScale"] = state.scale;
             resources["ProgressMotion"] = state.motion;

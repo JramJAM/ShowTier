@@ -85,6 +85,62 @@ function AssertMode([bool]$dark) {
     Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
 }
 
+function InvokeGalleryKey([Windows.Input.Key]$name, [int]$expected) {
+    $source = [Windows.PresentationSource]::FromVisual($gallery)
+    $key = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice, $source, 0, $name)
+    $key.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
+    $list.RaiseEvent($key)
+    Pump
+    Assert ($key.Handled -and $list.SelectedIndex -eq $expected) "$name selects item $expected"
+}
+
+function CheckGalleryLayout {
+    $origin = [Windows.Point]::new(0,0)
+    $items = $list.ItemContainerGenerator
+    $gallery.Height = 640
+    foreach ($columns in 3,2,1) {
+        $gallery.Width = @(520,780,1056)[$columns - 1]
+        $list.SelectedIndex = 1
+        # Normalize text scale for these breakpoints. Selection restores Windows scaling.
+        $gallery.Content.LayoutTransform = [Windows.Media.Transform]::Identity
+        Pump
+        $defaultCard = $items.ContainerFromIndex(0)
+        $first = $items.ContainerFromIndex(1)
+        $last = $items.ContainerFromIndex($columns)
+        $next = $items.ContainerFromIndex($columns + 1)
+        $left = $first.TranslatePoint($origin, $list)
+        $right = $last.TranslatePoint($origin, $list)
+        $below = $next.TranslatePoint($origin, $list)
+        Assert ($defaultCard.ActualWidth -ge $list.ActualWidth - 48 -and
+            $defaultCard.TranslatePoint($origin,$list).Y -lt $left.Y) 'System Default spans a separate row'
+        Assert ([Math]::Abs($left.Y - $right.Y) -lt 2 -and
+            $right.X -ge $left.X + ($columns - 1) * $first.ActualWidth - 3 -and
+            [Math]::Abs($below.X - $left.X) -lt 2 -and $below.Y -gt $left.Y) "$columns columns"
+        $preview = $first.Template.FindName('Preview', $first)
+        $center = [Windows.Point]::new($preview.ActualWidth / 2, $preview.ActualHeight / 2)
+        Assert ($list.InputHitTest($preview.TranslatePoint($center,$list)) -eq
+            $first.Template.FindName('Card', $first)) 'clicking the artwork targets its card'
+        InvokeGalleryKey Down ($columns + 1)
+        InvokeGalleryKey Up 1
+        InvokeGalleryKey Home 0
+    }
+    $list.SelectedIndex = 1
+    InvokeGalleryKey Right 2
+    Assert ($first.Template.FindName('Check',$first).Visibility -ne 'Visible') 'previous check hidden'
+    InvokeGalleryKey End ($list.Items.Count - 1)
+    $end = $items.ContainerFromIndex($list.SelectedIndex)
+    Assert ($end.TranslatePoint($origin,$list).Y -lt $list.ActualHeight -and
+        $defaultCard.TranslatePoint($origin,$list).Y -lt 0) 'End scrolls to final theme'
+    foreach ($width in 1056,520) {
+        $gallery.Width = $width
+        Pump
+        $top = $end.TranslatePoint($origin,$list).Y
+        Assert ($top -ge -1 -and $top -lt $list.ActualHeight) 'selected theme remains visible after reflow'
+    }
+    InvokeGalleryKey Home 0
+    Assert ($defaultCard.TranslatePoint($origin,$list).Y -ge -1) 'Home restores top of list'
+}
+
 function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
     $result = @{ Error = $null; Opened = $false }
     [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
@@ -118,8 +174,15 @@ function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
                 return
             }
             Assert ($list.SelectedIndex -eq 0) 'initial selection'
+            CheckGalleryLayout
             for ($i = 0; $i -lt $catalog.themes.Count; $i++) {
                 $entry = $catalog.themes[$i]
+                $card = $list.ItemContainerGenerator.ContainerFromIndex($i + 1)
+                $preview = $card.Template.FindName('Preview', $card)
+                Assert ($preview.IsVisible -and $preview.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) "unselected preview $i"
+                Assert ([Windows.Automation.AutomationProperties]::GetName($card).Contains($entry.name)) "accessible theme name $i"
+                Assert ([Windows.Automation.AutomationProperties]::GetItemStatus($card) -eq $entry.appearance) "accessible mode $i"
+                Assert ($card.Template.FindName('Mode', $card).Text -eq $entry.appearance) "appearance badge $i"
                 $list.SelectedIndex = $i + 1
                 $item = $list.SelectedItem
                 $list.ScrollIntoView($item)
@@ -127,7 +190,7 @@ function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
                 AssertMode ($entry.appearance -eq 'dark')
                 Assert ($button.IsEnabled) 'mode button available with custom theme'
                 Assert ($item.Id -ceq $entry.id -and $item.Name -ceq $entry.name) "theme order $i"
-                $card = $list.ItemContainerGenerator.ContainerFromIndex($i + 1)
+                Assert ($preview.Background.Color -eq $main.Background.Color) "selected preview $i"
                 Assert ($card.Template.FindName('Check', $card).Visibility -eq 'Visible') "selected indicator $i"
                 Assert ($card.Template.FindName('Colors', $card).Items.Count -eq 5) 'five visible swatches'
                 for ($j=0; $j -lt 5; $j++) {
@@ -142,7 +205,7 @@ function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
                 [Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,$true,1.5,$false,$false))
             $gallery.UpdateLayout()
             Assert ($gallery.Content.LayoutTransform.ScaleX -eq 1.5) 'gallery scaling'
-            Assert ($list.Tag -eq 'Compact') 'swatches move below the name at larger text sizes'
+            Assert (!$preview.IsVisible -and !$card.Template.FindName('Colors', $card).IsVisible) 'contrast hides previews and swatches'
             Assert ($gallery.Background.Color -eq [Windows.SystemColors]::WindowColor -and $button.IsEnabled) 'high contrast overrides custom theme without disabling the button'
             Assert ($gallery.FindResource('SwatchVisibility') -eq 'Collapsed') 'contrast suppresses custom colors'
             $theme.GetMethod('ReadWindows',$instanceFlags).Invoke($appearance,$null)
@@ -310,6 +373,7 @@ try {
         AssertMode $dark
         CheckRestart 'Windows'
         CheckGallery $false
+        Write-Output 'Passed theme previews, selection, responsive layout, scrolling, keyboard and contrast checks'
         CheckRestart 'Custom'
         CheckGallery $true
         CheckRestart 'Windows'
