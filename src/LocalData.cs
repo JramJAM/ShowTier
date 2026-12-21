@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 using System;
 using System.IO;
 using System.Runtime.Serialization.Json;

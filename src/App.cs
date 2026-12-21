@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -21,6 +24,8 @@ using Forms = System.Windows.Forms;
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("JAM ShowTier")]
 [assembly: AssemblyProduct("JAM ShowTier")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 JAM ShowTier contributors")]
+[assembly: AssemblyMetadata("SPDX-License-Identifier", "LicenseRef-MIT-Commons-Clause-1.0")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 

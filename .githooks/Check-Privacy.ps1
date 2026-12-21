@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 param(
     [Parameter(Mandatory)][ValidateSet('Commit', 'Message', 'Push', 'Source', 'Package')][string]$Action,
     [string]$MessageFile,
@@ -115,7 +118,7 @@ function Assert-BuildFile([string]$Path, [byte[]]$Bytes) {
 }
 
 function Test-BuildInputs {
-    $inputs = @('README.md', 'tools/Build.ps1', 'src/MainWindow.xaml', 'src/ThemeGallery.xaml',
+    $inputs = @('LICENSE', 'README.md', 'tools/Build.ps1', 'src/MainWindow.xaml', 'src/ThemeGallery.xaml',
         'src/ThemeManager.xaml', 'assets/MediaInfo.dll', 'assets/MediaInfo.License.html',
         'docs/screenshots/organizer.png', 'docs/screenshots/color-themes.png')
     foreach ($item in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'src') -Filter '*.cs' -File -Force) {

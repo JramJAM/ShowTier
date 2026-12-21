@@ -37,7 +37,7 @@ After reviewing the Windows hooks, use `git config --local core.hooksPath .githo
 
 Windows reads local settings, Move History and the episode cache under the original application data folder in memory. Checks cover saved presets and folders, staging paths, move details, copied values and common serialized forms. A missing profile limits what the scanner can recognize. If a file is unreadable, preserve it and investigate privately. Never copy personal data into a test or another checkout. Review common words, transformed text and data known only on other devices yourself.
 
-The ZIP build scans the source inputs and finished archive. It requires the expected six files, exact support file contents and reviewed images. Use only screenshots captured with disposable data. Check each image visually and inspect its metadata before registering its path and Git blob ID in both scanners. Keep previous approvals for history checks.
+The ZIP build scans the source inputs and finished archive. It requires the expected seven files, exact support file contents and reviewed images. Use only screenshots captured with disposable data. Check each image visually and inspect its metadata before registering its path and Git blob ID in both scanners. Keep previous approvals for history checks.
 
 Before uploading a release, set `$zip` and `$notes` to the final archive and the local UTF-8 release notes file. Run this from the reviewed checkout.
 
@@ -93,3 +93,12 @@ test where practical. Review `git diff --check` and the staged files. Keep
 presets, media paths, profiles, logs, generated apps and archives out of Git.
 Use your own identity. The owner sync procedure in [AGENTS.md](AGENTS.md)
 is for the maintainer's checkout.
+
+## Corresponding source
+
+Build each release from the clean commit targeted by its date tag. Include both links below beside the binary in the release notes, replacing `YYYYMMDD` with the tag. GitHub generates the first archive from that tag, including the build scripts.
+
+- [JAM ShowTier source](https://github.com/JramJAM/ShowTier/archive/refs/tags/YYYYMMDD.zip)
+- [MediaInfoLib 26.10 source, dependencies and build projects](https://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z)
+
+Check both downloads against the release inputs. The 26.10 source archive has SHA-256 `4af638ec0da9a81736a0ff02294f55edd91acf385cb4e3f8a0dd0b2f2d88fbed`. Retain matching source for as long as you distribute binaries. If an upstream download disappears, provide a verified copy and update the links and checks before distributing again. When replacing a same-day release, preserve access to the earlier source by its full commit ID.

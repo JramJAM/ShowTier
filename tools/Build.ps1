@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Run in a fresh Windows PowerShell process. Package only the files built here.
 param(
     [switch]$Package,
@@ -102,6 +105,7 @@ try {
         '8AA4687977E8624DC78504D83C51BEC9FC6CA6A1DF01444FB51D0B61F4C8B29C') {
         throw 'Unexpected MediaInfo library. Restore the reviewed dependency.'
     }
+    Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $support
     Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $support
     $images = Join-Path $support 'docs\screenshots'
     [void][IO.Directory]::CreateDirectory($images)

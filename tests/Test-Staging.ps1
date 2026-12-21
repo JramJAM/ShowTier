@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Run in Windows PowerShell -STA after building the organizer.
 param([string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\ShowTier'))
 $ErrorActionPreference = 'Stop'

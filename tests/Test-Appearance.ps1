@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Run in 64-bit Windows PowerShell (-STA) after building the executable.
 param([string]$VerifySavedMode, [string]$AppearancePath, [string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\ShowTier'))
 $ErrorActionPreference = 'Stop'

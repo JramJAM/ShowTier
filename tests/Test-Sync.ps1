@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Test two Windows checkouts against a disposable local Git repository.
 $ErrorActionPreference = 'Stop'
 if ($env:GIT_DIR -or $env:GIT_WORK_TREE -or $env:GIT_INDEX_FILE) {

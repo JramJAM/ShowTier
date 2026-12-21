@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Used before fetching and again inside Git's pre-push hook. Never echo a URL
 # or raw CLI error, since a misconfigured remote may contain credentials.
 function Assert-PrivateOrigin {

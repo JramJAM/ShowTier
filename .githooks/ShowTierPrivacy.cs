@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 // Loaded by the Windows Git and package checks. Data stays in this process.
 using System;
 using System.Collections.Generic;

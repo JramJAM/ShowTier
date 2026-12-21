@@ -1,2 +1,5 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 exec powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File .githooks/Check-Privacy.ps1 Message "$1"

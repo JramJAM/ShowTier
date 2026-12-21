@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Run Start before edits and Finish only after reviewing and validating the commits.
 # Never stage files, create commits, stash work, merge divergent history or force-push.
 param([Parameter(Mandatory)][ValidateSet('Start', 'Finish')][string]$Phase)

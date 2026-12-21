@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Exercise the compiled WPF entry point in a fresh STA process with an isolated profile.
 param([string]$ExtractedApp)
 $ErrorActionPreference = 'Stop'
@@ -39,12 +42,16 @@ function Test-ReleaseGuard {
     $checker = Join-Path $root 'tools\Test-ReleasePrivacy.ps1'
     $notes = Join-Path $work 'Release notes.md'
     [IO.File]::WriteAllText($notes, 'Safe sample notes')
+    Assert-PrivacyBlock 'missing source links' $checker @('-PackagePath', $zip.FullName, '-MessageFile', $notes)
+    $tag = $zip.BaseName.Split('-')[-1]
+    $links = "https://github.com/JramJAM/ShowTier/archive/refs/tags/$tag.zip`nhttps://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z"
+    [IO.File]::WriteAllText($notes, $links)
     $checked = & $checker -PackagePath $zip.FullName -MessageFile $notes
     if ($checked -notlike "*$hash") { throw 'Release checker did not verify this archive.' }
-    [IO.File]::WriteAllText($notes, "Unsafe sample $location")
+    [IO.File]::WriteAllText($notes, "$links`nUnsafe sample $location")
     Assert-PrivacyBlock 'notes containing a library' $checker @('-PackagePath', $zip.FullName, '-MessageFile', $notes)
 
-    [IO.File]::WriteAllText($notes, "Notes mentioning $show")
+    [IO.File]::WriteAllText($notes, "$links`nNotes mentioning $show")
     Assert-PrivacyBlock 'notes containing a history-only title' $checker @('-PackagePath', $zip.FullName, '-MessageFile', $notes)
 
     # Each negative case starts with a clean copy of the verified archive.
@@ -53,7 +60,7 @@ function Test-ReleaseGuard {
     [IO.File]::Copy($zip.FullName, $copy)
     [IO.File]::AppendAllText($copy, $label)
     Assert-PrivacyBlock 'trailing private data' $checker @('-PackagePath', $copy)
-    foreach ($case in 'extra file','duplicate','wrong case','missing file','changed manual','private executable','changed screenshot') {
+    foreach ($case in 'extra file','duplicate','wrong case','missing file','changed manual','changed license','private executable','changed screenshot') {
         [IO.File]::Copy($zip.FullName, $copy, $true)
         $archive = [IO.Compression.ZipFile]::Open($copy, 'Update')
         try {
@@ -69,6 +76,7 @@ function Test-ReleaseGuard {
                 default {
                     $entry = switch ($case) {
                         'changed manual' { $manual }
+                        'changed license' { $archive.GetEntry('ShowTier/app/LICENSE') }
                         'changed screenshot' { $archive.GetEntry('ShowTier/app/docs/screenshots/organizer.png') }
                         'private executable' { $archive.GetEntry('ShowTier/JAM ShowTier.exe') }
                     }
@@ -135,7 +143,7 @@ try {
     $outside = Join-Path $work "Moved $([char]0x3A9) folder"
     [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $outside)
     $folder = Join-Path $outside $portableFolder
-    $expected = @("$product.exe",'app\README.md','app\MediaInfo.dll','app\MediaInfo.License.html')
+    $expected = @("$product.exe",'app\README.md','app\LICENSE','app\MediaInfo.dll','app\MediaInfo.License.html')
     $screens = @('docs/screenshots/organizer.png','docs/screenshots/color-themes.png')
     $manual = Get-Content -Raw -LiteralPath (Join-Path $folder 'app\README.md')
     foreach ($image in $screens) {
@@ -145,7 +153,7 @@ try {
     $manifest = Get-ChildItem -LiteralPath $outside -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($outside.Length+1) }
     if (Compare-Object ($expected | ForEach-Object { "$portableFolder\$_" }) $manifest -CaseSensitive) { throw 'Unexpected portable files.' }
     foreach ($file in $expected[1..($expected.Count-1)]) {
-        $source = if ($file -eq 'app\README.md') { 'README.md' } elseif ($file.StartsWith('app\docs\')) { $file.Substring('app\'.Length) } else { Join-Path 'assets' (Split-Path $file -Leaf) }
+        $source = if ($file -in 'app\README.md','app\LICENSE') { Split-Path $file -Leaf } elseif ($file.StartsWith('app\docs\')) { $file.Substring('app\'.Length) } else { Join-Path 'assets' (Split-Path $file -Leaf) }
         if ((Get-FileHash -LiteralPath (Join-Path $root $source)).Hash -ne
             (Get-FileHash -LiteralPath (Join-Path $folder $file)).Hash) { throw "Unexpected $file." }
     }

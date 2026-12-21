@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
 # Recheck the exact Windows archive and, optionally, the notes intended for GitHub.
 [CmdletBinding()]
 param(
@@ -16,6 +19,11 @@ try {
     if ($PSBoundParameters.ContainsKey('MessageFile')) {
         $notes = Get-Item -LiteralPath $MessageFile -Force
         if ($notes.PSIsContainer) { throw 'Missing notes file.' }
+        $body = [IO.File]::ReadAllText($notes.FullName)
+        if ([IO.Path]::GetFileName($zip) -cnotmatch '^JAM ShowTier-([0-9]{8})\.zip$') { throw 'Unknown release tag.' }
+        $source = "https://github.com/JramJAM/ShowTier/archive/refs/tags/$($Matches[1]).zip"
+        $library = 'https://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z'
+        if (!$body.Contains($source) -or !$body.Contains($library)) { throw 'Missing corresponding source links.' }
         $options += @('-MessageFile', $notes.FullName)
     }
 
@@ -24,6 +32,7 @@ try {
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     $expected = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     $expected.Add('ShowTier/JAM ShowTier.exe', '')
+    $expected.Add('ShowTier/app/LICENSE', 'LICENSE')
     $expected.Add('ShowTier/app/README.md', 'README.md')
     $expected.Add('ShowTier/app/MediaInfo.dll', 'assets/MediaInfo.dll')
     $expected.Add('ShowTier/app/MediaInfo.License.html', 'assets/MediaInfo.License.html')

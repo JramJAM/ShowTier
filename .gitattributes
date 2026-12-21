@@ -1,5 +1,6 @@
 # Preserve the project's existing line endings on checkout.
 * text=auto
+LICENSE text eol=lf
 *.cs text eol=lf
 *.ps1 text eol=lf
 *.xaml text eol=lf
