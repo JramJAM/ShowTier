@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -12,22 +12,13 @@ namespace AnimeOrganizer
 {
     internal sealed class ColorTheme
     {
-        private sealed class Collection
-        {
-            public int schemaVersion { get; set; }
-            public Entry[] themes { get; set; }
-        }
+        private const int MaxBytes = 16 * 1024 * 1024;
+        private Dictionary<string, object> definition;
 
-        private sealed class Entry
-        {
-            public int schemaVersion { get; set; }
-            public string id { get; set; }
-            public string name { get; set; }
-            public string appearance { get; set; }
-            public string description { get; set; }
-            public Dictionary<string, string> swatches { get; set; }
-            public Dictionary<string, string> roles { get; set; }
-        }
+        internal static readonly ColorTheme SystemDefault = new ColorTheme {
+            Id = "system:default", Name = "System Default",
+            Description = "Follow Windows colors and appearance.", Mode = "Automatic"
+        };
 
         public string Id { get; private set; }
         public string Name { get; private set; }
@@ -47,65 +38,81 @@ namespace AnimeOrganizer
             }
         }
 
-        internal static List<ColorTheme> Load()
+        private static JavaScriptSerializer Serializer()
         {
-            var choices = new List<ColorTheme> {
-                new ColorTheme { Id = "system:default", Name = "System Default",
-                    Description = "Follow Windows colors and appearance.", Mode = "Automatic" }
-            };
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("modern-color-schemes.json"))
+            return new JavaScriptSerializer { MaxJsonLength = MaxBytes, RecursionLimit = 32 };
+        }
+
+        internal static ColorTheme[] Read(string path)
+        {
+            using (var stream = File.OpenRead(path))
             {
-                if (stream == null) return choices;
-                using (var reader = new StreamReader(stream))
-                    choices.AddRange(Parse(reader.ReadToEnd()));
+                if (stream.Length > MaxBytes) throw new InvalidDataException("Choose a theme file up to 16 MB.");
+                using (var reader = new StreamReader(stream, new UTF8Encoding(false, true)))
+                    return Parse(reader.ReadToEnd());
             }
-            return choices;
+        }
+
+        internal static void Save(string path, IList<ColorTheme> themes)
+        {
+            var collection = new { schemaVersion = 2, collectionVersion = "2.0.0",
+                themes = themes.Select(theme => theme.definition).ToArray() };
+            var bytes = Encoding.UTF8.GetBytes(Serializer().Serialize(collection));
+            if (bytes.Length > MaxBytes) throw new InvalidDataException("Reduce the collection to 16 MB or less.");
+            LocalData.WriteAtomic(path, stream => stream.Write(bytes, 0, bytes.Length));
         }
 
         internal static ColorTheme[] Parse(string json)
         {
             try
             {
-                var catalog = new JavaScriptSerializer().Deserialize<Collection>(json);
-                if (catalog == null || catalog.schemaVersion != 2 || catalog.themes == null)
-                    return new ColorTheme[0];
-                var ids = new HashSet<string>(StringComparer.Ordinal);
+                var root = Serializer().DeserializeObject(json) as Dictionary<string, object>;
+                if (root == null || !Equals(root["schemaVersion"], 2)) throw new FormatException();
+                var entries = root.ContainsKey("themes") ? (object[])root["themes"] : new object[] { root };
+                if (entries == null) throw new FormatException();
+                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { SystemDefault.Id };
                 var choices = new List<ColorTheme>();
-                foreach (var entry in catalog.themes)
+                foreach (var item in entries)
                 {
-                    if (entry == null || entry.schemaVersion != 2 || String.IsNullOrWhiteSpace(entry.name) ||
-                        !Regex.IsMatch(entry.id ?? "", @"\A[a-z0-9][a-z0-9-]*\z") || !ids.Add(entry.id) ||
-                        (entry.appearance != "light" && entry.appearance != "dark") ||
-                        entry.swatches == null || entry.roles == null) return new ColorTheme[0];
-                    var theme = new ColorTheme { Id = entry.id, Name = entry.name, Description = entry.description,
-                        Mode = entry.appearance == "dark" ? "Dark" : "Light" };
-                    theme.Map(entry);
+                    var entry = item as Dictionary<string, object>;
+                    if (entry == null || !Equals(entry["schemaVersion"], 2)) throw new FormatException();
+                    var id = (string)entry["id"];
+                    var name = (string)entry["name"];
+                    var mode = (string)entry["appearance"];
+                    if (String.IsNullOrWhiteSpace(id) || id.Trim() != id || !ids.Add(id) ||
+                        String.IsNullOrWhiteSpace(name) || (mode != "light" && mode != "dark"))
+                        throw new FormatException();
+                    var theme = new ColorTheme { Id = id, Name = name, definition = entry,
+                        Description = entry.ContainsKey("description") ? (string)entry["description"] : "",
+                        Mode = mode == "dark" ? "Dark" : "Light" };
+                    theme.Map(entry["swatches"] as Dictionary<string, object>, entry["roles"] as Dictionary<string, object>);
                     choices.Add(theme);
                 }
                 return choices.ToArray();
             }
-            catch (ArgumentException) { }
-            catch (InvalidOperationException) { }
-            catch (FormatException) { }
-            catch (KeyNotFoundException) { }
-            catch (OverflowException) { }
-            return new ColorTheme[0];
+            catch (Exception ex)
+            {
+                if (!(ex is ArgumentException || ex is InvalidOperationException || ex is FormatException ||
+                    ex is KeyNotFoundException || ex is OverflowException || ex is InvalidCastException)) throw;
+                throw new InvalidDataException("Choose a schema 2 JSON theme or collection with unique IDs, five swatches and valid color roles.", ex);
+            }
         }
 
-        private void Map(Entry entry)
+        private void Map(Dictionary<string, object> swatches, Dictionary<string, object> roles)
         {
+            if (swatches == null || roles == null) throw new FormatException();
             var palette = new Dictionary<string, Brush>();
             for (int i = 1; i <= 5; i++)
             {
                 string key = "s" + i;
-                string hex = entry.swatches[key];
+                string hex = (string)swatches[key];
                 if (!Regex.IsMatch(hex ?? "", @"\A#[0-9a-fA-F]{6}\z")) throw new FormatException();
                 var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
                 brush.Freeze();
                 palette.Add(key, brush);
             }
             Swatches = Enumerable.Range(1, 5).Select(i => palette["s" + i]).ToArray();
-            Func<string, Brush> role = key => palette[entry.roles[key]];
+            Func<string, Brush> role = key => palette[(string)roles[key]];
             resources["WindowSurface"] = resources[SystemColors.WindowBrushKey] = role("appBackground");
             resources["Surface"] = resources["StatusNeutral"] = role("surface");
             resources["AlternateRow"] = resources[SystemColors.ScrollBarBrushKey] = role("alternateSurface");

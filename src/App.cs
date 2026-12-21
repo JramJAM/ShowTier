@@ -59,6 +59,7 @@ namespace AnimeOrganizer
     {
         public readonly Window Window;
         private readonly SystemAppearance appearance;
+        internal Func<Window, string[]> PickThemeFiles = ThemeManager.ChooseFiles;
         private readonly ComboBox presetPicker;
         private readonly ComboBox modePicker;
         private readonly ComboBox parallelPicker;
@@ -102,7 +103,19 @@ namespace AnimeOrganizer
             using (var stream = assembly.GetManifestResourceStream("MainWindow.xaml"))
                 Window = (Window)XamlReader.Load(stream);
             string startup = "Ready";
-            var themes = ColorTheme.Load();
+            string themePath = Path.Combine(Path.GetDirectoryName(appearancePath), "themes.local.json");
+            var themes = new List<ColorTheme> { ColorTheme.SystemDefault };
+            string themeError = null;
+            try
+            {
+                if (File.Exists(themePath)) themes.AddRange(ColorTheme.Read(themePath));
+            }
+            catch (Exception)
+            {
+                startup = "Saved themes could not be loaded. Choose Add/remove themes in Color themes for help.";
+                themeError = "ShowTier could not read the saved themes. Repair or rename this file and reopen ShowTier to try again."
+                    + Environment.NewLine + themePath;
+            }
             ColorTheme selected = null;
             bool? darkMode = null;
             try
@@ -114,7 +127,7 @@ namespace AnimeOrganizer
                     if (saved is bool) darkMode = (bool)saved;
                     else if (Equals(saved, "system:dark")) darkMode = true;
                     else if (Equals(saved, "system:light")) darkMode = false;
-                    else selected = themes.FirstOrDefault(t => Equals(saved, "custom:" + t.Id));
+                    else selected = themes.Skip(1).FirstOrDefault(t => Equals(saved, "custom:" + t.Id));
                 }
             }
             catch (Exception ex)
@@ -184,23 +197,70 @@ namespace AnimeOrganizer
                 var dialog = ReviewWindows.Dialog(Window, "Color themes", body, 1056, 860);
                 var screen = Forms.Screen.FromHandle(new WindowInteropHelper(Window).Handle).WorkingArea;
                 var scale = PresentationSource.FromVisual(Window).CompositionTarget.TransformFromDevice;
-                dialog.Width = Math.Min(1056, screen.Width * scale.M11 - 16);
-                dialog.Height = Math.Min(860, screen.Height * scale.M22 - 16);
-                dialog.MinWidth = Math.Min(420, dialog.Width);
-                dialog.MinHeight = Math.Min(370, dialog.Height);
+                double maxWidth = Math.Min(1056, screen.Width * scale.M11 - 16);
+                double maxHeight = Math.Min(860, screen.Height * scale.M22 - 16);
+                dialog.MinWidth = Math.Min(420, maxWidth);
+                dialog.MinHeight = Math.Min(250, maxHeight);
+                Action sizeGallery = delegate
+                {
+                    double textScale = (double)Window.FindResource("TextScale");
+                    dialog.Width = themes.Count == 1 ? Math.Min(660 * textScale, maxWidth) : maxWidth;
+                    dialog.Height = themes.Count == 1 ? Math.Min(260 * textScale, maxHeight) : maxHeight;
+                    if (!dialog.IsVisible) return;
+                    dialog.Left = screen.Left * scale.M11 + (screen.Width * scale.M11 - dialog.Width) / 2;
+                    dialog.Top = screen.Top * scale.M22 + (screen.Height * scale.M22 - dialog.Height) / 2;
+                };
+                sizeGallery();
+                var footer = (DockPanel)body.FindName("GalleryFooter");
+                var actionsPanel = (WrapPanel)body.FindName("GalleryActions");
+                footer.SizeChanged += delegate
+                {
+                    DockPanel.SetDock(actionsPanel, footer.ActualWidth < 470 ? Dock.Bottom : Dock.Right);
+                };
                 var list = (ListBox)body.FindName("ThemeList");
                 var notice = (TextBlock)body.FindName("Notice");
                 ThemePanel.Configure(list);
-                list.ItemsSource = themes;
-                list.SelectedItem = selected ?? (darkMode.HasValue ? null : themes[0]);
-                notice.Text = themes.Count == 1 ? "The theme collection is unavailable." :
-                    darkMode.HasValue ? "A manual light or dark mode is active." : ((ColorTheme)list.SelectedItem).Name + " selected.";
+                var hint = (TextBlock)body.FindName("GalleryHint");
+                var manage = (Button)body.FindName("ManageThemesButton");
+                bool refreshing = false;
+                Action refresh = delegate
+                {
+                    refreshing = true;
+                    list.ItemsSource = themes;
+                    list.SelectedItem = selected ?? (darkMode.HasValue ? null : ColorTheme.SystemDefault);
+                    hint.Text = themeError != null ? "Saved themes could not be read. Choose Add/remove themes for help." : themes.Count == 1
+                        ? "Use Add/remove themes to import a JSON theme or collection."
+                        : "Choose a theme to apply it immediately.";
+                    notice.Text = darkMode.HasValue ? "A manual light or dark mode is active." :
+                        ((ColorTheme)list.SelectedItem).Name + " selected.";
+                    refreshing = false;
+                };
+                refresh();
                 list.SelectionChanged += delegate
                 {
                     var theme = list.SelectedItem as ColorTheme;
-                    if (theme == null) return;
-                    notice.Text = setMode(null, theme == themes[0] ? null : theme)
+                    if (refreshing || theme == null) return;
+                    notice.Text = setMode(null, theme == ColorTheme.SystemDefault ? null : theme)
                         ? theme.Name + " selected." : "Could not save this choice for next time.";
+                };
+                manage.Click += delegate
+                {
+                    if (themeError != null)
+                    {
+                        ReviewWindows.Prompt(dialog, themeError, "Saved themes");
+                        return;
+                    }
+                    var updated = new ThemeManager(dialog, themes, selected, themePath, PickThemeFiles).Show();
+                    if (updated == themes) return;
+                    bool resize = (themes.Count == 1) != (updated.Count == 1);
+                    themes = updated;
+                    if (resize && dialog.WindowState == WindowState.Normal) sizeGallery();
+                    var current = selected == null ? null : themes.Skip(1).FirstOrDefault(t => t.Id == selected.Id);
+                    bool saved = current == selected || setMode(null, current);
+                    refresh();
+                    if (!saved) notice.Text = "Could not save this choice for next time.";
+                    if (list.SelectedItem != null) list.ScrollIntoView(list.SelectedItem);
+                    manage.Focus();
                 };
                 dialog.Loaded += delegate
                 {

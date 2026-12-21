@@ -14,13 +14,18 @@ namespace AnimeOrganizer
 
         public static void Write<T>(string path, T data)
         {
+            WriteAtomic(path, stream => new DataContractJsonSerializer(typeof(T)).WriteObject(stream, data));
+        }
+
+        internal static void WriteAtomic(string path, Action<Stream> write)
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 using (var stream = File.Create(temporary))
                 {
-                    new DataContractJsonSerializer(typeof(T)).WriteObject(stream, data);
+                    write(stream);
                     stream.Flush(true);
                 }
                 if (File.Exists(path)) File.Replace(temporary, path, null);

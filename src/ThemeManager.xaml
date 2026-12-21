@@ -1,0 +1,80 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Name="ThemeManager" Margin="22,18">
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <StackPanel>
+    <TextBlock Text="Your themes" FontSize="23" FontWeight="Bold"/>
+    <TextBlock Text="Add JSON files or select themes to remove. Your original files stay unchanged."
+               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+  </StackPanel>
+  <WrapPanel Grid.Row="1" Margin="0,10,0,14">
+    <Button x:Name="AddThemes" Content="_Add from JSON…" Margin="0,4,10,0"/>
+    <Button x:Name="RemoveThemes" Content="_Remove selected" Margin="0,4,0,0" IsEnabled="False"/>
+  </WrapPanel>
+  <Grid Grid.Row="2" MinHeight="104">
+    <ListBox x:Name="CustomThemes" SelectionMode="Multiple" TextSearch.TextPath="Name"
+             AutomationProperties.Name="Themes to remove" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+             BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource Surface}" Padding="3">
+      <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+          <Setter Property="AutomationProperties.ItemStatus" Value="{Binding Mode}"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="Row" CornerRadius="5" BorderThickness="2" BorderBrush="Transparent"
+                        Background="Transparent" Padding="10,7" Margin="0,1">
+                  <DockPanel>
+                    <CheckBox IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+                              IsHitTestVisible="False" Focusable="False" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Swatches}" Focusable="False"
+                                  Visibility="{DynamicResource SwatchVisibility}" Margin="10,0,0,0" VerticalAlignment="Center">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Background="{Binding}" Width="20" Height="20" Margin="1" CornerRadius="4"
+                                  BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" FontWeight="SemiBold"
+                                 TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                      <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                 ToolTip="{Binding Id}"><Run Text="{Binding Mode, Mode=OneWay}"/> · <Run Text="{Binding Id, Mode=OneWay}"/></TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AlternateRow}"/>
+                  </Trigger>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource SelectedBorder}"/>
+                  </Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </ListBox.ItemContainerStyle>
+    </ListBox>
+    <TextBlock x:Name="EmptyList" Text="No custom themes yet" Foreground="{DynamicResource Muted}"
+               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+  </Grid>
+  <TextBlock x:Name="Changes" Grid.Row="3" TextWrapping="Wrap" Margin="0,12,0,8" Foreground="{DynamicResource Muted}"/>
+  <WrapPanel Grid.Row="4" HorizontalAlignment="Right">
+    <Button x:Name="CancelChanges" Content="_Cancel" MinWidth="86" IsCancel="True" Margin="0,4,10,0"/>
+    <Button x:Name="SaveChanges" Content="_Save changes" Style="{DynamicResource Primary}" Margin="0,4,0,0" IsEnabled="False"/>
+  </WrapPanel>
+</Grid>

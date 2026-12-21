@@ -74,7 +74,7 @@ public static class OrganizerIconHandle {
         $arguments = @('/nologo', '/target:winexe', '/optimize+', '/platform:x64', "/out:$output", "/win32icon:$iconPath",
             "/resource:$iconPath,Organizer.ico", "/resource:$src\MainWindow.xaml,MainWindow.xaml",
             "/resource:$src\ThemeGallery.xaml,ThemeGallery.xaml",
-            "/resource:$root\assets\modern-color-schemes.json,modern-color-schemes.json")
+            "/resource:$src\ThemeManager.xaml,ThemeManager.xaml")
         $arguments += $references | ForEach-Object { "/reference:$_" }
         $arguments += Get-ChildItem -LiteralPath $src -Filter '*.cs' | ForEach-Object FullName
         & (Join-Path $framework 'csc.exe') @arguments

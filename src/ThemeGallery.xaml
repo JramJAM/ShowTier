@@ -84,7 +84,7 @@
   </Grid.RowDefinitions>
   <WrapPanel Margin="7,0,7,9">
     <TextBlock FontSize="23" FontWeight="Bold" Text="Color themes" Margin="0,0,15,0"/>
-    <TextBlock Text="Choose a theme to apply it immediately." VerticalAlignment="Center"
+    <TextBlock x:Name="GalleryHint" Text="Choose a theme to apply it immediately." VerticalAlignment="Center"
                Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
   </WrapPanel>
   <ListBox x:Name="ThemeList" Grid.Row="1" BorderThickness="0" Background="Transparent" Padding="0"
@@ -171,11 +171,15 @@
       </Style>
     </ListBox.ItemContainerStyle>
   </ListBox>
-  <DockPanel Grid.Row="2" Margin="7,10,10,0">
-    <Button x:Name="DoneButton" Content="_Done" DockPanel.Dock="Right" MinWidth="86" MinHeight="36"
-            Style="{DynamicResource Primary}" IsCancel="True" Margin="12,0,0,0"/>
-    <StackPanel VerticalAlignment="Center">
-      <TextBlock x:Name="Notice" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+  <DockPanel x:Name="GalleryFooter" Grid.Row="2" Margin="7,10,10,0">
+    <WrapPanel x:Name="GalleryActions" DockPanel.Dock="Right" HorizontalAlignment="Right">
+      <Button x:Name="ManageThemesButton" Content="_Add/remove themes" MinHeight="36"
+              AutomationProperties.Name="Add/remove themes" Margin="0,3,10,0"/>
+      <Button x:Name="DoneButton" Content="_Done" MinWidth="86" MinHeight="36"
+              Style="{DynamicResource Primary}" IsCancel="True" Margin="0,3,0,0"/>
+    </WrapPanel>
+    <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+      <TextBlock x:Name="Notice" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}"/>
       <TextBlock Text="Windows contrast themes take priority." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
                  Visibility="{DynamicResource ContrastNoticeVisibility}"/>
     </StackPanel>

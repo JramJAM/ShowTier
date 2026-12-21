@@ -7,7 +7,7 @@ or personal profile is needed. Run commands from the checkout root.
 
 ## Build and run
 
-Edit C# and WPF XAML in `src/`. The compiler embeds the window, theme picker, theme collection and icon.
+Edit C# and WPF XAML in `src/`. The compiler embeds the window, theme picker, theme manager and icon.
 Keep the reviewed x64 MediaInfo library and license in `assets/`.
 
 ```powershell
@@ -58,11 +58,17 @@ Choosing the mode Windows currently uses restores automatic updates.
 The other choice is saved as an app-only override.
 In a contrast theme the button restores System Default and keeps contrast colors.
 
-The appearance service maps roles from `assets/modern-color-schemes.json`
-to live WPF resources. Maintain the catalog independently in this repository.
-Only change it on explicit request. Review the JSON and `tests/catalog.sha256`
-together. The approval file is used only by tests. Run the Appearance and
-Package checks against fresh builds to verify the embedded data.
+The gallery starts with System Default. Choose **Add/remove themes**, then
+**Add from JSON** to import one or more schema 2 themes or collections.
+Each theme uses five `#RRGGBB` swatches and the color roles mapped in
+`src/ColorTheme.cs`. To replace a theme with the same ID, remove it before
+adding the new file. Other duplicate IDs are skipped.
+
+Select one or more themes and choose **Remove selected** to take them out
+of the gallery. **Save changes** updates the private copy in `themes.local.json`
+beside `appearance.json`. The original JSON files stay unchanged. Removing
+the active theme returns the app to System Default. Keep user imports out of
+builds and Git. The Appearance and Package checks use generated sample themes.
 
 ## Test
 

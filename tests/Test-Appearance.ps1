@@ -12,26 +12,39 @@ public static class AppearanceNotification {
 '@
 $path = Join-Path $AppFolder 'JAM ShowTier.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
-$stream = $assembly.GetManifestResourceStream('modern-color-schemes.json')
-try {
-    $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
-    $approval = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'catalog.sha256'))
-    if ($approval.Length -ne 65 -or [Text.Encoding]::ASCII.GetString($approval) -cne ($hash + [char]10)) {
-        throw 'Embedded theme collection differs from the approved export.'
+if ($assembly.GetManifestResourceNames() -like '*.json') { throw 'Unexpected bundled theme data.' }
+# Generate disposable themes to exercise the gallery without a bundled catalog.
+$roles = @{}
+foreach ($key in ('appBackground surface elevatedSurface inputBackground secondaryAction navigationText ' +
+    'onPrimaryAction onPrimaryHover onPrimaryPressed selectedForeground').Split()) { $roles[$key] = 's1' }
+foreach ($key in ('navigationBackground primaryText secondaryText disabledText controlBorder inputBorder ' +
+    'inputText onSecondaryAction selectedBorder focusIndicator successForeground informationForeground ' +
+    'warningForeground errorForeground').Split()) { $roles[$key] = 's2' }
+foreach ($key in ('alternateSurface decorativeBorder successBackground informationBackground ' +
+    'warningBackground errorBackground').Split()) { $roles[$key] = 's3' }
+foreach ($key in 'primaryAction primaryHover primaryPressed selectedBackground'.Split()) { $roles[$key] = 's4' }
+$catalog = @{ schemaVersion = 2; collectionVersion = '2.0.0'; themes = @(foreach ($i in 1..8) {
+    $dark = $i % 2 -eq 0
+    $colors = if ($dark) {
+        @{s1='#112233';s2='#F2FAFF';s3='#304050';s4='#A0CDFF';s5='#FF9666'}
+    } else {
+        @{s1='#FBFCFF';s2='#142135';s3='#D7EBFF';s4='#123877';s5='#CA7733'}
     }
-    $stream.Position = 0
-    $reader = [IO.StreamReader]::new($stream)
-    try { $catalog = $reader.ReadToEnd() | ConvertFrom-Json }
-    finally { $reader.Dispose() }
-} finally { $stream.Dispose() }
-if ($catalog.schemaVersion -ne 2 -or !$catalog.themes.Count) { throw 'Invalid theme collection.' }
+    @{schemaVersion=2; id="Sample $i"; name="Fixture $i"; description="Sample palette $i"; roles=$roles
+      appearance=@('light','dark')[[int]$dark]; swatches=$colors; treatments=@{hover='underline'}}
+}) }
 $theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
 $instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'
 $apply = $theme.GetMethod('ApplyWindows', $instanceFlags)
 $system = [Windows.UI.ViewManagement.UISettings,Windows.UI.ViewManagement,ContentType=WindowsRuntime]::new()
 $app = New-Object Windows.Application
 if (!$VerifySavedMode) {
-    $AppearancePath = Join-Path ([IO.Path]::GetTempPath()) ("organizer-appearance-{0}.json" -f [Guid]::NewGuid())
+    $work = Join-Path ([IO.Path]::GetTempPath()) ("organizer-appearance-{0}" -f [Guid]::NewGuid())
+    $AppearancePath = Join-Path $work 'appearance.json'
+    $themePath = Join-Path $work 'themes.local.json'
+    $single = Join-Path $work 'single.json'
+    $multiple = Join-Path $work 'multiple.json'
+    $invalid = Join-Path $work 'invalid.json'
 }
 $assembly.GetType('AnimeOrganizer.Settings').GetField('FilePath').SetValue($null, (Join-Path "$AppearancePath.data" 'presets.json'))
 $constructor = $assembly.GetType('AnimeOrganizer.MainWindow').GetConstructor(
@@ -141,6 +154,111 @@ function CheckGalleryLayout {
     Assert ($defaultCard.TranslatePoint($origin,$list).Y -ge -1) 'Home restores top of list'
 }
 
+function ClickButton($control) {
+    Assert ($control.IsEnabled) "button enabled ($($control.Name))"
+    $control.GetType().GetMethod('OnClick', $instanceFlags).Invoke($control, $null)
+}
+
+function CheckManager($action) {
+    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+        $manager = $gallery.OwnedWindows | Select-Object -Last 1
+        try {
+            Assert ($manager.Title -eq 'Add/remove themes') 'manager opened'
+            Assert ($manager.Background.Color -eq $main.Background.Color) 'manager follows active appearance'
+            $body = $manager.Content
+            if ($body -is [Windows.Controls.ScrollViewer]) { $body = $body.Content }
+            $custom = $body.FindName('CustomThemes')
+            $add = $body.FindName('AddThemes')
+            $remove = $body.FindName('RemoveThemes')
+            $save = $body.FindName('SaveChanges')
+            $changes = $body.FindName('Changes')
+            Assert (!$save.IsEnabled -and !$remove.IsEnabled) 'no changes yet'
+            Assert ($custom.Items.Count -eq $list.Items.Count - 1) 'System Default excluded'
+            if ($action -eq 'Import') {
+                Assert ($body.FindName('EmptyList').IsVisible) 'empty library message'
+                foreach ($case in 'invalid','valid') {
+                    $pickerFiles.Paths = [string[]]@($single, $(if ($case -eq 'invalid') { $invalid } else { $multiple }))
+                    ClickButton $add
+                    $timer = [Diagnostics.Stopwatch]::StartNew()
+                    while (!$add.IsEnabled -and $timer.Elapsed.TotalSeconds -lt 10) { Pump }
+                    Assert $add.IsEnabled 'import completed'
+                    if ($case -eq 'invalid') {
+                        Assert (!$custom.Items.Count -and !$save.IsEnabled -and $changes.Text -like 'No files added*') 'reject invalid batch'
+                    } else {
+                        Assert ($custom.Items.Count -eq 8 -and $changes.Text -like '*1 duplicate*') "single and collection import ($($changes.Text))"
+                    }
+                }
+            } else {
+                if ($action -eq 'Clear') { $custom.SelectAll() }
+                else {
+                    $custom.SelectedItems.Add($custom.Items[0]) | Out-Null
+                    $custom.SelectedItems.Add($custom.Items[1]) | Out-Null
+                }
+                ClickButton $remove
+                Assert (!$remove.IsEnabled -and $save.IsEnabled) 'pending removal'
+                if ($action -eq 'Clear') {
+                    Assert ($changes.Text -like '*System Default*') 'active theme removal warning'
+                }
+            }
+            if ($action -eq 'Cancel') {
+                $lock = [IO.File]::OpenRead($themePath)
+                try {
+                    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+                        $prompt = $manager.OwnedWindows | Select-Object -Last 1
+                        try { Assert ($prompt.Title -eq 'Save themes') 'failed save reported' }
+                        catch { $result.Error = $_ } finally { if ($prompt) { $prompt.Close() } }
+                    })
+                    ClickButton $save
+                    Assert ($manager.IsVisible -and $save.IsEnabled) 'failed save allows retry'
+                } finally { $lock.Dispose() }
+                Assert (([IO.File]::ReadAllText($themePath) | ConvertFrom-Json).themes.Count -eq 8) 'failed save preserves existing library'
+                ClickButton $body.FindName('CancelChanges')
+            }
+            else { ClickButton $save }
+            Assert (!$manager.IsVisible) 'manager closed'
+        } catch { $result.Error = $_ } finally { if ($manager.IsVisible) { $manager.Close() } }
+    })
+    ClickButton $manage
+    if ($result.Error) { throw $result.Error }
+    Pump
+}
+
+function CheckManagement($operationName) {
+    $result = @{ Error = $null; Opened = $false }
+    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+        $gallery = $main.OwnedWindows | Where-Object Title -eq 'Color themes' | Select-Object -First 1
+        try {
+            $result.Opened = $true
+            $list = $gallery.Content.FindName('ThemeList')
+            $manage = $gallery.Content.FindName('ManageThemesButton')
+            $done = $gallery.Content.FindName('DoneButton')
+            $pos = $manage.TranslatePoint([Windows.Point]::new($manage.ActualWidth,0), $done)
+            Assert ($pos.X -lt 0 -and $pos.X -gt -14 -and $pos.Y -eq 0) 'manage immediately left of Done'
+            if ($operationName -eq 'Import') {
+                Assert ($list.Items.Count -eq 1 -and $list.SelectedIndex -eq 0) 'clean gallery only follows Windows'
+                CheckManager 'Import'
+                Assert ($list.Items.Count -eq 9 -and $list.SelectedIndex -eq 0) 'gallery refreshed without applying import'
+                $data = [IO.File]::ReadAllText($themePath) | ConvertFrom-Json
+                Assert ($data.themes[0].treatments.hover -eq 'underline') 'entry metadata preserved'
+            } else {
+                $list.SelectedIndex = 8
+                CheckManager 'Cancel'
+                Assert ($list.Items.Count -eq 9 -and $list.SelectedIndex -eq 8) 'cancel preserves themes'
+                CheckManager 'Remove'
+                Assert ($list.Items.Count -eq 7 -and $list.SelectedIndex -eq 6) 'keep active theme after other removals'
+                CheckManager 'Clear'
+                Assert ($list.Items.Count -eq 1 -and $list.SelectedIndex -eq 0 -and !$follow.IsEnabled) 'active removal restores System Default'
+                Assert (([IO.File]::ReadAllText($themePath) | ConvertFrom-Json).themes.Count -eq 0) 'empty library saved'
+                Assert (([IO.File]::ReadAllText($multiple) | ConvertFrom-Json).themes.Count -eq 8) 'source unchanged'
+            }
+        } catch { $result.Error = $_ } finally { if ($gallery.IsVisible) { $gallery.Close() } }
+    })
+    ClickButton $palette
+    if ($result.Error) { throw $result.Error }
+    Assert $result.Opened 'gallery opened for theme management'
+    Write-Output "Passed theme management $operationName"
+}
+
 function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
     $result = @{ Error = $null; Opened = $false }
     [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
@@ -245,13 +363,28 @@ try {
     $position = $palette.TranslatePoint([Windows.Point]::new($palette.ActualWidth,0), $button)
     Assert ($position.X -lt 0 -and $position.X -gt -14 -and $position.Y -eq 0) 'palette immediately left of appearance toggle'
     $parse = $assembly.GetType('AnimeOrganizer.ColorTheme').GetMethod('Parse', [Reflection.BindingFlags]'Static,NonPublic')
-    Assert (!$parse.Invoke($null,@('{')).Length) 'invalid theme collection falls back'
+    function AssertInvalid([string]$json) {
+        try { [void]$parse.Invoke($null,@($json)) }
+        catch { if ($_.Exception.InnerException -is [IO.InvalidDataException]) { return }; throw }
+        throw 'Invalid theme was accepted.'
+    }
+    AssertInvalid '{'
     $fixture = $catalog | ConvertTo-Json -Depth 8 | ConvertFrom-Json
     $fixture.themes = @($fixture.themes[0])
     $fixture.themes[0].id = 'sample-theme'
     Assert ($parse.Invoke($null,@([string]($fixture | ConvertTo-Json -Depth 8)))[0].Id -eq 'sample-theme') 'new theme ID recognized'
     $fixture.themes[0].roles.primaryText = 'missing'
-    Assert (!$parse.Invoke($null,@([string]($fixture | ConvertTo-Json -Depth 8))).Length) 'invalid role rejected'
+    AssertInvalid ($fixture | ConvertTo-Json -Depth 8)
+    $fixture.themes[0].roles.primaryText = 's2'
+    $fixture.themes[0].id = 'system:default'
+    AssertInvalid ($fixture | ConvertTo-Json -Depth 8)
+    [void][IO.Directory]::CreateDirectory($work)
+    [IO.File]::WriteAllText($single, ($catalog.themes[0] | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText($multiple, ($catalog | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText($invalid, '{')
+    $pickerFiles = @{ Paths = $null }
+    $controller.GetType().GetField('PickThemeFiles',$instanceFlags).SetValue($controller,
+        ([Func[Windows.Window,string[]]]{ param($owner) return ,$pickerFiles.Paths }))
     $review = $assembly.GetType('AnimeOrganizer.ReviewWindows')
     $table = $review.GetMethod('Table').Invoke($null, @('Comparison'))
     $dialog = $review.GetMethod('Dialog').Invoke($null, @($main, 'Comparison', $table, 800, 500))
@@ -372,6 +505,7 @@ try {
         Pump
         AssertMode $dark
         CheckRestart 'Windows'
+        CheckManagement "Import"
         CheckGallery $false
         Write-Output 'Passed theme previews, selection, responsive layout, scrolling, keyboard and contrast checks'
         CheckRestart 'Custom'
@@ -392,8 +526,13 @@ try {
             elseif ($targetDark) { CheckRestart 'Dark' }
             else { CheckRestart 'Light' }
         }
+        CheckManagement "Remove"
+        CheckRestart 'Windows'
         [IO.File]::WriteAllText($AppearancePath, '"custom:missing"')
         CheckRestart 'Windows'
+        [IO.File]::WriteAllText($themePath, '{')
+        CheckRestart 'Windows'
+        Assert ([IO.File]::ReadAllText($themePath) -eq '{') 'unreadable library preserved'
         [IO.File]::WriteAllText($AppearancePath, 'true')
         CheckRestart 'Dark'
         [IO.File]::WriteAllText($AppearancePath, 'false')
@@ -403,5 +542,8 @@ try {
 } finally {
     if ($dialog) { $dialog.Close() }
     $main.Close()
-    if (Test-Path -LiteralPath $AppearancePath) { Remove-Item -LiteralPath $AppearancePath }
+    if ((Split-Path -Parent $work) -ne [IO.Path]::GetTempPath().TrimEnd([char]92) -or
+        (Split-Path -Leaf $work) -notlike 'organizer-appearance-*') { throw 'Unexpected test directory.' }
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    if (Test-Path -LiteralPath $work) { throw 'Appearance test directory remains.' }
 }

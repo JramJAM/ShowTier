@@ -116,7 +116,7 @@ function Assert-BuildFile([string]$Path, [byte[]]$Bytes) {
 
 function Test-BuildInputs {
     $inputs = @('README.md', 'tools/Build.ps1', 'src/MainWindow.xaml', 'src/ThemeGallery.xaml',
-        'assets/modern-color-schemes.json', 'assets/MediaInfo.dll', 'assets/MediaInfo.License.html',
+        'src/ThemeManager.xaml', 'assets/MediaInfo.dll', 'assets/MediaInfo.License.html',
         'docs/screenshots/organizer.png', 'docs/screenshots/color-themes.png')
     foreach ($item in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'src') -Filter '*.cs' -File -Force) {
         $inputs += 'src/' + $item.Name

@@ -40,7 +40,7 @@ Use a short imperative subject such as `Highlight empty show folders`. In pull r
 
 Use Windows Personalization as the default source of light/dark mode, accent variants, typography, transparency and accessibility settings. Follow Windows 11 Fluent Design and prefer native controls. Use dynamic WPF resources and the existing appearance service for live changes across all windows, title bars, menus, dialogs, inputs and scrollbars. Preserve the light/dark toggle and its Follow Windows command. Additional independent appearance settings require an explicit request.
 
-Maintain themes independently in this repository. Change them only on explicit request. Keep `assets/modern-color-schemes.json` as the single source for theme IDs, labels, order, swatches and roles. Embed its exact bytes and `src/ThemeGallery.xaml` in the executable. Keep `tests/catalog.sha256` out of runtime files. Verify all themes, keyboard access, live dialogs, saved choices, System Default, contrast and Windows overrides in isolation.
+Keep System Default available without a theme collection. Embed `src/ThemeGallery.xaml` and `src/ThemeManager.xaml` in the executable. Keep imported themes in the user's private `themes.local.json` alongside the appearance preference. Never bundle user imports or modify their source files. Use synthetic JSON fixtures to verify import, removal, keyboard access, live dialogs, saved choices, System Default, contrast and Windows overrides in isolation.
 
 ## Preset and library privacy
 
