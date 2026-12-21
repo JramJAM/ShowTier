@@ -8,13 +8,77 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace AnimeOrganizer
 {
-    internal static class WindowsPath
+    internal static class PlatformPath
     {
+        internal static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
+        internal const StringComparison Comparison = StringComparison.OrdinalIgnoreCase;
+
+        internal static string Normalize(string input, string label)
+        {
+            input = input.Trim().Trim('"').Replace('/', '\\');
+            if (!Regex.IsMatch(input, @"^(?:[A-Za-z]:\\|\\\\[^\\.?][^\\]*\\[^\\]+)"))
+                throw new IOException(label + " needs an absolute Windows folder path.");
+            return Path.GetFullPath(input);
+        }
+
+        internal static bool TryRename(string source, string target)
+        {
+            if (!Comparer.Equals(Path.GetPathRoot(source), Path.GetPathRoot(target))) return false;
+            try
+            {
+                Directory.Move(source, target);
+                return true;
+            }
+            catch (IOException ex)
+            {
+                if ((ex.HResult & 0xffff) != 17) throw; // ERROR_NOT_SAME_DEVICE
+                return false;
+            }
+        }
+
+        internal static void CreateDirectory(string path, Entry item)
+        {
+            Directory.CreateDirectory(path);
+        }
+
+        internal static FileStream OpenSource(string path, Entry item)
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+
+        internal static void CopyFile(FileStream input, string source, string target, Entry item, CancellationToken token)
+        {
+            File.Copy(source, target, false);
+        }
+
+        internal static void PreserveMetadata(string source, string target, Entry item, CancellationToken token)
+        {
+            VerifyNamedStreams(source, target, token, item.Directory);
+            if (item.Directory)
+            {
+                Directory.SetCreationTimeUtc(target, item.Created);
+                Directory.SetLastWriteTimeUtc(target, item.Written);
+                var attributes = item.Attributes &
+                    (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System |
+                    FileAttributes.Archive | FileAttributes.NotContentIndexed);
+                File.SetAttributes(target, attributes == 0 ? FileAttributes.Normal : attributes);
+                return;
+            }
+            var fileAttributes = File.GetAttributes(target);
+            if ((fileAttributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(target, fileAttributes & ~FileAttributes.ReadOnly);
+            File.SetCreationTimeUtc(target, item.Created);
+            File.SetLastWriteTimeUtc(target, item.Written);
+            if ((fileAttributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(target, fileAttributes);
+        }
+
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern SafeFileHandle CreateFile(string name, uint access, uint share,
             IntPtr security, uint disposition, uint flags, IntPtr template);

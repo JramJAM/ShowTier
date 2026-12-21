@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Core.props" />
+  <PropertyGroup>
+    <Product>JAM ShowTier</Product>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" Exclude="LinuxPath.cs" />
+    <Compile Include="../ColorTheme.cs" />
+    <PackageReference Include="GtkSharp" Version="3.24.24.95" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(DesktopTests)' == 'true'">
+    <DefineConstants>$(DefineConstants);DESKTOP_TESTS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DesktopTests)' == 'true'">
+    <Compile Include="../../tests/DesktopTests.cs" />
+  </ItemGroup>
+</Project>

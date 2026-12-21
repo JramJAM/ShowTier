@@ -18,10 +18,10 @@ namespace AnimeOrganizer
         internal static List<Row> Peers(Row selected, IEnumerable<Row> rows)
         {
             return rows.Where(row => row != selected &&
-                (string.Equals(row.FolderPath, selected.ScanTargetPath, StringComparison.OrdinalIgnoreCase) ||
+                (string.Equals(row.FolderPath, selected.ScanTargetPath, Organizer.PathComparison) ||
                  row.HasDuplicateMergeConflict && string.Equals(row.ScanTargetPath, selected.ScanTargetPath,
-                     StringComparison.OrdinalIgnoreCase)))
-                .OrderByDescending(row => string.Equals(row.FolderPath, selected.ScanTargetPath, StringComparison.OrdinalIgnoreCase))
+                     Organizer.PathComparison)))
+                .OrderByDescending(row => string.Equals(row.FolderPath, selected.ScanTargetPath, Organizer.PathComparison))
                 .ToList();
         }
 
@@ -29,14 +29,14 @@ namespace AnimeOrganizer
         {
             return Organizer.Inventory(folder, token).Where(entry => !entry.Directory && Organizer.IsVideo(entry.Relative))
                 .ToLookup(entry => Organizer.IsSupplement(entry.Relative) ? "Bonus: " + entry.Relative :
-                    DuplicateComparison.EpisodeKey(entry.Relative), StringComparer.OrdinalIgnoreCase);
+                    DuplicateComparison.EpisodeKey(entry.Relative), Organizer.PathComparer);
         }
 
         internal MergePreview(string left, string right, bool readMetadata, CancellationToken token, IProgress<string> progress)
         {
             var a = Videos(left, token);
             var b = Videos(right, token);
-            var keys = a.Select(group => group.Key).Union(b.Select(group => group.Key), StringComparer.OrdinalIgnoreCase)
+            var keys = a.Select(group => group.Key).Union(b.Select(group => group.Key), Organizer.PathComparer)
                 .OrderBy(key => key, StringComparer.OrdinalIgnoreCase).ToArray();
             for (int i = 0; i < keys.Length; i++)
             {

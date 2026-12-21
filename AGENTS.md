@@ -2,12 +2,13 @@
 
 ## Project Structure
 
-JAM ShowTier is a Windows desktop app built with WPF and .NET Framework 4.8. The app source is in `src/`, tests in `tests/`, tools in `tools/` and the user manual in `README.md`.
+JAM ShowTier is a desktop app with a shared C# organizer. Windows uses WPF and .NET Framework 4.8. Linux uses GTK 3 and .NET 10. The app source is in `src/`, tests in `tests/`, tools in `tools/` and the user manual in `README.md`.
 
 - `App.cs` handles startup, window events, and scan and move progress. `MainWindow.xaml` defines the interface and result row styles.
 - `SystemAppearance.cs` maps Windows colors, light and dark mode, and accessibility settings to shared WPF resources. Use dynamic resources for new controls and attach new windows to the same appearance service.
-- `Organizer.cs` owns presets, episode classification, scan results, and folder moves. `WindowsPath.cs` handles Windows path resolution and alternate data streams.
-- `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. Keep `MediaInfo.dll` and `MediaInfo.License.html` inside the `app` folder next to the executable.
+- `Organizer.cs` owns presets, episode classification, scan results and folder moves. `Preview.cs`, `DuplicateComparison.cs` and `MergePreview.cs` are shared. Keep filesystem operations in `WindowsPath.cs` and `linux/LinuxPath.cs`. Preserve no-overwrite renames and verification before removing originals.
+- `MediaMetadata.cs` reads episode durations. `MediaCache.cs` caches them and `MoveHistory.cs` records moves and handles undo. On Windows keep `MediaInfo.dll` and `MediaInfo.License.html` inside the `app` folder next to the executable. Linux loads the system MediaInfo library.
+- `src/linux/Core.props` selects shared sources for the GTK app and console tests. Keep C# in the top level of `src/` compatible with the Windows build. Use the `LINUX` conditional only where needed for differences in the frameworks or native APIs.
 - `Build.ps1` generates the icon, embeds it and the XAML, and stages `JAM ShowTier.exe` and its `app/` files under `dist/windows/ShowTier/`. Keep `assets/MediaInfo.dll` at its approved repository path. Keep compiled programs under `dist/`. See [contributor instructions](CONTRIBUTING.md).
 
 ## Build and Run
@@ -17,6 +18,8 @@ Run these commands from the repository root in PowerShell on 64-bit Windows. Use
 - `& '.\tools\Build.ps1'` builds the app with the Windows .NET Framework compiler. Use `-Package` for a ZIP in `dist/packages/` or `-OutputDirectory` for an existing alternate directory.
 - `& '.\dist\windows\ShowTier\JAM ShowTier.exe'` launches the built app. You can also double-click it in Explorer.
 
+For native Linux builds use `bash tools/build-linux.sh` and launch `./dist/linux/ShowTier/JAM\ ShowTier`. See [Linux development](docs/Linux.md) for dependencies, packaging and isolation. Keep both platforms together in this checkout. WSL on Windows is for builds and tests only.
+
 ## Coding Style
 
 Use four spaces in C# and PowerShell and two spaces per nesting level in XAML. Use PascalCase for C# types, methods, properties, and XAML control names. Use camelCase for C# locals and private instance fields. Keep C# compatible with the compiler invoked by `Build.ps1`. When renaming a XAML control, update its lookup in `App.cs`. The repository has no configured formatter or linter.
@@ -24,6 +27,8 @@ Use four spaces in C# and PowerShell and two spaces per nesting level in XAML. U
 ## Testing
 
 Always delete all temporary files and folders you create for testing, including those outside the repository. Clean up after every run, even if tests fail or are interrupted. Use `try`/`finally` in test scripts and verify cleanup before finishing. Preserve pre-existing files and user data.
+
+Run `tests/Test-Core.ps1` on Windows and `bash tests/test-linux.sh` in a Linux graphical session. Both compile `tests/CoreTests.cs` against the production organizer. Run the Windows checks below separately. Linux must use synthetic XDG profiles and disposable libraries, including for GTK appearance tests.
 
 Run `tests/Test-Package.ps1` to check the isolated distribution. After building, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File .\tests\Test-Appearance.ps1` to check live Windows settings, light and dark mode, dialogs and saved choices without changing desktop preferences. Run `tests/Test-MediaInfo.ps1` in a fresh 64-bit Windows PowerShell process to verify the bundled DLL and duration reading. For library operations, use `tests/Test-Staging.ps1` in Windows PowerShell with `-STA` to scan disposable Gigas, High, Low and Staging folders, verify the preview, then apply and undo moves.
 

@@ -1,0 +1,120 @@
+// SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Gtk;
+
+namespace AnimeOrganizer
+{
+    // Built only into the isolated test process. Use GTK signals on the real
+    // windows without changing desktop settings or sending system input.
+    internal sealed partial class ShowTierWindow
+    {
+        private static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+
+        private static void Respond(string title, ResponseType response, System.Action<Dialog> inspect = null)
+        {
+            GLib.Timeout.Add(100, delegate {
+                var dialog = Gtk.Window.ListToplevels().OfType<Dialog>().FirstOrDefault(d => d.Title == title && d.Visible);
+                if (dialog == null) return true;
+                try { inspect?.Invoke(dialog); }
+                catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; response = ResponseType.Cancel; }
+                dialog.Respond(response);
+                return false;
+            });
+        }
+
+        internal async void RunChecks()
+        {
+            try
+            {
+                var test = Environment.GetEnvironmentVariable("SHOWTIER_TEST_HOME");
+                Require(!string.IsNullOrEmpty(test) && LocalData.Root == Path.Combine(test, "config", "jam-video-library-sorter")
+                    && !File.Exists(Settings.FilePath) && !Directory.Exists(Path.Combine(LocalData.Root, "MoveHistory")),
+                    "Use the isolated Linux test script.");
+                await Task.Delay(150);
+                Require(Window.IsMapped && Window.IsRealized && scan.CanFocus && search.CanFocus && table.CanFocus,
+                    "Window and focus targets");
+                appearance.Test();
+                for (int i = 0; i < paths.Length; i++)
+                    paths[i].Text = Directory.CreateDirectory(Path.Combine(test, "Synthetic é", Organizer.SourceNames[i])).FullName;
+                void Episode(int i, string name)
+                {
+                    var folder = Directory.CreateDirectory(Path.Combine(paths[i].Text, name)).FullName;
+                    File.WriteAllText(Path.Combine(folder, "01.mkv"), "fixture");
+                }
+                Episode(0, "Twin");
+                Episode(1, "Twin");
+                Episode(3, "Plan A");
+                Episode(3, "Plan B");
+                Directory.CreateDirectory(Path.Combine(paths[2].Text, "Empty"));
+                limits[0].Text = "bad";
+                Require(!scan.Sensitive && validation.Visible, "Limit validation");
+                limits[0].Text = "4";
+                mode.Active = 1;
+                limits[0].Text = "45";
+                mode.Active = 0;
+                Require(limits[0].Text == "4" && scan.Sensitive, "Mode-specific limits");
+                Respond("Save library preset", ResponseType.Ok, dialog => {
+                    dialog.ContentArea.Children.OfType<Gtk.Entry>().Single().Text = "Synthetic";
+                });
+                save.Click();
+                var preset = Settings.Load().Presets.Single(p => p.Name == "Synthetic");
+                Require(preset.BitrateCriteria.GigasOver == 45000000 && preset.Paths.Length == 4, "Saved preset");
+                await Scan();
+                Require(rows.Count == 5 && store.IterNChildren() == 5 && conflicts.Visible && apply.Sensitive, "Initial scan");
+                await Task.Delay(100);
+                if (Environment.GetEnvironmentVariable("SHOWTIER_TEST_CAPTURE") == "1")
+                {
+                    using var image = new Cairo.ImageSurface(Cairo.Format.Argb32, Window.AllocatedWidth, Window.AllocatedHeight);
+                    using var context = new Cairo.Context(image);
+                    Window.Draw(context);
+                    image.WriteToPng(Path.Combine(test, "preview.png"));
+                }
+                filter.Active = Preview.ConflictFilter;
+                Require(store.IterNChildren() == 2 && Selected.HasDuplicateMergeConflict, "Merge conflicts");
+                Respond("Preview duplicate merge", ResponseType.Close);
+                Compare();
+                filter.Active = 0;
+                search.Text = "Plan A";
+                Require(store.IterNChildren() == 1 && Selected.Show == "Plan A", "Search");
+                Respond("Scan decision", ResponseType.Close);
+                Explain();
+                Respond("Compare show folders", ResponseType.Close);
+                Compare();
+                clear.Click();
+                Require(!apply.Sensitive, "Clear all moves");
+                selectAll.Click();
+                Require(rows.Count(r => r.SelectedForMove) == 2, "Select hidden moves");
+                Respond("Apply planned moves", ResponseType.No);
+                await Apply();
+                Require(history.Load().Count == 0, "Declined move");
+                Respond("Apply planned moves", ResponseType.Yes);
+                await Apply();
+                Require(history.Load().Count == 2 && rows.Count(r => r.Status == "Moved") == 2, "Apply checked moves");
+                Respond("Move history", ResponseType.Apply);
+                Respond("Undo moves", ResponseType.Yes);
+                await History();
+                Require(history.Load().All(r => r.State == MoveState.Undone) && roots == null &&
+                    Directory.GetDirectories(paths[3].Text).Length == 2, "Undo batch");
+                var scanning = Scan();
+                Cancel();
+                await scanning;
+                Require(operation == null && scan.Sensitive, "Cancel and re-enable scan");
+                Console.WriteLine("GTK window, themes, presets, scan, search, review, confirmations, moves and batch undo passed.");
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex);
+                Environment.ExitCode = 1;
+            }
+            finally { Window.Destroy(); }
+        }
+    }
+}

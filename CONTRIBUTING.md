@@ -1,5 +1,10 @@
 # Contributing to JAM ShowTier
 
+Both desktops use the same sorting, comparison, cache, move and undo code in `src/`.
+For GTK builds, tests and packaging, see [Linux development](docs/Linux.md).
+
+## Windows prerequisites
+
 Use 64-bit Windows 11,
 Windows PowerShell 5.1, .NET Framework 4.8 or 4.8.1 and Git for Windows.
 The build uses the Windows C# compiler and Windows metadata. No NuGet restore
@@ -75,15 +80,17 @@ builds and Git. The Appearance and Package checks use generated sample themes.
 After a default build, run each check in a fresh process.
 
 ```powershell
-foreach ($test in 'Appearance','MediaInfo','Staging','Package','Privacy','Sync') {
+foreach ($test in 'Core','Appearance','MediaInfo','Staging','Package','Privacy','Sync') {
     powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File ".\tests\Test-$test.ps1"
     if ($LASTEXITCODE) { throw "$test failed." }
 }
 ```
 
 The tests use synthetic folders and settings, generated audio, isolated builds
-and disposable repositories. For Linux or WSL, see [privacy tests](docs/Linux-Privacy.md).
-The desktop app requires Windows.
+and disposable repositories. For a cross-volume Windows check, pass
+`-SecondVolumeDirectory` to `tests/Test-Core.ps1` with an existing test
+directory on a different drive from the temporary directory. For Linux
+or WSL, see [privacy tests](docs/Linux-Privacy.md).
 
 ## Submit a change
 

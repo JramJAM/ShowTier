@@ -7,9 +7,14 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+#if LINUX
+using Brush = System.String;
+using System.Text.Json;
+#else
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Media;
+#endif
 
 namespace AnimeOrganizer
 {
@@ -20,7 +25,12 @@ namespace AnimeOrganizer
 
         internal static readonly ColorTheme SystemDefault = new ColorTheme {
             Id = "system:default", Name = "System Default",
-            Description = "Follow Windows colors and appearance.", Mode = "Automatic"
+            Mode = "Automatic",
+#if LINUX
+            Description = "Follow desktop colors and appearance."
+#else
+            Description = "Follow Windows colors and appearance."
+#endif
         };
 
         public string Id { get; private set; }
@@ -41,10 +51,42 @@ namespace AnimeOrganizer
             }
         }
 
+#if LINUX
+        // Preserve extension fields when saving imported collections on either platform.
+        private static object Decode(JsonElement value)
+        {
+            switch (value.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    return value.EnumerateObject().ToDictionary(p => p.Name, p => Decode(p.Value));
+                case JsonValueKind.Array: return value.EnumerateArray().Select(Decode).ToArray();
+                case JsonValueKind.String: return value.GetString();
+                case JsonValueKind.Number when value.TryGetInt32(out int n): return n;
+                case JsonValueKind.Null: return null;
+                default: return value.Clone();
+            }
+        }
+
+        private static object Deserialize(string json)
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+                return Decode(document.RootElement);
+            }
+            catch (JsonException ex) { throw new FormatException("Invalid JSON.", ex); }
+        }
+#else
         private static JavaScriptSerializer Serializer()
         {
             return new JavaScriptSerializer { MaxJsonLength = MaxBytes, RecursionLimit = 32 };
         }
+
+        private static object Deserialize(string json)
+        {
+            return Serializer().DeserializeObject(json);
+        }
+#endif
 
         internal static ColorTheme[] Read(string path)
         {
@@ -60,7 +102,11 @@ namespace AnimeOrganizer
         {
             var collection = new { schemaVersion = 2, collectionVersion = "2.0.0",
                 themes = themes.Select(theme => theme.definition).ToArray() };
+#if LINUX
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(collection);
+#else
             var bytes = Encoding.UTF8.GetBytes(Serializer().Serialize(collection));
+#endif
             if (bytes.Length > MaxBytes) throw new InvalidDataException("Reduce the collection to 16 MB or less.");
             LocalData.WriteAtomic(path, stream => stream.Write(bytes, 0, bytes.Length));
         }
@@ -69,7 +115,7 @@ namespace AnimeOrganizer
         {
             try
             {
-                var root = Serializer().DeserializeObject(json) as Dictionary<string, object>;
+                var root = Deserialize(json) as Dictionary<string, object>;
                 if (root == null || !Equals(root["schemaVersion"], 2)) throw new FormatException();
                 var entries = root.ContainsKey("themes") ? (object[])root["themes"] : new object[] { root };
                 if (entries == null) throw new FormatException();
@@ -110,27 +156,30 @@ namespace AnimeOrganizer
                 string key = "s" + i;
                 string hex = (string)swatches[key];
                 if (!Regex.IsMatch(hex ?? "", @"\A#[0-9a-fA-F]{6}\z")) throw new FormatException();
+#if LINUX
+                var brush = hex;
+#else
                 var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
                 brush.Freeze();
+#endif
                 palette.Add(key, brush);
             }
             Swatches = Enumerable.Range(1, 5).Select(i => palette["s" + i]).ToArray();
             Func<string, Brush> role = key => palette[(string)roles[key]];
-            resources["WindowSurface"] = resources[SystemColors.WindowBrushKey] = role("appBackground");
+            resources["WindowSurface"] = role("appBackground");
             resources["Surface"] = resources["StatusNeutral"] = role("surface");
-            resources["AlternateRow"] = resources[SystemColors.ScrollBarBrushKey] = role("alternateSurface");
-            resources["PopupSurface"] = resources[SystemColors.MenuBrushKey] = role("elevatedSurface");
-            resources["Text"] = resources["HeadingText"] = resources["ArrowBrush"] =
-                resources[SystemColors.WindowTextBrushKey] = resources[SystemColors.MenuTextBrushKey] = role("primaryText");
+            resources["AlternateRow"] = role("alternateSurface");
+            resources["PopupSurface"] = role("elevatedSurface");
+            resources["Text"] = resources["HeadingText"] = resources["ArrowBrush"] = role("primaryText");
             resources["Muted"] = role("secondaryText");
-            resources["DisabledText"] = resources[SystemColors.GrayTextBrushKey] = role("disabledText");
+            resources["DisabledText"] = role("disabledText");
             resources["HeaderSurface"] = role("navigationBackground");
             resources["HeaderText"] = resources["HeaderSecondaryText"] = role("navigationText");
             resources["InputSurface"] = role("inputBackground");
             resources["InputBorder"] = role("inputBorder");
             resources["InputText"] = role("inputText");
             resources["SurfaceBorder"] = resources["GridLine"] = role("decorativeBorder");
-            resources["ControlBorder"] = resources[SystemColors.ControlDarkBrushKey] = role("controlBorder");
+            resources["ControlBorder"] = role("controlBorder");
             resources["AccentEdge"] = role("focusIndicator");
             resources["SelectedBorder"] = role("selectedBorder");
             resources["Selection"] = role("primaryAction");
@@ -139,12 +188,10 @@ namespace AnimeOrganizer
             resources["HoverText"] = role("onPrimaryHover");
             resources["ActionPressed"] = role("primaryPressed");
             resources["PressedText"] = role("onPrimaryPressed");
-            resources["ButtonSurface"] = resources[SystemColors.ControlBrushKey] = role("secondaryAction");
-            resources["ButtonText"] = resources["ConflictText"] = resources[SystemColors.ControlTextBrushKey] = role("onSecondaryAction");
-            resources["OptionSelection"] = resources[SystemColors.HighlightBrushKey] =
-                resources[SystemColors.InactiveSelectionHighlightBrushKey] = role("selectedBackground");
-            resources["OptionText"] = resources[SystemColors.HighlightTextBrushKey] =
-                resources[SystemColors.InactiveSelectionHighlightTextBrushKey] = role("selectedForeground");
+            resources["ButtonSurface"] = role("secondaryAction");
+            resources["ButtonText"] = resources["ConflictText"] = role("onSecondaryAction");
+            resources["OptionSelection"] = role("selectedBackground");
+            resources["OptionText"] = role("selectedForeground");
             resources["DuplicateRow"] = resources["StatusMoved"] = role("successBackground");
             resources["SuccessText"] = role("successForeground");
             resources["StatusReview"] = role("warningBackground");
@@ -155,12 +202,27 @@ namespace AnimeOrganizer
             resources["ErrorText"] = role("errorForeground");
         }
 
+#if !LINUX
         internal void Apply(ResourceDictionary target)
         {
             foreach (var pair in resources) target[pair.Key] = pair.Value;
+            target[SystemColors.WindowBrushKey] = this["WindowSurface"];
+            target[SystemColors.ScrollBarBrushKey] = this["AlternateRow"];
+            target[SystemColors.MenuBrushKey] = this["PopupSurface"];
+            target[SystemColors.WindowTextBrushKey] = this["Text"];
+            target[SystemColors.MenuTextBrushKey] = this["Text"];
+            target[SystemColors.GrayTextBrushKey] = this["DisabledText"];
+            target[SystemColors.ControlDarkBrushKey] = this["ControlBorder"];
+            target[SystemColors.ControlBrushKey] = this["ButtonSurface"];
+            target[SystemColors.ControlTextBrushKey] = this["ButtonText"];
+            target[SystemColors.HighlightBrushKey] = this["OptionSelection"];
+            target[SystemColors.InactiveSelectionHighlightBrushKey] = this["OptionSelection"];
+            target[SystemColors.HighlightTextBrushKey] = this["OptionText"];
+            target[SystemColors.InactiveSelectionHighlightTextBrushKey] = this["OptionText"];
             target["DarkFrame"] = Dark;
             // The same swatch may represent several statuses. Keep text labels visible.
             target["ContrastLabelVisibility"] = Visibility.Visible;
         }
+#endif
     }
 }

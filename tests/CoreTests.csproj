@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../src/linux/Core.props" />
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);CORE_TESTS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="CoreTests.cs" />
+  </ItemGroup>
+</Project>

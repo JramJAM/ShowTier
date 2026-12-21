@@ -10,6 +10,27 @@ namespace AnimeOrganizer
 {
     internal static class MediaMetadata
     {
+#if LINUX
+        private const string Library = "libmediainfo.so.0";
+        [DllImport(Library, EntryPoint = "MediaInfoA_New")]
+        private static extern IntPtr MediaInfo_New();
+        [DllImport(Library, EntryPoint = "MediaInfoA_Delete")]
+        private static extern void MediaInfo_Delete(IntPtr handle);
+        [DllImport(Library, EntryPoint = "MediaInfoA_Open")]
+        private static extern UIntPtr OpenNative(IntPtr handle, string file);
+        private static UIntPtr MediaInfo_Open(IntPtr handle, string file)
+        {
+            // Both MediaInfo path APIs can lose non-ASCII names in the C locale.
+            // Hold the verified regular file open through the synchronous probe.
+            using var descriptor = PlatformPath.OpenRegularFile(file);
+            return OpenNative(handle, "/proc/self/fd/" + descriptor.DangerousGetHandle().ToInt32());
+        }
+        // Field names and units used below are ASCII.
+        [DllImport(Library, EntryPoint = "MediaInfoA_Get")]
+        private static extern IntPtr MediaInfo_Get(IntPtr handle, int streamKind, UIntPtr streamNumber,
+            string parameter, int infoKind, int searchKind);
+        private static string Decode(IntPtr text) { return Marshal.PtrToStringUTF8(text); }
+#else
         private const string Library = @"app\MediaInfo.dll";
         private const DllImportSearchPath SearchPath = DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32;
 
@@ -29,12 +50,16 @@ namespace AnimeOrganizer
         [DefaultDllImportSearchPaths(SearchPath)]
         private static extern IntPtr MediaInfo_Get(IntPtr handle, int streamKind, UIntPtr streamNumber,
             string parameter, int infoKind, int searchKind);
+        private static string Decode(IntPtr text) { return Marshal.PtrToStringUni(text); }
+#endif
 
         public static void ValidateAvailability()
         {
+#if !LINUX
             string folder = Path.GetDirectoryName(typeof(MediaMetadata).Assembly.Location);
             if (!File.Exists(Path.Combine(folder, Library)))
                 throw new FileNotFoundException("Bitrate mode needs MediaInfo.dll in the app folder next to JAM ShowTier.exe.");
+#endif
             try
             {
                 var handle = CreateHandle();
@@ -44,7 +69,11 @@ namespace AnimeOrganizer
             {
                 if (!(ex is DllNotFoundException) && !(ex is BadImageFormatException) && !(ex is EntryPointNotFoundException))
                     throw;
+#if LINUX
+                throw new IOException("Install libmediainfo.so.0 for bitrate mode or use file size instead.", ex);
+#else
                 throw new IOException("Bitrate mode could not load the bundled 64-bit MediaInfo.dll.", ex);
+#endif
             }
         }
 
@@ -58,7 +87,7 @@ namespace AnimeOrganizer
                 const int generalStream = 0;
                 const int valueText = 1;
                 const int parameterName = 0;
-                var text = Marshal.PtrToStringUni(
+                var text = Decode(
                     MediaInfo_Get(handle, generalStream, UIntPtr.Zero, "Duration", valueText, parameterName));
                 decimal duration;
                 return decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out duration)
@@ -82,7 +111,7 @@ namespace AnimeOrganizer
             {
                 var fields = new[] { "Format", "Width", "Height", "BitDepth", "StreamSize" };
                 if (MediaInfo_Open(handle, path) == UIntPtr.Zero) return new string[fields.Length];
-                return Array.ConvertAll(fields, field => Marshal.PtrToStringUni(
+                return Array.ConvertAll(fields, field => Decode(
                     MediaInfo_Get(handle, 1, UIntPtr.Zero, field, 1, 0)));
             }
             finally { MediaInfo_Delete(handle); }

@@ -52,7 +52,7 @@ namespace AnimeOrganizer
             string name = NormalizeName(selected.Show);
             return rows.Where(row => row != selected).Select(row =>
             {
-                bool exact = string.Equals(row.Show, selected.Show, StringComparison.OrdinalIgnoreCase);
+                bool exact = Organizer.PathComparer.Equals(row.Show, selected.Show);
                 bool likely = name.Length > 0 && name == NormalizeName(row.Show);
                 return new { Row = row, Rank = exact ? 0 : likely ? 1 : 2 };
             }).OrderBy(item => item.Rank).ThenBy(item => item.Row.Show, StringComparer.CurrentCultureIgnoreCase)
@@ -124,7 +124,7 @@ namespace AnimeOrganizer
                 return FormatEpisode(explicitNumber.Groups["season"].Value, explicitNumber.Groups["episode"].Value);
             var number = EpisodeNumber.Match(name);
             if (!number.Success) return "~" + NormalizeName(name);
-            foreach (var part in path.Split('\\').Reverse().Skip(1))
+            foreach (var part in path.Split(Path.DirectorySeparatorChar).Reverse().Skip(1))
             {
                 var season = SeasonFolder.Match(part);
                 if (season.Success)

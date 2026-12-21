@@ -1,0 +1,9 @@
+JAM ShowTier dynamically loads the unmodified GtkSharp, GdkSharp, GLibSharp,
+GioSharp, AtkSharp, CairoSharp and PangoSharp assemblies, version 3.24.24.95.
+Copyright GtkSharp contributors. See https://github.com/GtkSharp/GtkSharp
+and the GNU Library General Public License version 2 in GtkSharp.LICENSE.
+
+These libraries are separate from ShowTier and retain their own license.
+You may replace them with interface-compatible versions, modify them for
+your own use and reverse engineer the application to debug these changes.
+GTK, .NET and MediaInfo are supplied by the operating environment.

@@ -24,6 +24,7 @@ namespace AnimeOrganizer
         [DataMember] public string Destination { get; set; }
         [DataMember] public MoveState State;
         [DataMember] public string Fingerprint;
+        [DataMember(EmitDefaultValue = false)] public string CopyFingerprint;
         [DataMember] public string Note { get; set; }
 
         public string Time { get { return StartedUtc.ToLocalTime().ToString("g"); } }
@@ -114,9 +115,13 @@ namespace AnimeOrganizer
             if (original == destination)
                 throw new IOException("The interrupted move is ambiguous. Check both locations before attempting another move.");
             string current = original ? record.Original : record.Destination;
-            if (Fingerprint(Organizer.Inventory(current, token)) != record.Fingerprint)
+            bool completed = record.State == MoveState.Moving ? destination : original;
+            string expected = completed && record.CopyFingerprint != null ? record.CopyFingerprint : record.Fingerprint;
+            if (Fingerprint(Organizer.Inventory(current, token)) != expected)
                 throw new IOException("The folder at the recorded location does not match the interrupted move.");
 
+            record.Fingerprint = expected;
+            record.CopyFingerprint = null;
             record.State = original ? (record.State == MoveState.Moving ? MoveState.Failed : MoveState.Undone) : MoveState.Moved;
             record.Note = "Verified the folder location after an interrupted operation.";
             Checkpoint(record);
@@ -124,12 +129,24 @@ namespace AnimeOrganizer
 
         private void Perform(MoveRecord record, Row row, bool undo, CancellationToken token, IProgress<string> progress)
         {
-            try { Organizer.Move(row, token, progress); }
+            try
+            {
+                Organizer.Move(row, token, progress, copy =>
+                {
+                    // A Linux copy gets new inodes and birth times. Keep both fingerprints
+                    // until the final rename so recovery can check either location.
+                    record.CopyFingerprint = Fingerprint(copy);
+                    Checkpoint(record);
+                });
+            }
             catch (Exception ex)
             {
                 record.Note = ex is OperationCanceledException ? "Canceled." : ex.Message;
                 if (Directory.Exists(row.SourcePath))
+                {
+                    record.CopyFingerprint = null;
                     record.State = undo ? MoveState.Moved : MoveState.Failed;
+                }
                 Checkpoint(record);
                 throw;
             }
@@ -137,6 +154,7 @@ namespace AnimeOrganizer
             try
             {
                 record.Fingerprint = Fingerprint(Organizer.Inventory(row.TargetPath, CancellationToken.None));
+                record.CopyFingerprint = null;
                 record.State = undo ? MoveState.Undone : MoveState.Moved;
                 record.Note = null;
                 Checkpoint(record);
@@ -160,7 +178,7 @@ namespace AnimeOrganizer
         private static bool ValidPaths(MoveRecord record)
         {
             return ValidFolderPath(record.Original, record.Show) && ValidFolderPath(record.Destination, record.Show) &&
-                !StringComparer.OrdinalIgnoreCase.Equals(record.Original, record.Destination);
+                !Organizer.PathComparer.Equals(record.Original, record.Destination);
         }
 
         private static bool ValidFolderPath(string path, string name)
@@ -179,6 +197,12 @@ namespace AnimeOrganizer
                 {
                     writer.Write(entry.Relative);
                     writer.Write(entry.Directory);
+#if LINUX
+                    writer.Write(entry.Identity.Inode);
+                    writer.Write(entry.Identity.Mode);
+                    writer.Write(entry.Identity.Changed);
+                    writer.Write(entry.Identity.Nanoseconds);
+#endif
                     if (entry.Directory) continue;
                     writer.Write(entry.Length);
                     writer.Write(entry.Created.Ticks);

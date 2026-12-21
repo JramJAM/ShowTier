@@ -70,9 +70,7 @@ namespace AnimeOrganizer
         [DataMember] public List<Preset> Presets;
         [DataMember] public string Selected;
 
-        public static readonly string FilePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Intelligent Anime Library Organizer", "presets.json");
+        public static readonly string FilePath = Path.Combine(LocalData.Root, "presets.json");
 
         public static Settings Load()
         {
@@ -212,7 +210,7 @@ namespace AnimeOrganizer
         internal decimal? Duration;
     }
 
-    internal sealed class Entry
+    internal sealed partial class Entry
     {
         public string Relative;
         public bool Directory;
@@ -229,6 +227,8 @@ namespace AnimeOrganizer
         public static readonly string[] Tiers = { "Gigas", "High", "Low" };
         public static readonly string[] SourceNames = Tiers.Concat(new[] { "Staging" }).ToArray();
         private const string TemporaryPrefix = ".__ialo-";
+        internal static readonly StringComparer PathComparer = PlatformPath.Comparer;
+        internal const StringComparison PathComparison = PlatformPath.Comparison;
         private static readonly StringComparer IgnoreCase = StringComparer.OrdinalIgnoreCase;
         private static readonly HashSet<string> VideoExtensions = new HashSet<string>(new[]
         {
@@ -257,12 +257,9 @@ namespace AnimeOrganizer
             var paths = new string[hasStaging ? SourceNames.Length : Tiers.Length];
             for (int i = 0; i < paths.Length; i++)
             {
-                var input = inputs[i].Trim().Trim('"').Replace('/', '\\');
-                if (!Regex.IsMatch(input, @"^(?:[A-Za-z]:\\|\\\\[^\\.?][^\\]*\\[^\\]+)"))
-                    throw new IOException(SourceNames[i] + " needs an absolute Windows folder path.");
-                var path = Path.GetFullPath(input);
+                var path = PlatformPath.Normalize(inputs[i], SourceNames[i]);
                 var root = Path.GetPathRoot(path);
-                paths[i] = path.Length == root.Length ? root : path.TrimEnd('\\');
+                paths[i] = path.Length == root.Length ? root : path.TrimEnd(Path.DirectorySeparatorChar);
             }
             for (int i = 0; i < paths.Length; i++)
                 for (int j = i + 1; j < paths.Length; j++)
@@ -273,8 +270,9 @@ namespace AnimeOrganizer
 
         private static bool ContainsPath(string parent, string child)
         {
-            return IgnoreCase.Equals(parent, child) ||
-                child.StartsWith(parent.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+            char separator = Path.DirectorySeparatorChar;
+            return PathComparer.Equals(parent, child) ||
+                child.StartsWith(parent.TrimEnd(separator) + separator, PathComparison);
         }
 
         public static void ValidateRoots(string[] paths, string[] labels = null)
@@ -291,7 +289,7 @@ namespace AnimeOrganizer
                             (attributes & FileAttributes.ReparsePoint) != 0)
                             throw new IOException("Use an existing folder with a path free of symbolic links and junctions.");
                     }
-                    canonical[i] = WindowsPath.CanonicalDirectory(paths[i]);
+                    canonical[i] = PlatformPath.CanonicalDirectory(paths[i]);
                 }
                 catch (Exception ex)
                 {
@@ -303,6 +301,9 @@ namespace AnimeOrganizer
                 for (int j = i + 1; j < canonical.Length; j++)
                     if (ContainsPath(canonical[i], canonical[j]) || ContainsPath(canonical[j], canonical[i]))
                         throw new IOException("The selected paths resolve to overlapping folders. Choose separate folders.");
+#if LINUX
+            PlatformPath.CheckMountAliases(canonical);
+#endif
         }
 
         public static List<Row> Scan(string[] roots, SortingMode mode, TierCriteria criteria, MediaCache cache,
@@ -351,11 +352,11 @@ namespace AnimeOrganizer
                 }
             });
             token.ThrowIfCancellationRequested();
-            foreach (var duplicate in rows.GroupBy(row => row.Show, IgnoreCase)
+            foreach (var duplicate in rows.GroupBy(row => row.Show, PathComparer)
                 .Where(group => group.Select(row => row.Current).Distinct().Count() > 1))
                 foreach (var row in duplicate)
                     row.HasDuplicateFolder = true;
-            foreach (var collision in rows.Where(r => r.Status == "Move").GroupBy(r => r.TargetPath, IgnoreCase)
+            foreach (var collision in rows.Where(r => r.Status == "Move").GroupBy(r => r.TargetPath, PathComparer)
                 .Where(group => group.Count() > 1))
                 foreach (var row in collision)
                 {
@@ -379,6 +380,11 @@ namespace AnimeOrganizer
         {
             token.ThrowIfCancellationRequested();
             string folder = row.SourcePath;
+            if (string.IsNullOrWhiteSpace(row.Show))
+            {
+                Review(row, "Give this folder a visible name before moving it.");
+                return;
+            }
             if (row.Show.StartsWith(TemporaryPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 Review(row, "Recovery folder from a previous operation. Inspect this folder before removing it.",
@@ -506,7 +512,7 @@ namespace AnimeOrganizer
             string target = Path.Combine(roots[tier], row.Show);
             if (Exists(target))
                 throw new IOException("The destination already contains an item with this name: " + target);
-            if (rows.Any(other => other != row && other.CanSelect && IgnoreCase.Equals(other.TargetPath, target)))
+            if (rows.Any(other => other != row && other.CanSelect && PathComparer.Equals(other.TargetPath, target)))
                 throw new IOException("Another proposed move already uses this destination: " + target);
 
             row.IsManualMove = true;
@@ -535,7 +541,7 @@ namespace AnimeOrganizer
 
         internal static bool IsSupplement(string relative)
         {
-            var parts = relative.Split('\\');
+            var parts = relative.Split(Path.DirectorySeparatorChar);
             var name = Path.GetFileNameWithoutExtension(relative);
             return parts.Take(parts.Length - 1).Any(part => ExtraFolder.IsMatch(part.Trim('[', ']', '(', ')', ' '))) ||
                 Extras.IsMatch(name) || SupplementFile.IsMatch(name);
@@ -545,23 +551,37 @@ namespace AnimeOrganizer
         {
             var items = new List<Entry>();
             var pending = new Stack<FileSystemInfo>();
+#if LINUX
+            ulong mount = PlatformPath.MountOfParent(root);
+#endif
             pending.Push(new DirectoryInfo(root));
             while (pending.Count > 0)
             {
                 token.ThrowIfCancellationRequested();
                 var info = pending.Pop();
                 string path = info.FullName;
+#if !LINUX
+                // NTFS directory enumeration can cache a child's old write time
+                // just after its contents change. Query that directory directly.
+                if (info is DirectoryInfo && path != root) info.Refresh();
+#endif
                 var attributes = info.Attributes;
                 if (attributes == (FileAttributes)(-1)) throw new DirectoryNotFoundException(path);
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("A linked folder or file requires review: " + path);
                 bool directory = (attributes & FileAttributes.Directory) != 0;
-                items.Add(new Entry
+                if (!directory && info is DirectoryInfo)
+                    throw new IOException("Expected a show folder: " + path);
+                var item = new Entry
                 {
                     Relative = path.Length == root.Length ? "" : path.Substring(root.Length + 1),
                     Directory = directory, Attributes = attributes, Written = info.LastWriteTimeUtc,
                     Created = info.CreationTimeUtc, Length = directory ? 0 : ((FileInfo)info).Length
-                });
+                };
+#if LINUX
+                item.Identity = PlatformPath.Inspect(path, directory, mount);
+#endif
+                items.Add(item);
                 if (directory)
                     foreach (var child in ((DirectoryInfo)info).EnumerateFileSystemInfos())
                         pending.Push(child);
@@ -569,12 +589,20 @@ namespace AnimeOrganizer
             return items.OrderBy(item => item.Relative, StringComparer.Ordinal).ToList();
         }
 
-        private static void VerifyUnchanged(string root, List<Entry> snapshot, CancellationToken token)
+        private static void VerifyUnchanged(string root, List<Entry> snapshot, CancellationToken token, bool held = false)
         {
             var current = Inventory(root, token);
             if (current.Count != snapshot.Count || current.Where((entry, index) =>
             {
                 var old = snapshot[index];
+#if LINUX
+                if (entry.Identity != old.Identity) return true;
+                // A recovery name starts with a dot. Linux derives Hidden from the name
+                // and may report a new creation time after rename on older filesystems.
+                if (held && index == 0)
+                    return !entry.Directory || entry.Written != old.Written ||
+                        ((entry.Attributes ^ old.Attributes) & ~FileAttributes.Hidden) != 0;
+#endif
                 return entry.Relative != old.Relative || entry.Directory != old.Directory ||
                     entry.Length != old.Length || entry.Written != old.Written ||
                     entry.Created != old.Created || entry.Attributes != old.Attributes;
@@ -596,32 +624,28 @@ namespace AnimeOrganizer
                 ex is System.ComponentModel.Win32Exception || ex is System.Security.SecurityException;
         }
 
-        public static void Move(Row row, CancellationToken token, IProgress<string> progress)
+        public static void Move(Row row, CancellationToken token, IProgress<string> progress,
+            Action<List<Entry>> checkpointCopy = null)
         {
-            VerifyUnchanged(row.SourcePath, row.Snapshot, token);
             string root = Path.GetDirectoryName(row.TargetPath);
-            var attributes = File.GetAttributes(root);
-            if ((attributes & FileAttributes.Directory) == 0 || (attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("The destination tier folder changed. Scan again before moving.");
+            ValidateRoots(new[] { Path.GetDirectoryName(row.SourcePath), root },
+                new[] { "Source library", "Destination library" });
+            VerifyUnchanged(row.SourcePath, row.Snapshot, token);
             if (Exists(row.TargetPath))
                 throw new IOException("The destination already contains an item with this name.");
             token.ThrowIfCancellationRequested();
-            if (IgnoreCase.Equals(Path.GetPathRoot(row.SourcePath), Path.GetPathRoot(row.TargetPath)))
-            {
-                try
-                {
-                    Directory.Move(row.SourcePath, row.TargetPath);
-                    return;
-                }
-                catch (IOException ex)
-                {
-                    if ((ex.HResult & 0xffff) != 17) throw;
-                }
-            }
-            CopyAcrossVolumes(row, root, token, progress);
+            if (!PlatformPath.TryRename(row.SourcePath, row.TargetPath))
+                CopyAcrossVolumes(row, root, token, progress, checkpointCopy);
         }
 
-        private static void CopyAcrossVolumes(Row row, string targetRoot, CancellationToken token, IProgress<string> progress)
+        private static void Rename(string source, string target)
+        {
+            if (!PlatformPath.TryRename(source, target))
+                throw new IOException("The folder's volume changed during the move. Check both locations.");
+        }
+
+        private static void CopyAcrossVolumes(Row row, string targetRoot, CancellationToken token, IProgress<string> progress,
+            Action<List<Entry>> checkpointCopy)
         {
             string id = Guid.NewGuid().ToString("N");
             string staging = Path.Combine(targetRoot, TemporaryPrefix + "copy-" + id);
@@ -631,7 +655,7 @@ namespace AnimeOrganizer
             bool created = false;
             try
             {
-                Directory.CreateDirectory(staging);
+                PlatformPath.CreateDirectory(staging, row.Snapshot[0]);
                 created = true;
                 int total = row.Snapshot.Count(item => !item.Directory);
                 int files = 0;
@@ -642,45 +666,39 @@ namespace AnimeOrganizer
                     string source = Path.Combine(row.SourcePath, item.Relative);
                     if (item.Directory)
                     {
-                        Directory.CreateDirectory(target);
-                        WindowsPath.VerifyNamedStreams(source, target, token, true);
+                        if (item.Relative.Length > 0) PlatformPath.CreateDirectory(target, item);
                         continue;
                     }
                     progress.Report(string.Format(CultureInfo.CurrentCulture, "Copying and verifying {0} · {1:N0}/{2:N0}",
                         row.Show, ++files, total));
-                    using (var locked = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var locked = PlatformPath.OpenSource(source, item))
                     {
-                        File.Copy(source, target, false);
+                        PlatformPath.CopyFile(locked, source, target, item, token);
                         using (var copy = File.OpenRead(target))
                             if (!Hash(locked, token).SequenceEqual(Hash(copy, token)))
                                 throw new IOException("Verification failed for " + item.Relative);
-                        WindowsPath.VerifyNamedStreams(source, target, token);
+                        PlatformPath.PreserveMetadata(source, target, item, token);
                     }
-                    var fileAttributes = File.GetAttributes(target);
-                    if ((fileAttributes & FileAttributes.ReadOnly) != 0)
-                        File.SetAttributes(target, fileAttributes & ~FileAttributes.ReadOnly);
-                    File.SetCreationTimeUtc(target, item.Created);
-                    File.SetLastWriteTimeUtc(target, item.Written);
-                    if ((fileAttributes & FileAttributes.ReadOnly) != 0)
-                        File.SetAttributes(target, fileAttributes);
                 }
                 foreach (var item in row.Snapshot.Where(entry => entry.Directory).Reverse())
                 {
-                    string directory = Path.Combine(staging, item.Relative);
-                    Directory.SetCreationTimeUtc(directory, item.Created);
-                    Directory.SetLastWriteTimeUtc(directory, item.Written);
-                    var attributes = item.Attributes &
-                        (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System |
-                        FileAttributes.Archive | FileAttributes.NotContentIndexed);
-                    File.SetAttributes(directory, attributes == 0 ? FileAttributes.Normal : attributes);
+                    PlatformPath.PreserveMetadata(Path.Combine(row.SourcePath, item.Relative),
+                        Path.Combine(staging, item.Relative), item, token);
                 }
+#if LINUX
+                var copySnapshot = PlatformPath.VerifyStaging(staging, row.Snapshot, token);
+                if (checkpointCopy != null) checkpointCopy(copySnapshot);
+#endif
                 VerifyUnchanged(row.SourcePath, row.Snapshot, token);
                 token.ThrowIfCancellationRequested();
-                Directory.Move(row.SourcePath, holding);
+                Rename(row.SourcePath, holding);
                 held = true;
-                VerifyUnchanged(holding, row.Snapshot, token);
+                VerifyUnchanged(holding, row.Snapshot, token, true);
+#if LINUX
+                PlatformPath.VerifyStaging(staging, row.Snapshot, token);
+#endif
                 token.ThrowIfCancellationRequested();
-                Directory.Move(staging, row.TargetPath);
+                Rename(staging, row.TargetPath);
                 published = true;
                 try { RemoveCopy(holding, row.Snapshot, true); }
                 catch (Exception ex)
@@ -694,7 +712,7 @@ namespace AnimeOrganizer
                 if (published) throw;
                 var recovery = new List<string>();
                 if (held)
-                    try { Directory.Move(holding, row.SourcePath); }
+                    try { Rename(holding, row.SourcePath); }
                     catch (Exception restore)
                     { recovery.Add("Original folder: " + holding + ". " + restore.Message); }
                 if (created)
@@ -724,8 +742,12 @@ namespace AnimeOrganizer
                         file.CreationTimeUtc != item.Created)
                         throw new IOException("An original file changed during cleanup: " + entry);
                 }
+#if LINUX
+                PlatformPath.CheckRemoval(entry, item, original);
+#else
                 if ((attributes & FileAttributes.ReadOnly) != 0)
                     File.SetAttributes(entry, attributes & ~FileAttributes.ReadOnly);
+#endif
                 if (item.Directory) Directory.Delete(entry, false);
                 else File.Delete(entry);
             }

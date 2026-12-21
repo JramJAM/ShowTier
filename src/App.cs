@@ -83,7 +83,7 @@ namespace AnimeOrganizer
         private readonly Button explainButton;
         private readonly Button compareButton;
         private readonly Button conflictCount;
-        private const int ConflictFilter = 5;
+        private const int ConflictFilter = Preview.ConflictFilter;
         private readonly DataGrid grid;
         private readonly TextBox details;
         private readonly TextBlock status;
@@ -477,19 +477,12 @@ namespace AnimeOrganizer
                 : Organizer.DefaultParallelShows;
             var size = preset == null ? null : preset.Criteria;
             var bitrate = preset == null ? null : preset.BitrateCriteria;
-            criteriaDrafts[(int)SortingMode.FileSize] = FormatCriteria(size ?? TierCriteria.DefaultSize, SortingMode.FileSize);
-            criteriaDrafts[(int)SortingMode.Bitrate] = FormatCriteria(bitrate ?? TierCriteria.DefaultBitrate, SortingMode.Bitrate);
+            criteriaDrafts[(int)SortingMode.FileSize] = Preview.FormatCriteria(size ?? TierCriteria.DefaultSize, SortingMode.FileSize);
+            criteriaDrafts[(int)SortingMode.Bitrate] = Preview.FormatCriteria(bitrate ?? TierCriteria.DefaultBitrate, SortingMode.Bitrate);
             mode = preset != null && preset.Mode == SortingMode.Bitrate ? SortingMode.Bitrate : SortingMode.FileSize;
             modePicker.SelectedIndex = (int)mode;
             ShowModeCriteria();
             deleteButton.IsEnabled = preset != null;
-        }
-
-        private static string[] FormatCriteria(TierCriteria criteria, SortingMode selectedMode)
-        {
-            var values = new[] { criteria.GigasOver, criteria.HighMin, criteria.HighMax, criteria.LowUnder };
-            var scale = selectedMode == SortingMode.Bitrate ? TierCriteria.BitsPerMegabit : TierCriteria.BytesPerGb;
-            return values.Select(value => (value / scale).ToString("0.#########", CultureInfo.CurrentCulture)).ToArray();
         }
 
         private void ShowModeCriteria()
@@ -549,30 +542,8 @@ namespace AnimeOrganizer
 
         private string ReadCriteria(SortingMode selectedMode, out TierCriteria criteria)
         {
-            criteria = null;
-            var values = new long[sizeLimits.Length];
-            var labels = new[] { "Gigas cutoff", "High minimum", "High maximum", "Low limit" };
-            const NumberStyles numberStyle = NumberStyles.Number & ~NumberStyles.AllowThousands;
-            bool bitrate = selectedMode == SortingMode.Bitrate;
-            string unit = bitrate ? "Mbps" : "GB";
-            decimal scale = bitrate ? TierCriteria.BitsPerMegabit : TierCriteria.BytesPerGb;
-            decimal largest = long.MaxValue / scale;
-            for (int i = 0; i < sizeLimits.Length; i++)
-            {
-                decimal quantity;
-                string text = selectedMode == mode ? sizeLimits[i].Text : criteriaDrafts[(int)selectedMode][i];
-                if (!decimal.TryParse(text, numberStyle, CultureInfo.CurrentCulture, out quantity) &&
-                    !decimal.TryParse(text, numberStyle, CultureInfo.InvariantCulture, out quantity))
-                    return "Enter a number in " + unit + " for " + labels[i] + ".";
-                if (quantity < 0 || quantity > largest)
-                    return labels[i] + " must be between 0 and " + largest.ToString(CultureInfo.CurrentCulture) + " " + unit + ".";
-                decimal value = quantity * scale;
-                if (value != decimal.Truncate(value))
-                    return labels[i] + (bitrate ? " can use up to six decimal places." : " can use up to nine decimal places.");
-                values[i] = (long)value;
-            }
-            criteria = new TierCriteria(values[0], values[1], values[2], values[3]);
-            return criteria.ValidationError();
+            var fields = selectedMode == mode ? sizeLimits.Select(box => box.Text).ToArray() : criteriaDrafts[(int)selectedMode];
+            return Preview.ReadCriteria(selectedMode, fields, out criteria);
         }
 
         private void UpdateCriteriaControls()
@@ -847,19 +818,7 @@ namespace AnimeOrganizer
             var selected = grid.SelectedItem as Row;
             var current = rows ?? new List<Row>();
             string query = Find<TextBox>("SearchBox").Text.Trim();
-            var view = current.Where(row =>
-            {
-                if (query.Length > 0 && row.Show.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) return false;
-                switch (filterPicker.SelectedIndex)
-                {
-                    case 1: return row.Status == "Move";
-                    case 2: return row.Status == "Review" || row.Status == "Failed";
-                    case 3: return row.Status == "Keep";
-                    case 4: return row.Status == "Moved";
-                    case ConflictFilter: return row.HasDuplicateMergeConflict;
-                    default: return true;
-                }
-            }).ToList();
+            var view = Preview.Filter(current, query, filterPicker.SelectedIndex);
             grid.ItemsSource = view;
             if (selected != null && view.Contains(selected)) grid.SelectedItem = selected;
             else if (filterPicker.SelectedIndex == ConflictFilter && view.Count > 0) grid.SelectedItem = view[0];
