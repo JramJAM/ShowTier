@@ -137,18 +137,10 @@ To follow Windows at any time, choose **System Default** or right-click the sun 
 | A move failed. | Choose **Needs review** and select the row for details. Check permissions and whether the destination is occupied before scanning again. |
 | I cannot undo a move. | Check that both locations are available, the original folder name is free and the moved folder is unchanged. After an interruption, inspect both locations before trying again. |
 
-## License
-
-Copyright (c) 2026 JAM ShowTier contributors.
-
-This revision of JAM ShowTier is source-available under [MIT + Commons Clause](LICENSE). The MIT License is subject to the Commons Clause v1.0.
-
-You can use the software personally or internally at work, study and modify the source, and freely share original copies, forks and derivative works. Keep the copyright and permission notices together with the Commons Clause notice.
-
-The license excludes the right to "Sell" the software as defined in the Commons Clause. This includes charging third parties for a product or service whose value comes entirely or substantially from ShowTier's functionality, including qualifying hosting, consulting or support services.
-
-Earlier versions remain subject to the terms under which you received them. Check the license for your version. Builds from this revision include the full terms in `app/LICENSE`.
-
-For the matching source code and build instructions, open the [ShowTier release](https://github.com/JramJAM/ShowTier/releases) that matches the date on your ZIP and select **Source code (zip)** under **Assets**. See `CONTRIBUTING.md` in that download.
+## Third-party notices
 
 The bundled MediaInfo library retains its own license and third-party notices in `app/MediaInfo.License.html`. You can download the [MediaInfoLib 26.10 source and dependencies](https://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z).
+
+## License
+
+This software is source-available under the [MIT License with Commons Clause v1.0](LICENSE).
