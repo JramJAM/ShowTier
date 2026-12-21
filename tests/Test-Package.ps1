@@ -134,7 +134,7 @@ try {
     $data.Presets[0].Name = $label
     [IO.File]::WriteAllText($profile, ($data | ConvertTo-Json -Depth 5))
     $zip = & $builder -Package -OutputDirectory $work
-    if ($zip.Name -cnotmatch '^JAM ShowTier-[0-9]{8}\.zip$') { throw 'Unexpected package name.' }
+    if ($zip.Name -cnotmatch '^JAM ShowTier-Windows-[0-9]{8}\.zip$') { throw 'Unexpected package name.' }
     $hash = (Get-FileHash -LiteralPath $zip.FullName).Hash
     Test-ReleaseGuard
     $blocked = $false
@@ -144,7 +144,7 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $outside)
     $folder = Join-Path $outside $portableFolder
     $expected = @("$product.exe",'app\README.md','app\LICENSE','app\MediaInfo.dll','app\MediaInfo.License.html')
-    $screens = @('docs/screenshots/organizer.png','docs/screenshots/color-themes.png')
+    $screens = @('docs/screenshots/organizer.png','docs/screenshots/color-themes.png','docs/screenshots/linux.png')
     $manual = Get-Content -Raw -LiteralPath (Join-Path $folder 'app\README.md')
     foreach ($image in $screens) {
         if (!$manual.Contains("]($image)")) { throw 'Missing screenshot reference.' }

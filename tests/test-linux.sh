@@ -19,7 +19,7 @@ import sys, tarfile
 
 files = {"JAM ShowTier", "app/ShowTier.dll", "app/ShowTier.deps.json", "app/ShowTier.runtimeconfig.json",
          "app/LICENSE", "app/README.md", "app/GtkSharp.LICENSE", "app/GtkSharp.NOTICE",
-         "app/docs/screenshots/color-themes.png", "app/docs/screenshots/organizer.png"}
+         "app/docs/screenshots/color-themes.png", "app/docs/screenshots/organizer.png", "app/docs/screenshots/linux.png"}
 files.update("app/" + name + "Sharp.dll" for name in ("Gtk", "Gdk", "GLib", "Atk", "Gio", "Cairo", "Pango"))
 dirs = {"ShowTier", "ShowTier/app", "ShowTier/app/docs", "ShowTier/app/docs/screenshots"}
 with tarfile.open(sys.argv[1]) as archive:
@@ -29,7 +29,7 @@ with tarfile.open(sys.argv[1]) as archive:
     for m in archive:
         assert m.mode == (0o755 if m.isdir() or m.name == "ShowTier/JAM ShowTier" else 0o644)
         assert not m.uid and not m.gid
-    for path in ("LICENSE", "README.md", "docs/screenshots/organizer.png", "docs/screenshots/color-themes.png"):
+    for path in ("LICENSE", "README.md", "docs/screenshots/organizer.png", "docs/screenshots/color-themes.png", "docs/screenshots/linux.png"):
         assert archive.extractfile("ShowTier/app/" + path).read() == Path(path).read_bytes()
     launcher = archive.extractfile("ShowTier/JAM ShowTier").read()
     assert b"\r" not in launcher and launcher == Path("src/linux/launch.sh").read_bytes()

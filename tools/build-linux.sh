@@ -31,7 +31,7 @@ install -m 644 "$work/publish"/{ShowTier.dll,ShowTier.deps.json,ShowTier.runtime
 install -m 644 "$work/publish"/{Atk,Cairo,Gdk,Gio,GLib,Gtk,Pango}Sharp.dll "$app/"
 install -m 644 LICENSE README.md src/linux/GtkSharp.NOTICE "$app/"
 install -m 644 "${LGPL2_FILE:-/usr/share/common-licenses/LGPL-2}" "$app/GtkSharp.LICENSE"
-install -m 644 docs/screenshots/{organizer,color-themes}.png "$app/docs/screenshots/"
+install -m 644 docs/screenshots/{organizer,color-themes,linux}.png "$app/docs/screenshots/"
 if $package; then
     # DrvFS can report every file as executable. Set the archive modes explicitly.
     (

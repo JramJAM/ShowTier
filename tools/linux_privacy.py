@@ -14,6 +14,8 @@ APP = "Intelligent Anime Library Organizer"
 VENDOR = b"8d999343dd13cbec73f3fcbc3062d4aac723c5d8"
 # Keep approved blob/path pairs for every reachable revision.
 SCREENSHOTS = {
+    b"72e0bbf99fcaadd90d563d1b19fd61750d0c56e4": "docs/screenshots/color-themes.png",
+    b"2eca2b5dc9a3dbe2389b33197337f2d5b64ca174": "docs/screenshots/linux.png",
     b"298ce84c5a0c037d20e9f0ba71dc97be1a5f8abe": "docs/screenshots/organizer.png",
     b"9bf0603779eeb386b1bec0b500f0c28ee9506761": "docs/screenshots/color-themes.png",
     b"071b83dbfe8cb2c870a292f0de00ef74f0bf9ac4": "docs/screenshots/organizer.png",

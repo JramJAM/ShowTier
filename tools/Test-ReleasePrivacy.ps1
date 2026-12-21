@@ -20,7 +20,7 @@ try {
         $notes = Get-Item -LiteralPath $MessageFile -Force
         if ($notes.PSIsContainer) { throw 'Missing notes file.' }
         $body = [IO.File]::ReadAllText($notes.FullName)
-        if ([IO.Path]::GetFileName($zip) -cnotmatch '^JAM ShowTier-([0-9]{8})\.zip$') { throw 'Unknown release tag.' }
+        if ([IO.Path]::GetFileName($zip) -cnotmatch '^JAM ShowTier-Windows-([0-9]{8})\.zip$') { throw 'Unknown release tag.' }
         $source = "https://github.com/JramJAM/ShowTier/archive/refs/tags/$($Matches[1]).zip"
         $library = 'https://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z'
         if (!$body.Contains($source) -or !$body.Contains($library)) { throw 'Missing corresponding source links.' }
@@ -38,6 +38,7 @@ try {
     $expected.Add('ShowTier/app/MediaInfo.License.html', 'assets/MediaInfo.License.html')
     $expected.Add('ShowTier/app/docs/screenshots/organizer.png', 'docs/screenshots/organizer.png')
     $expected.Add('ShowTier/app/docs/screenshots/color-themes.png', 'docs/screenshots/color-themes.png')
+    $expected.Add('ShowTier/app/docs/screenshots/linux.png', 'docs/screenshots/linux.png')
     # This builder writes a seekable, ASCII-named, classic ZIP. Its local
     # headers (30 bytes), central headers (46) and end record (22) need no
     # extra fields, comments, data descriptors or prepended/appended bytes.

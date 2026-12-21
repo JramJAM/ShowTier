@@ -7,3 +7,35 @@ These libraries are separate from ShowTier and retain their own license.
 You may replace them with interface-compatible versions, modify them for
 your own use and reverse engineer the application to debug these changes.
 GTK, .NET and MediaInfo are supplied by the operating environment.
+
+Library source and build projects
+https://codeload.github.com/GtkSharp/GtkSharp/tar.gz/964cb9c31506adf7c1c68fe8a6ac8c8076237f3a
+
+Parts of CairoSharp, GLibSharp and GioSharp carry the following MIT notices.
+
+Copyright (C) 2003-2005 Ximian Inc.
+Copyright (C) 2003-2004, 2007-2011 Novell Inc.
+Copyright (C) 2005-2006 John Luke
+Copyright (C) 2006 Alp Toker
+Copyright (C) 2008 Jordi Mas i Hernandez
+Copyright (C) 2010 Rickard Edström
+Copyright (C) 2013 Xamarin Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

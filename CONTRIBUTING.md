@@ -42,7 +42,7 @@ After reviewing the Windows hooks, use `git config --local core.hooksPath .githo
 
 Windows reads local settings, Move History and the episode cache under the original application data folder in memory. Checks cover saved presets and folders, staging paths, move details, copied values and common serialized forms. A missing profile limits what the scanner can recognize. If a file is unreadable, preserve it and investigate privately. Never copy personal data into a test or another checkout. Review common words, transformed text and data known only on other devices yourself.
 
-The ZIP build scans the source inputs and finished archive. It requires the expected seven files, exact support file contents and reviewed images. Use only screenshots captured with disposable data. Check each image visually and inspect its metadata before registering its path and Git blob ID in both scanners. Keep previous approvals for history checks.
+The ZIP build scans the source inputs and finished archive. It requires the expected eight files, exact support file contents and reviewed images. Use only screenshots captured with disposable data. Check each image visually and inspect its metadata before registering its path and Git blob ID in both scanners. Keep previous approvals for history checks.
 
 Before uploading a release, set `$zip` and `$notes` to the final archive and the local UTF-8 release notes file. Run this from the reviewed checkout.
 
@@ -103,9 +103,12 @@ is for the maintainer's checkout.
 
 ## Corresponding source
 
-Build each release from the clean commit targeted by its date tag. Include both links below beside the binary in the release notes, replacing `YYYYMMDD` with the tag. GitHub generates the first archive from that tag, including the build scripts.
+Build each release from the clean commit targeted by its date tag. Include the links below beside the binaries in the release notes, replacing `YYYYMMDD` with the tag. GitHub generates the first archive from that tag, including the build scripts.
 
 - [JAM ShowTier source](https://github.com/JramJAM/ShowTier/archive/refs/tags/YYYYMMDD.zip)
 - [MediaInfoLib 26.10 source, dependencies and build projects](https://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z)
+- [GtkSharp 3.24.24.95 source and build projects](https://codeload.github.com/GtkSharp/GtkSharp/tar.gz/964cb9c31506adf7c1c68fe8a6ac8c8076237f3a)
 
-Check both downloads against the release inputs. The 26.10 source archive has SHA-256 `4af638ec0da9a81736a0ff02294f55edd91acf385cb4e3f8a0dd0b2f2d88fbed`. Retain matching source for as long as you distribute binaries. If an upstream download disappears, provide a verified copy and update the links and checks before distributing again. When replacing a same-day release, preserve access to the earlier source by its full commit ID.
+Check all downloads against the release inputs. The GtkSharp archive has SHA-256 `7e1e6bc4ae1ad356f884512cc3d58f7e1c642ee5dfafc7ded547473d287f3cef`. To build its libraries with the .NET 6 SDK, run `dotnet tool restore` and `dotnet cake build.cake --BuildVersion=3.24.24.95 --BuildTarget=PackageNuGet` from the upstream source root.
+
+The 26.10 source archive has SHA-256 `4af638ec0da9a81736a0ff02294f55edd91acf385cb4e3f8a0dd0b2f2d88fbed`. Retain matching source for as long as you distribute binaries. If an upstream download disappears, provide a verified copy and update the links and checks before distributing again. When replacing a same-day release, preserve access to the earlier source by its full commit ID.

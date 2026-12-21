@@ -61,7 +61,7 @@ class Privacy(unittest.TestCase):
     def test_only_reviewed_screenshot_bytes_and_paths(self):
         folder = self.repo / "docs/screenshots"
         folder.mkdir(parents=True)
-        for name in ("organizer.png", "color-themes.png"):
+        for name in ("organizer.png", "color-themes.png", "linux.png"):
             image = folder / name
             image.write_bytes((SCANNER.parents[1] / "docs/screenshots" / name).read_bytes())
             self.git("add", ".")

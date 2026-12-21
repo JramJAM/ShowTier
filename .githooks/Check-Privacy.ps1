@@ -21,6 +21,8 @@ $reason = 'could not read local privacy settings, move history or duration cache
 $vendor = '8d999343dd13cbec73f3fcbc3062d4aac723c5d8'
 # Approved Git blob IDs include earlier, visually reviewed screenshots for history.
 $screenshots = @{
+    '72e0bbf99fcaadd90d563d1b19fd61750d0c56e4' = 'docs/screenshots/color-themes.png'
+    '2eca2b5dc9a3dbe2389b33197337f2d5b64ca174' = 'docs/screenshots/linux.png'
     '298ce84c5a0c037d20e9f0ba71dc97be1a5f8abe' = 'docs/screenshots/organizer.png'
     '9bf0603779eeb386b1bec0b500f0c28ee9506761' = 'docs/screenshots/color-themes.png'
     '071b83dbfe8cb2c870a292f0de00ef74f0bf9ac4' = 'docs/screenshots/organizer.png'
@@ -120,7 +122,7 @@ function Assert-BuildFile([string]$Path, [byte[]]$Bytes) {
 function Test-BuildInputs {
     $inputs = @('LICENSE', 'README.md', 'tools/Build.ps1', 'src/MainWindow.xaml', 'src/ThemeGallery.xaml',
         'src/ThemeManager.xaml', 'assets/MediaInfo.dll', 'assets/MediaInfo.License.html',
-        'docs/screenshots/organizer.png', 'docs/screenshots/color-themes.png')
+        'docs/screenshots/organizer.png', 'docs/screenshots/color-themes.png', 'docs/screenshots/linux.png')
     foreach ($item in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'src') -Filter '*.cs' -File -Force) {
         $inputs += 'src/' + $item.Name
     }

@@ -18,7 +18,7 @@ if (!$PSBoundParameters.ContainsKey('OutputDirectory')) {
 }
 $destination = Get-Item -LiteralPath $OutputDirectory -Force
 if (!$destination.PSIsContainer) { throw 'Choose an existing output directory.' }
-$leaf = if ($Package) { "$product-$(Get-Date -Format yyyyMMdd).zip" } else { $portableFolder }
+$leaf = if ($Package) { "$product-Windows-$(Get-Date -Format yyyyMMdd).zip" } else { $portableFolder }
 $target = Join-Path $destination.FullName $leaf
 if (Test-Path -LiteralPath $target) { throw 'Output already exists. Choose a fresh folder with -OutputDirectory.' }
 $name = '.organizer-' + [guid]::NewGuid().ToString('N')
@@ -109,7 +109,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $support
     $images = Join-Path $support 'docs\screenshots'
     [void][IO.Directory]::CreateDirectory($images)
-    foreach ($imageName in 'organizer.png','color-themes.png') {
+    foreach ($imageName in 'organizer.png','color-themes.png','linux.png') {
         Copy-Item -LiteralPath (Join-Path $root "docs\screenshots\$imageName") -Destination $images
     }
     Build-Executable
