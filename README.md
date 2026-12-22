@@ -74,6 +74,10 @@ Choose **Compare folders** and select a second show to compare episodes and bitr
 
 If two shows would end up in the same folder, choose **Merge conflicts** on Windows or **Conflicts** on Linux. Select a conflict and choose **Preview merge**. This shows how the files compare without combining folders or overwriting anything.
 
+In this Linux example, both copies of **Orchid Bay** qualify for **Low**. Moving both would put them in the same folder, so ShowTier marks them **Review**. The two checked shows from Staging can still move.
+
+![Linux preview with two Orchid Bay folders marked Duplicate and two checked moves from Staging](docs/screenshots/linux.png)
+
 To move a **Review** folder yourself, first check the reason for the warning. ShowTier needs to be able to read the folder, and the destination name must be free.
 
 - **Windows** — Right-click the row, choose **Override decision** and pick a library.
