@@ -2,47 +2,19 @@
 
 ## Overview
 
-JAM ShowTier checks the file size or bitrate of your TV episodes and suggests a library for each show. Sort an existing collection or bring in new shows from **Staging**.
+JAM ShowTier helps you organize TV shows into three libraries by episode size or bitrate. You can sort shows you already have or use **Staging** as an inbox for new ones.
 
-**Scanning only creates a preview.** You decide which moves to confirm. Each move takes the whole show folder, including seasons, subtitles, artwork and extras.
+**Scanning only creates a preview.** You choose which moves to confirm. Each move takes the whole show folder, including seasons, subtitles, artwork and extras.
 
-## System Requirements
-
-- **Windows** requires Windows 11 x64 and .NET Framework 4.8 or 4.8.1. The Windows package includes MediaInfo.
-- **Linux** requires an x86-64 desktop with GTK 3.24, .NET 10 Runtime, glibc 2.28 or newer, Linux kernel 5.8 or newer and a mounted proc filesystem. Use a case-sensitive filesystem with UTF-8 names. Install MediaInfo (`libmediainfo.so.0`) for bitrate scans and video details, and `xdg-open` to open folders.
-- On either system, you need permission to read the folders. Moving shows also requires write access to the destination and permission to remove the originals.
-
-## Installation
-
-Open the [latest JAM ShowTier release](https://github.com/JramJAM/ShowTier/releases/latest). Under **Assets**, choose the JAM ShowTier download for your operating system. The source code downloads are for developers.
-
-### Windows
-
-1. Download the **Windows ZIP**. Right-click it in File Explorer and choose **Extract All**.
-2. Extract into a new location. Open **ShowTier** and double-click **JAM ShowTier.exe**.
-
-### Linux
-
-1. Install the dependencies with your distribution's software manager. On Ubuntu 26.04, you can use this command.
-
-   ```sh
-   sudo apt install dotnet-runtime-10.0 libgtk-3-0t64 libmediainfo0v5 xdg-utils
-   ```
-
-2. Download the **Linux tar.gz**. Extract the entire archive into a new location in your home folder.
-3. Open the extracted **ShowTier** folder. Run **JAM ShowTier**, or open a terminal in that folder and run `"./JAM ShowTier"`.
-
-Keep the launcher and the lowercase `app` folder together. The offline guide is in `app/README.md`.
-
-**Upgrading on Windows?** Save your preset changes, let moves finish and close the old copy. Extract separately and use the same account on the same computer. Check your presets and **Move history** before scanning again. Earlier built-in themes are no longer bundled. If your old selection is unavailable, the app follows Windows. You can import a compatible JSON theme if you have one.
+New here? [Check the requirements](#system-requirements) and [install ShowTier](#installation) first. The screenshots use fictional shows and folders.
 
 ## Getting Started
 
-For your first scan, try a copy of one show in Staging and three empty destination folders.
+Try your first scan with a copy of one show. You can see where it would go before moving anything.
 
-1. Create three separate folders for **Gigas**, **High** and **Low**. Choose each with its three-dot button or type the full path.
-2. Optionally choose **Staging** for incoming shows. On Windows it's above the preview. On Linux it's in the **Library** pane. Leave it empty to scan just the three libraries. None of these folders can contain another.
-3. Give each show its own folder directly inside a library or Staging. Season subfolders are fine. Loose files at the top level are skipped.
+1. Open **JAM ShowTier.exe** on Windows or run `"./JAM ShowTier"` in the extracted **ShowTier** folder on Linux.
+2. Create four empty folders side by side. Use **Gigas**, **High** and **Low** for your libraries and **Staging** for incoming shows. Keep each folder outside the other three.
+3. Copy a show folder into **Staging**. Put each show directly inside its library or Staging. Season folders can go inside the show. ShowTier skips loose files at the top level.
 
    ```text
    Staging
@@ -54,111 +26,167 @@ For your first scan, try a copy of one show in Staging and three empty destinati
            └── Trailer.mp4
    ```
 
-4. Under **Sort by**, choose **File size** or **Bitrate**. The two episodes in this example determine the decision. The trailer travels with the show.
-5. Choose **Save preset…** to reuse the settings. On Windows, open the three-dot menu beside **Preset** first.
-6. Select **Scan library**. Select a show to see the reason for its decision.
+4. Use the **…** button beside each folder field to choose its location. On Windows, look above **Move preview** for **Staging**. On Linux, open **Library** to find all four fields.
+5. Under **Sort by**, choose **File size** and leave the limits at their defaults. Select **Scan library**.
+6. Select the show and choose **Explain decision**. In the example above, the two episodes count toward the decision. The trailer goes with the show if you move it.
+
+To sort an existing collection, choose your three library folders and leave **Staging** blank. When you do use Staging, ShowTier scans all four folders together.
 
 ## How to Use
 
-### Read the preview
+### Read the move preview
 
-Drag the divider to resize the library pane. Hide or restore it with **«** and **»** on Windows or **Library** on Linux. The examples below use fictional shows and folders.
+Read across a row to see where a show is now and where ShowTier suggests putting it. Look for **Current** and **Destination** on Windows or **From** and **To** on Linux. Select the row for a longer explanation below the list.
 
-On Windows, read **Current**, **Destination** and **Note**. In this bitrate scan, **Paper Kite Club** has three episodes in High and three in Low. A tie in Staging leaves the folder there for review.
+![Windows bitrate preview with four checked moves and Paper Kite Club selected for review](docs/screenshots/organizer.png)
 
-![Windows bitrate scan showing four moves, two kept shows and one tie](docs/screenshots/organizer.png)
+In this example, five of the six episodes of **Apricot Airship** fall in **High**, so ShowTier suggests moving the whole show there from **Gigas**. **Paper Kite Club** splits evenly between High and Low. It stays in Staging for you to decide.
 
-On Linux, read **From**, **To** and **Note**. **Main** counts the episodes used for sorting. Both copies of **Orchid Bay** would move into the same folder, so ShowTier leaves them for review.
-
-![Linux file size scan showing two proposed moves, an empty folder and two duplicate folders](docs/screenshots/linux.png)
-
-| Decision | What happens |
+| Decision | What it means |
 | --- | --- |
-| **Move** | ShowTier proposes moving the folder. It starts checked. |
+| **Move** | ShowTier has checked this folder for the next move. Clear its box to leave it in place. |
 | **Keep** | The show already fits its library. |
-| **Review** | The folder stays where it is. Select it to see why. |
-| **Manual move** | You chose a destination for this scan. Check the box to include it. |
-| **Moved** or **Failed** | The move finished or needs attention. Select the row for details. |
+| **Review** | The folder stays in place. Read **Note** or choose **Explain decision** to find out why. |
+| **Manual move** | You picked a destination for this scan. ShowTier checks the box automatically. |
+| **Moved** or **Failed** | Select the row to see the outcome of a move. |
 
-Select **Explain decision** for the individual files. Recognized extras, specials, OVAs, empty videos and disc images do not count in the decision.
+Drag the divider for more room. Hide or reopen the folder pane with **«** or **»** on Windows or **Library** on Linux.
 
-### Choose how episodes are measured
+### Choose how to sort episodes
 
-File size uses decimal gigabytes (GB). Bitrate uses the whole file size, including audio, and the running time to calculate megabits per second (Mbps).
+Use **File size** to group episodes by how much space each one takes. Use **Bitrate** to account for running time. ShowTier calculates the average megabits per second (Mbps) from the entire file, including audio.
 
-| Library | Default size per episode | Default bitrate per episode |
+| Library | Default file size per episode | Default bitrate per episode |
 | --- | --- | --- |
 | Gigas | 4 GB or more | 40 Mbps or more |
 | High | 2 GB to under 4 GB | 20 Mbps to under 40 Mbps |
 | Low | Under 2 GB | Under 20 Mbps |
 
-A library qualifies when **at least half** the main episodes fall in its range. Six 3 GB episodes and four 1 GB episodes put a show in **High**.
+ShowTier counts how many main episodes fall in each range. It skips recognized extras, specials, OVAs, empty videos and disc images. A library qualifies when **at least half** the main episodes fit.
 
-- If two libraries qualify, the current library wins if it qualifies. Otherwise the show needs review.
-- If none qualify, the show needs review.
-- Edit the limits to change the ranges. Ranges cannot overlap. A shared cutoff goes to the higher tier. Episodes in gaps count toward the total without qualifying for a tier.
-- **Parallel Scan** on Windows and **Shows at once** on Linux control how many shows are scanned together. Choose 1 to 5. The default is 4.
+- If two libraries qualify, the show stays in its current library if that’s one of them. Otherwise you’ll see **Review**.
+- If none qualify, you’ll also see **Review**. For example, a show with one episode in each range has no winner.
+- To change the ranges, edit the limits beside the library names and scan again. Ranges can’t overlap. A shared cutoff goes to the higher library, so exactly 4 GB counts as Gigas by default. Episodes in gaps still count toward the total.
 
-### Compare folders and resolve conflicts
+### Compare copies and choose a destination
 
-- Right-click a row to open the folder. On Linux you can also select **Folder actions**.
-- Choose **Compare folders** and a second show to compare coverage and bitrate.
-- Use **Merge conflicts** on Windows or **Conflicts** on Linux to see competing moves. Double-click a conflict or select **Preview merge** to compare the videos. The preview never merges or overwrites files.
-- To change a **Review** decision, right-click the row. On Windows choose **Override decision** and a destination. On Linux choose **Plan move to** the desired library. The folder must be readable and the destination free. Choose **Restore Review decision** to cancel this override.
+Choose **Compare folders** and select a second show to compare episodes and bitrates. To inspect the files yourself, right-click a row on Windows or choose **Folder actions** on Linux and open the folder.
 
-### Apply selected moves
+If two shows would end up in the same folder, choose **Merge conflicts** on Windows or **Conflicts** on Linux. Select a conflict and choose **Preview merge**. This shows how the files compare without combining folders or overwriting anything.
 
-**Filters can hide checked moves.** Applying, checking all or clearing checks affects the entire list.
+To move a **Review** folder yourself, first check the reason for the warning. ShowTier needs to be able to read the folder, and the destination name must be free.
 
-1. Use the result filter and search box to find shows. Press **Esc** in the search box to clear the name. Return to **All results** on Windows or **All shows** on Linux.
-2. Select **Clear checks**, then check only the shows you want to move. Try one first.
-3. Select the button showing the number of moves. Review the totals for each destination and choose **Yes** to proceed.
+- **Windows** — Right-click the row, choose **Override decision** and pick a library.
+- **Linux** — Select the row, open **Folder actions** and choose **Plan move to** followed by the library name.
 
-**Cancel** stops further work. Completed moves stay in place. Avoid editing the folders while ShowTier is moving them.
+This checks the move for the current scan. Choose **Restore Review decision** from the same menu to take it off the list of planned moves.
 
-Across drives, ShowTier copies and verifies files before removing originals. On Linux, a move can stop if it cannot preserve ownership, permissions, timestamps, hard links, extended attributes or access control lists. Use native Linux storage that supports safe renames. Symbolic links, special files and mounted folders inside a show require review.
+### Move only the shows you want
+
+**Checked moves still count when a search or filter hides them.** Selecting all moves or clearing checks also affects the entire list.
+
+1. Clear the search box and choose **All results** on Windows or **All shows** on Linux.
+2. Select **Clear checks**. Check the box beside one show to try a single move.
+3. Look for **Apply 1 move**. If the number is larger than you expect, check the list again.
+4. Select the button, review the totals for each destination and confirm. Leave the folders alone while the move runs.
+
+When moving between drives, ShowTier copies and verifies the files before removing the originals. If you select **Cancel**, wait for ShowTier to stop. Completed moves stay in place.
 
 ### Undo a move
 
-1. Open **Move history** under the same account on the same computer.
-2. Select a record. Choose **Undo selected move** for one show or **Undo batch** for eligible moves confirmed together.
-3. Confirm the restore and scan again. A show that came from Staging returns there.
+1. Open **Move history** on the same computer under the same account.
+2. Select a record. Choose **Undo selected move** to return one folder or **Undo batch** for eligible moves you confirmed together.
+3. Confirm and scan again. A show that came from Staging returns there.
 
-### Save and reuse settings
+### Save a library setup
 
-Select a preset to reload its folders, sorting method, limits and scan parallelism. Choose **Save preset…** with the same name to replace it, or enter a new name to keep both. Deleting a preset leaves your shows in place.
+Choose **Save preset…**. On Windows, open the **…** menu beside **Preset** first. Give the setup a name or reuse an existing name to replace it. Selecting a preset restores the folders, sorting method, limits and number of shows scanned together.
 
-ShowTier stores presets, appearance, imported themes, cached durations and history locally. Set up folders separately on each computer. Keep Windows and Linux profiles separate.
+**Parallel Scan** on Windows and **Shows at once** on Linux let you scan 1 to 5 shows at a time. The default is 4. Try a lower number if the drive struggles during scans.
 
-### Change the appearance
+Deleting a preset leaves your shows in place. ShowTier keeps presets, themes, cached durations and move history on your computer. Set up Windows and Linux separately.
 
-**Windows** — Open the palette beside the sun or moon. Choose **Add/remove themes** and **Add from JSON** to import themes or collections. Use **Remove selected** to remove imported themes and **Save changes** to keep your edits. The example shows two imported themes.
+### Change the colors
 
-![Windows Color themes gallery with two imported previews and Midnight Lake selected](docs/screenshots/color-themes.png)
+On Windows, select the **sun or moon** to switch between light and dark. Right-click it and choose **Follow Windows** to follow the desktop again.
 
-Click a card or use the arrow keys to apply it immediately. **Home** selects **System Default**. Choose **Done** or press **Esc** to close the gallery. The sun or moon switches light and dark mode. Right-click it and choose **Follow Windows** to restore automatic changes.
+Open the **palette** to choose a color theme. The example shows two imported themes with **Midnight Lake** active.
 
-**Linux** — Open **Themes**. Choose **Import…** to add JSON files, or select a theme and choose **Remove**. Select a theme and choose **Apply** to save. Choose **System Default** to follow GTK. The **Light** or **Dark** button changes only ShowTier.
+![Windows Color themes gallery with Midnight Lake selected and Harbor Mist beside it](docs/screenshots/color-themes.png)
 
-Both versions accept compatible schema 2 JSON themes or collections with five swatches and named color roles. Duplicate IDs are skipped when importing an existing theme again. Removing a theme leaves the source file alone. Desktop high contrast takes priority.
+- **Windows** — Choose **Add/remove themes** → **Add from JSON…** to import a theme or collection. Use **Remove selected** to remove one. Choose **Save changes**, then click a card or use the arrow keys to apply it. Select **Done** to close the gallery.
+- **Linux** — Use **Light** or **Dark** to change ShowTier’s appearance. Open **Themes** to choose a theme, **Import…** to add one or **Remove** to take one off the list. Select **Apply** to save.
+
+Choose **System Default** to follow your desktop. High contrast takes priority. Both versions accept compatible schema 2 JSON themes and collections. Removing a theme leaves the original file alone.
+
+## System Requirements
+
+You need permission to read the folders you scan. To move a show, you also need permission to write to the destination and remove the original.
+
+- **Windows** — 64-bit Windows 11 with .NET Framework 4.8 or 4.8.1. MediaInfo is included.
+- **Linux** — An x86-64 desktop with GTK 3.24, .NET 10 Runtime, glibc 2.28 or later, Linux kernel 5.8 or later and a mounted `/proc`. Use case-sensitive storage with UTF-8 filenames. Install MediaInfo (`libmediainfo.so.0`) for bitrate scans and video details, and `xdg-open` to open folders.
+
+## Installation
+
+Open the [latest JAM ShowTier release](https://github.com/JramJAM/ShowTier/releases/latest). Under **Assets**, choose the download for your system. Skip the source code archives.
+
+### Windows
+
+1. Download the **JAM ShowTier Windows ZIP**.
+2. Right-click the ZIP in File Explorer, choose **Extract All** and select a new location.
+3. Open the extracted **ShowTier** folder and double-click **JAM ShowTier.exe**.
+
+### Linux
+
+1. Download the **JAM ShowTier Linux TAR.GZ**.
+2. Install any missing packages. On Ubuntu 26.04, run the following command in a terminal.
+
+   ```sh
+   sudo apt install dotnet-runtime-10.0 libgtk-3-0t64 libmediainfo0v5 xdg-utils
+   ```
+
+3. Extract the entire archive into your home folder. Open a terminal in the extracted **ShowTier** folder and run the launcher as your regular user.
+
+   ```sh
+   "./JAM ShowTier"
+   ```
+
+On either system, keep the launcher beside the lowercase **app** folder. The included manual is at `app/README.md`. Once ShowTier opens, follow [Getting Started](#getting-started).
+
+### Upgrade ShowTier
+
+1. Let any moves finish, save your preset and close the old copy.
+2. Extract the new download into a separate folder. Open it on the same computer under the same account.
+3. Check your presets and **Move history** before scanning again. Keep the old copy until you’ve checked the new one.
+
+If you used an older built-in Windows theme that’s no longer available, ShowTier follows Windows. You can import a compatible theme from **Color themes**.
 
 ## Troubleshooting
 
-| Problem | What to try |
-| --- | --- |
-| The app will not open. | Check the requirements, close any running copy and extract the complete archive again. On Linux, check that the launcher has permission to run. |
-| A folder is unavailable. | Check the drive or network share. Choose separate folders without symbolic links or junctions. |
-| The preview is empty. | Clear search and filters. Put each show one folder below a selected location, then scan again. |
-| Bitrate is unavailable. | On Windows check for `app/MediaInfo.dll`. On Linux install the MediaInfo library. Use **Explain decision** to locate unreadable files or switch to **File size**. |
-| A move failed. | Select the row for details. Check permissions, available space and the destination before rescanning. |
-| Undo failed or a move was interrupted. | Check both locations. The original name must be free and the moved folder unchanged. Preserve any recovery folders starting with `.__ialo-` until you have verified the contents. |
+### ShowTier won’t open
 
-## Third-party notices
+Close any running copy and check the [system requirements](#system-requirements). Extract the entire download again if the **app** folder is missing. On Linux, run the launcher from a terminal to see any error. If it lost permission to run, use `chmod +x "JAM ShowTier"` in the extracted folder.
+
+### A show is missing or the preview is empty
+
+Clear the search and filters. Check that the drive or network share is available and that each show is in its own folder directly inside a selected location. Keep library folders separate and avoid symbolic links and junctions. Scan again.
+
+### A bitrate scan says the duration is unavailable
+
+Choose **Explain decision** to find the affected episode. One unreadable duration can put the entire show in **Review**. On Windows, check for `app/MediaInfo.dll`. On Linux, install `libmediainfo.so.0`. You can also switch to **File size** and scan again.
+
+### A move failed or won’t undo
+
+Select the row for details. Check free space, permissions and both folder locations. Undo needs the original name to be free and the moved folder to be unchanged.
+
+On Linux, links, special files and mounted folders inside a show can prevent a move. Some network shares and Windows-mounted drives can’t safely rename folders or preserve permissions and timestamps. Try native Linux storage.
+
+If a move was interrupted, reopen **Move history** and check both locations. Keep any recovery folders beginning with `.__ialo-` until you’ve verified the contents.
+
+---
 
 Windows includes MediaInfo and its notices in `app/MediaInfo.License.html`. See the [MediaInfoLib source and dependencies](https://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z).
 
 Linux includes the [GtkSharp libraries](https://github.com/GtkSharp/GtkSharp/tree/964cb9c31506adf7c1c68fe8a6ac8c8076237f3a) with `app/GtkSharp.NOTICE` and `app/GtkSharp.LICENSE`.
-
-## License
 
 This software is source-available under the [MIT License with Commons Clause v1.0](LICENSE).

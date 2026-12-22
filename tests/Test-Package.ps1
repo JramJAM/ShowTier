@@ -144,10 +144,12 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $outside)
     $folder = Join-Path $outside $portableFolder
     $expected = @("$product.exe",'app\README.md','app\LICENSE','app\MediaInfo.dll','app\MediaInfo.License.html')
-    $screens = @('docs/screenshots/organizer.png','docs/screenshots/color-themes.png','docs/screenshots/linux.png')
-    $manual = Get-Content -Raw -LiteralPath (Join-Path $folder 'app\README.md')
-    foreach ($image in $screens) {
-        if (!$manual.Contains("]($image)")) { throw 'Missing screenshot reference.' }
+    # The package also carries the original light Linux capture. Only dark captures appear in the guide.
+    $manualScreens = @('docs/screenshots/organizer.png','docs/screenshots/color-themes.png')
+    $manual = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $folder 'app\README.md')
+    $images = @([regex]::Matches($manual, '!\[[^\]\r\n]+\]\(([^)]+)\)') | ForEach-Object { $_.Groups[1].Value })
+    if (Compare-Object $manualScreens $images -CaseSensitive) { throw 'Unexpected or missing manual screenshots.' }
+    foreach ($image in $manualScreens + 'docs/screenshots/linux.png') {
         $expected += 'app\' + $image.Replace('/','\')
     }
     $manifest = Get-ChildItem -LiteralPath $outside -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($outside.Length+1) }
