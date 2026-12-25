@@ -11,18 +11,6 @@ namespace AnimeOrganizer
 {
     internal static class LicenseInteraction
     {
-        internal static Rect Target(Window owner)
-        {
-            var logo = (Border)owner.FindName("ProductLogo");
-            var header = (Border)owner.FindName("ProductHeader");
-            var bottom = logo.TranslatePoint(new Point(logo.ActualWidth / 2, logo.ActualHeight), owner);
-            double gap = header.TranslatePoint(new Point(0, header.ActualHeight), owner).Y - bottom.Y;
-            if (!logo.IsVisible || gap <= 0) return Rect.Empty;
-            double height = Math.Min(LicenseClick.Size, gap);
-            return new Rect(bottom.X - LicenseClick.Size / 2, bottom.Y + (gap - height) / 2,
-                LicenseClick.Size, height);
-        }
-
         private static bool Eligible(MouseEventArgs e)
         {
             return e.StylusDevice == null && Keyboard.Modifiers == ModifierKeys.Shift &&
@@ -32,57 +20,51 @@ namespace AnimeOrganizer
 
         internal static void Attach(Window owner)
         {
-            var header = (Border)owner.FindName("ProductHeader");
             var click = new LicenseClick();
             bool showing = false;
             Action cancel = delegate
             {
                 if (!click.Active) return;
                 click.Cancel();
-                if (header.IsMouseCaptured) header.ReleaseMouseCapture();
+                if (owner.IsMouseCaptured) owner.ReleaseMouseCapture();
             };
-            header.PreviewMouseDown += delegate(object sender, MouseButtonEventArgs e)
+            owner.PreviewMouseDown += delegate(object sender, MouseButtonEventArgs e)
             {
                 if (click.Active) { cancel(); return; }
-                if (showing || e.ChangedButton != MouseButton.Left || Mouse.Captured != null ||
-                    e.OriginalSource != header || !Eligible(e)) return;
-                var target = Target(owner);
+                if (showing || e.ChangedButton != MouseButton.Left || Mouse.Captured != null || !Eligible(e)) return;
                 var p = e.GetPosition(owner);
-                if (!target.Contains(p) || !click.Begin(p.X - target.X, p.Y - target.Y, true)) return;
-                if (!header.CaptureMouse()) { click.Cancel(); return; }
+                if (!click.Begin(p.X, p.Y, true)) return;
+                if (!owner.CaptureMouse()) { click.Cancel(); return; }
                 e.Handled = true;
             };
-            header.PreviewMouseMove += delegate(object sender, MouseEventArgs e)
+            owner.PreviewMouseMove += delegate(object sender, MouseEventArgs e)
             {
                 if (!click.Active) return;
-                var target = Target(owner);
                 var p = e.GetPosition(owner);
-                click.Move(p.X - target.X, p.Y - target.Y,
-                    Eligible(e) && e.LeftButton == MouseButtonState.Pressed && target.Contains(p));
-                if (!click.Active && header.IsMouseCaptured) header.ReleaseMouseCapture();
+                click.Move(p.X, p.Y, Eligible(e));
+                if (!click.Active && owner.IsMouseCaptured) owner.ReleaseMouseCapture();
             };
-            header.PreviewMouseUp += delegate(object sender, MouseButtonEventArgs e)
+            owner.PreviewMouseUp += delegate(object sender, MouseButtonEventArgs e)
             {
                 if (!click.Active) return;
-                var target = Target(owner);
                 var p = e.GetPosition(owner);
-                bool open = click.End(p.X - target.X, p.Y - target.Y, header.IsMouseCaptured &&
-                    e.ChangedButton == MouseButton.Left && Eligible(e) && target.Contains(p));
-                header.ReleaseMouseCapture();
+                bool open = click.End(p.X, p.Y, owner.IsMouseCaptured &&
+                    e.ChangedButton == MouseButton.Left && Eligible(e));
+                owner.ReleaseMouseCapture();
                 if (!open) return;
                 e.Handled = true;
                 showing = true;
                 try { Show(owner); }
                 finally { showing = false; }
             };
-            header.LostMouseCapture += delegate { click.Cancel(); };
-            header.MouseLeave += delegate { cancel(); };
-            header.PreviewMouseWheel += delegate { cancel(); };
+            owner.LostMouseCapture += delegate { click.Cancel(); };
+            owner.MouseLeave += delegate { cancel(); };
+            owner.PreviewMouseWheel += delegate { cancel(); };
             owner.Deactivated += delegate { cancel(); };
             owner.LostKeyboardFocus += delegate { cancel(); };
             owner.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
-                if (!e.IsRepeat || (e.Key != Key.LeftShift && e.Key != Key.RightShift)) cancel();
+                if (e.Key != Key.LeftShift && e.Key != Key.RightShift) cancel();
             };
             owner.PreviewKeyUp += delegate { cancel(); };
         }

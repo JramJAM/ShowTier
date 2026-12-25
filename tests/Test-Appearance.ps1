@@ -164,14 +164,7 @@ function ClickButton($control) {
 
 function CheckLicenseTarget {
     $header = $main.FindName('ProductHeader')
-    $logo = $main.FindName('ProductLogo')
-    $bottom = $logo.TranslatePoint([Windows.Point]::new($logo.ActualWidth / 2,$logo.ActualHeight),$main)
-    $edge = $header.TranslatePoint([Windows.Point]::new(0,$header.ActualHeight),$main)
-    $target = $interaction.GetMethod('Target',[Reflection.BindingFlags]'Static, NonPublic').Invoke($null,@($main))
-    Assert ($target.Width -eq 8 -and $target.Height -eq 8) 'full target fits'
-    Assert ([Math]::Abs($target.X + 4 - $bottom.X) -lt 0.01 -and
-        [Math]::Abs($target.Y + 4 - ($bottom.Y + $edge.Y) / 2) -lt 0.01) 'centered below logo'
-    Assert ($main.InputHitTest([Windows.Point]::new($target.X+4,$target.Y+4)) -eq $header) 'empty header surface'
+    Assert ($main.InputHitTest([Windows.Point]::new(0,0)) -eq $header) 'empty client corner'
     Assert (!$header.Focusable -and !$header.ToolTip -and !$header.Cursor) 'unchanged header behavior'
 }
 

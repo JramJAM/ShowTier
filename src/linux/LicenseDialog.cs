@@ -45,8 +45,8 @@ namespace AnimeOrganizer
 
                 // The box allocation excludes its border and any client-side
                 // title bar. Measure from the client corner in GTK logical units.
-                double x = body.Allocation.X - body.BorderWidth + 2;
-                double y = body.Allocation.Y - body.BorderWidth + 2;
+                double x = body.Allocation.X - body.BorderWidth;
+                double y = body.Allocation.Y - body.BorderWidth;
                 switch (ev.Type)
                 {
                     case Gdk.EventType.ButtonPress:
@@ -64,20 +64,23 @@ namespace AnimeOrganizer
                     case Gdk.EventType.MotionNotify:
                         var move = (Gdk.EventMotion)ev;
                         licenseClick.Move(move.X - x, move.Y - y,
-                            move.Window == Window.Window && ShiftOnly(move.State, true));
+                            move.Window == Window.Window && ShiftOnly(move.State & ~Button1Mask, false));
                         if (!licenseClick.Active) Window.Window.EventCompression = compress;
                         break;
                     case Gdk.EventType.ButtonRelease:
                         var up = (Gdk.EventButton)ev;
                         Window.Window.EventCompression = compress;
                         if (licenseClick.End(up.X - x, up.Y - y, up.Window == Window.Window &&
-                            PrimaryMouse(up) && ShiftOnly(up.State, true)))
+                            PrimaryMouse(up) && ShiftOnly(up.State & ~Button1Mask, false)))
                         {
                             args.RetVal = true;
                             ShowLicense();
                         }
                         break;
                     case Gdk.EventType.KeyPress:
+                        var key = ((Gdk.EventKey)ev).Key;
+                        if (key != Gdk.Key.Shift_L && key != Gdk.Key.Shift_R) CancelClick();
+                        break;
                     case Gdk.EventType.KeyRelease:
                     case Gdk.EventType.LeaveNotify:
                     case Gdk.EventType.FocusChange:
