@@ -30,6 +30,37 @@ namespace AnimeOrganizer
             });
         }
 
+        private void CheckLicense()
+        {
+            const Gdk.ModifierType shift = Gdk.ModifierType.ShiftMask;
+            const Gdk.ModifierType held = shift | Gdk.ModifierType.Button1Mask;
+            Require(ShiftOnly(shift, false) && ShiftOnly(held, true) && !ShiftOnly(shift, true)
+                && !ShiftOnly(held | Gdk.ModifierType.ControlMask, true)
+                && !ShiftOnly(held | Gdk.ModifierType.Button3Mask, true), "Mouse modifier filtering");
+            const string title = "JAM ShowTier License";
+            Respond(title, ResponseType.Close, dialog => {
+                Require(dialog.TransientFor == Window && dialog.Modal && dialog.Resizable &&
+                    dialog.DestroyWithParent && dialog.WindowPosition == WindowPosition.CenterOnParent &&
+                    dialog.WidthRequest == 380 && dialog.HeightRequest == 300 &&
+                    dialog.GetWidgetForResponse((int)ResponseType.Close) is Button, "License window");
+                var labels = dialog.ContentArea.Children.OfType<Label>().Select(label => label.Text);
+                Require(labels.Contains("MIT + Commons Clause") && labels.Any(s =>
+                    s.Contains("app/GtkSharp.LICENSE") && s.Contains("app/GtkSharp.NOTICE")), "License notices");
+                var scroll = dialog.ContentArea.Children.OfType<ScrolledWindow>().Single();
+                var view = (TextView)scroll.Child;
+                Require(!view.Editable && view.WrapMode == WrapMode.WordChar && scroll.Vadjustment.Value == 0 &&
+                    view.Buffer.Text == File.ReadAllText(Environment.GetEnvironmentVariable("SHOWTIER_TEST_LICENSE")),
+                    "License text and initial scroll position");
+                view.Buffer.SelectRange(view.Buffer.StartIter, view.Buffer.EndIter);
+                Require(view.Buffer.HasSelection, "License text selection");
+                ShowLicense();
+                Require(Gtk.Window.ListToplevels().Count(w => w.Visible && w.Title == title) == 1, "Single license dialog");
+            });
+            ShowLicense();
+            Require(!showingLicense && !Gtk.Window.ListToplevels().Any(w => w.Visible && w.Title == title),
+                "License dismissal");
+        }
+
         internal async void RunChecks()
         {
             try
@@ -41,6 +72,7 @@ namespace AnimeOrganizer
                 await Task.Delay(150);
                 Require(Window.IsMapped && Window.IsRealized && scan.CanFocus && search.CanFocus && table.CanFocus,
                     "Window and focus targets");
+                CheckLicense();
                 appearance.Test();
                 for (int i = 0; i < paths.Length; i++)
                     paths[i].Text = Directory.CreateDirectory(Path.Combine(test, "Synthetic é", Organizer.SourceNames[i])).FullName;

@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="*.cs" Exclude="LinuxPath.cs" />
     <Compile Include="../ColorTheme.cs" />
+    <Compile Include="../LicenseClick.cs" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="ShowTier.LICENSE" />
     <PackageReference Include="GtkSharp" Version="3.24.24.95" />
   </ItemGroup>
   <PropertyGroup Condition="'$(DesktopTests)' == 'true'">

@@ -52,6 +52,7 @@ namespace AnimeOrganizer
             var body = Stack(10);
             body.BorderWidth = 12;
             Window.Add(body);
+            ConfigureLicenseClick(body);
 
             var header = Line(8);
             var panel = new ToggleButton("_Library") { Active = true, UseUnderline = true,

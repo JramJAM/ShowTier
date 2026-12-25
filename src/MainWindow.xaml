@@ -331,7 +331,7 @@
   </Window.Resources>
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <Border Background="{DynamicResource HeaderSurface}" Grid.Row="0">
+    <Border x:Name="ProductHeader" Background="{DynamicResource HeaderSurface}" Grid.Row="0">
       <DockPanel Margin="16,0,10,0" LastChildFill="True">
         <Button x:Name="AppearanceButton" DockPanel.Dock="Right" VerticalAlignment="Center" Width="34" Height="34" Padding="0" Margin="6,0,0,0"
                 ToolTip="{DynamicResource ModeAction}" ToolTipService.ShowOnDisabled="True"
@@ -364,7 +364,7 @@
             </Canvas>
           </Viewbox>
         </Button>
-        <Border Width="48" Height="48" Margin="0,0,15,0" CornerRadius="11" Background="{DynamicResource Selection}" VerticalAlignment="Center">
+        <Border x:Name="ProductLogo" Width="48" Height="48" Margin="0,0,15,0" CornerRadius="11" Background="{DynamicResource Selection}" VerticalAlignment="Center">
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
             <Border Width="24" Height="4" CornerRadius="2" Background="{DynamicResource SelectionText}" Margin="0,0,0,4"/>
             <Border Width="18" Height="4" CornerRadius="2" Background="{DynamicResource SelectionText}" Margin="0,0,0,4"/>

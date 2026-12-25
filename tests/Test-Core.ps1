@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $sources = 'Organizer', 'LocalData', 'Preview', 'DuplicateComparison', 'MergePreview', 'MoveHistory',
-    'MediaCache', 'MediaMetadata', 'WindowsPath' | ForEach-Object { Join-Path $project "src\$_.cs" }
+    'MediaCache', 'MediaMetadata', 'WindowsPath', 'LicenseClick' | ForEach-Object { Join-Path $project "src\$_.cs" }
 $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $folder = Join-Path $temp ('showtier-core-' + [Guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path $folder)

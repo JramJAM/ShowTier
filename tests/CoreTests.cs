@@ -38,6 +38,29 @@ namespace AnimeOrganizer
             throw new InvalidOperationException("Expected " + typeof(T).Name + " but operation succeeded.");
         }
 
+        private static void CheckClicks()
+        {
+            var click = new LicenseClick();
+            Check(!click.Begin(4, 4, false) && !click.End(4, 4, true), "Ineligible press");
+            Check(!click.Begin(-0.1, 2, true) && !click.Begin(2, 8, true), "Outside press");
+            Check(click.Begin(0, 0, true) && click.End(1, 1, true) && !click.End(1, 1, true), "One click");
+            Check(click.Begin(7.9, 7.9, true) && !click.End(8, 7, true), "Outside release");
+            Check(click.Begin(4, 4, true) && !click.End(4, 4, false), "Ineligible release");
+            click.Begin(7, 4, true);
+            click.Move(8, 4, true);
+            click.Move(7, 4, true);
+            Check(!click.End(7, 4, true), "Leave and re-enter");
+            click.Begin(2, 1, true);
+            click.Move(2, 5, true);
+            Check(!click.End(2, 1, true), "Drag and return");
+            click.Begin(4, 4, true);
+            click.Move(4, 4, false);
+            Check(!click.End(4, 4, true), "Modifier or button changed");
+            click.Begin(4, 4, true);
+            click.Cancel();
+            Check(!click.End(4, 4, true), "Lost focus or capture");
+        }
+
         public static int Main()
         {
             string root = Path.Combine(Path.GetTempPath(), "showtier-tests-" + Guid.NewGuid().ToString("N"));
@@ -49,6 +72,7 @@ namespace AnimeOrganizer
             try
             {
                 LocalData.Root = Path.Combine(root, "profile");
+                CheckClicks();
                 Classification(Libraries(root, "tiers"));
                 Duplicates(Libraries(root, "duplicates"));
                 Bitrate(Libraries(root, "media"));

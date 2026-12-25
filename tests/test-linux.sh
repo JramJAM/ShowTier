@@ -39,6 +39,7 @@ PY
 tar -C "$work/Relocated é" -xzf "${archive[0]}"
 export HOME="$work/profile" XDG_CONFIG_HOME="$work/profile/config"
 export XDG_CACHE_HOME="$HOME/cache" XDG_DATA_HOME="$HOME/data" SHOWTIER_TEST_HOME="$HOME"
+export SHOWTIER_TEST_LICENSE="$work/Relocated é/ShowTier/app/LICENSE"
 mkdir "$HOME"
 cd "$HOME"
 timeout 45s dotnet "$work/gui/bin/ShowTier/release/ShowTier.dll"

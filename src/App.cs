@@ -140,6 +140,7 @@ namespace AnimeOrganizer
                 startup = "Saved appearance could not be read. " + ex.Message;
             }
             appearance = new SystemAppearance(Window, darkMode, selected);
+            LicenseInteraction.Attach(Window);
             if (Application.Current != null) Application.Current.Resources = Window.Resources;
             Window.TaskbarItemInfo = new TaskbarItemInfo();
             Window.Height = Math.Max(Window.MinHeight, Math.Min(Window.Height, SystemParameters.WorkArea.Height));

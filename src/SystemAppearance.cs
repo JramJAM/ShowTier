@@ -273,11 +273,11 @@ namespace AnimeOrganizer
 
         private static void ScaleContent(Window window, double scale)
         {
-            // Keep the gallery bounded so its own list handles scrolling.
-            var gallery = window.Content as FrameworkElement;
-            if (gallery != null && gallery.Name == "ThemeGallery")
+            // Keep dialogs with their own scrolling regions bounded.
+            var panel = window.Content as FrameworkElement;
+            if (panel != null && (panel.Name == "ThemeGallery" || panel.Name == "LicenseBody"))
             {
-                gallery.LayoutTransform = scale > 1 ? new ScaleTransform(scale, scale) : Transform.Identity;
+                panel.LayoutTransform = scale > 1 ? new ScaleTransform(scale, scale) : Transform.Identity;
                 return;
             }
             var host = window.Content as ScrollViewer;

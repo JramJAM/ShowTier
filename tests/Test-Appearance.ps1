@@ -162,6 +162,47 @@ function ClickButton($control) {
     $control.GetType().GetMethod('OnClick', $instanceFlags).Invoke($control, $null)
 }
 
+function CheckLicenseTarget {
+    $header = $main.FindName('ProductHeader')
+    $logo = $main.FindName('ProductLogo')
+    $bottom = $logo.TranslatePoint([Windows.Point]::new($logo.ActualWidth / 2,$logo.ActualHeight),$main)
+    $edge = $header.TranslatePoint([Windows.Point]::new(0,$header.ActualHeight),$main)
+    $target = $interaction.GetMethod('Target',[Reflection.BindingFlags]'Static, NonPublic').Invoke($null,@($main))
+    Assert ($target.Width -eq 8 -and $target.Height -eq 8) 'full target fits'
+    Assert ([Math]::Abs($target.X + 4 - $bottom.X) -lt 0.01 -and
+        [Math]::Abs($target.Y + 4 - ($bottom.Y + $edge.Y) / 2) -lt 0.01) 'centered below logo'
+    Assert ($main.InputHitTest([Windows.Point]::new($target.X+4,$target.Y+4)) -eq $header) 'empty header surface'
+    Assert (!$header.Focusable -and !$header.ToolTip -and !$header.Cursor) 'unchanged header behavior'
+}
+
+function CheckLicenseDialog {
+    $expected = [IO.File]::ReadAllText((Join-Path $AppFolder 'app\LICENSE'))
+    $result = @{ Error = $null; Closed = $false }
+    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+        $license = $main.OwnedWindows | Where-Object Title -eq 'JAM ShowTier License'
+        try {
+            Assert ($license.IsVisible -and $license.WindowStartupLocation -eq 'CenterOwner' -and
+                $license.ResizeMode -eq 'CanResize' -and $license.MinWidth -eq 380 -and
+                $license.MinHeight -eq 300 -and $license.Background.Color -eq $main.Background.Color) 'owned themed license'
+            $body = $license.Content
+            $text = $body.Children | Where-Object { $_ -is [Windows.Controls.TextBox] }
+            Assert ($text.IsReadOnly -and $text.TextWrapping -eq 'Wrap' -and $text.VerticalOffset -eq 0 -and
+                $text.VerticalScrollBarVisibility -eq 'Auto' -and $text.ExtentHeight -gt $text.ViewportHeight) 'scrollable from top'
+            $text.SelectAll()
+            Assert ($text.SelectedText.Replace("`r`n","`n") -ceq $expected) 'complete selectable license'
+            $footer = $body.Children | Where-Object { $_ -is [Windows.Controls.DockPanel] }
+            Assert ($footer.Children[1].Text.Contains('app/MediaInfo.License.html')) 'third-party notice'
+            $close = $footer.Children[0]
+            Assert ($close.IsCancel -and $close.Content -eq 'Close') 'Escape and Close'
+            ClickButton $close
+            $result.Closed = !$license.IsVisible
+        } catch { $result.Error = $_ } finally { if ($license.IsVisible) { $license.Close() } }
+    })
+    $interaction.GetMethod('Show',[Reflection.BindingFlags]'Static, NonPublic').Invoke($null,@($main))
+    if ($result.Error) { throw $result.Error }
+    Assert $result.Closed 'license dismissed'
+}
+
 function CheckManager($action) {
     [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
         $manager = $gallery.OwnedWindows | Select-Object -Last 1
@@ -361,6 +402,14 @@ if ($VerifySavedMode) {
 
 try {
     $main.Show()
+    $interaction = $assembly.GetType('AnimeOrganizer.LicenseInteraction')
+    $initialWidth = $main.Width
+    $main.Width = $main.MinWidth
+    Pump
+    CheckLicenseTarget
+    $main.Width = $initialWidth
+    Pump
+    CheckLicenseDialog
     $palette = $main.FindName('ThemesButton')
     Assert ($palette -and [Windows.Automation.AutomationProperties]::GetName($palette) -eq 'Color themes') 'accessible palette button'
     $position = $palette.TranslatePoint([Windows.Point]::new($palette.ActualWidth,0), $button)
@@ -423,6 +472,7 @@ try {
             [Windows.Media.Color]$accent, [Windows.Media.Color]$variant, [Windows.Media.Color]$variant,
             $contrast, $scale, $false, $false))
         Pump
+        CheckLicenseTarget
         $resources = $main.Resources.MergedDictionaries[0]
         $expectedWindow = if ($contrast) { [Windows.SystemColors]::WindowColor } else { [Windows.Media.Color]$background }
         $expectedAccent = if ($contrast) { [Windows.SystemColors]::HighlightColor } else { [Windows.Media.Color]$accent }
@@ -488,7 +538,8 @@ try {
         $body = $main.Content
         if ($body -is [Windows.Controls.ScrollViewer]) { $body = $body.Content }
         $corner = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth, 0), $body)
-        Assert (($body.ActualWidth - $corner.X) -in 0..32 -and
+        $rightInset = $body.ActualWidth - $corner.X
+        Assert ($rightInset -ge 0 -and $rightInset -le 32 -and
             $corner.Y -ge 0 -and $corner.Y -lt 30) 'appearance controls at top right of app header'
         foreach ($click in 1..2) {
             $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
