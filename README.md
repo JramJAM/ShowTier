@@ -70,7 +70,7 @@ ShowTier counts how many main episodes fall in each range. It skips recognized e
 
 ### Compare copies and choose a destination
 
-Choose **Compare folders** and select a second show to compare episodes and bitrates. To inspect the files yourself, right-click a row on Windows or choose **Folder actions** on Linux and open the folder.
+Choose **Compare folders** and select a second show to compare episodes and bitrates. To inspect the files yourself, right-click a row and choose the option to open the folder. On Linux you can also select a row and use **Folder actions** or the keyboard’s **Menu** key.
 
 If two shows would end up in the same folder, choose **Merge conflicts** on Windows or **Conflicts** on Linux. Select a conflict and choose **Preview merge**. This shows how the files compare without combining folders or overwriting anything.
 
@@ -94,7 +94,9 @@ This checks the move for the current scan. Choose **Restore Review decision** fr
 3. Look for **Apply 1 move**. If the number is larger than you expect, check the list again.
 4. Select the button, review the totals for each destination and confirm. Leave the folders alone while the move runs.
 
-When moving between drives, ShowTier copies and verifies the files before removing the originals. If you select **Cancel**, wait for ShowTier to stop. Completed moves stay in place.
+When moving between drives, ShowTier copies and verifies the files before removing the originals.
+
+If you select **Cancel**, wait for ShowTier to stop. The status shows how many moves finished, failed or are still pending. Completed moves stay in place. Clear any filters and review the remaining checks before choosing **Apply** again. Each confirmation creates a separate batch in **Move history**.
 
 ### Undo a move
 
