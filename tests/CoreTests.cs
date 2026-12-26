@@ -77,6 +77,7 @@ namespace AnimeOrganizer
                 Duplicates(Libraries(root, "duplicates"));
                 Bitrate(Libraries(root, "media"));
                 Safety(Libraries(root, "safety"));
+                CheckedBatch(Libraries(root, "batch"));
                 RoundTrip(Libraries(root, "move"), false);
 #if LINUX
                 LinuxSafety(Libraries(root, "linux"));
@@ -250,6 +251,39 @@ namespace AnimeOrganizer
             File.WriteAllText(Path.Combine(row.SourcePath, "new.txt"), "changed");
             Reject<IOException>(() => Organizer.Move(row, None, Progress));
             Check(Directory.Exists(row.SourcePath) && !Organizer.Exists(row.TargetPath), "Stale preview moved.");
+        }
+
+        private static void CheckedBatch(string[] roots)
+        {
+            foreach (var name in new[] { "First", "Second", "Third", "Unchecked" })
+                Show(roots[3], name, 40);
+            var rows = Scan(roots);
+            rows[3].SelectedForMove = false;
+            var history = new MoveHistory(Path.Combine(LocalData.Root, "batch-history"));
+            var batch = new MoveBatch(rows);
+            Check(batch.Count == 3 && batch.Breakdown.Contains("Gigas: 3"), "Checked batch confirmation.");
+            using (var cancel = new CancellationTokenSource())
+            {
+                batch.ApplyAsync(roots, history, cancel.Token, Progress, done => cancel.Cancel()).GetAwaiter().GetResult();
+            }
+            Check(batch.Canceled && batch.Moved == 1 && batch.Failed == 0 && batch.Summary.Contains("2 pending") &&
+                rows[0].Status == "Moved" && !rows[0].SelectedForMove && rows[1].SelectedForMove &&
+                rows[2].SelectedForMove && !rows[3].SelectedForMove, "Canceled batch selection and totals.");
+
+            File.WriteAllText(rows[1].TargetPath, "occupied");
+            var remaining = new MoveBatch(rows);
+            remaining.ApplyAsync(roots, history, None, Progress).GetAwaiter().GetResult();
+            Check(!remaining.Canceled && remaining.Count == 2 && remaining.Moved == 1 && remaining.Failed == 1 &&
+                rows[1].Status == "Failed" && rows[2].Status == "Moved" && rows[3].CanSelect &&
+                File.ReadAllText(rows[1].TargetPath) == "occupied" && Directory.Exists(rows[1].SourcePath) &&
+                Directory.Exists(rows[3].SourcePath), "Collision must not stop later checked moves.");
+            var records = history.Load();
+            Check(records.Count == 3 && records.Select(r => r.Batch).Distinct().Count() == 2 &&
+                records.Where(r => r.Show != "First").Select(r => r.Batch).Distinct().Count() == 1,
+                "Each confirmation must have its own history batch.");
+            foreach (var record in records.Where(r => r.State == MoveState.Moved))
+                history.Undo(record, None, Progress);
+            Check(rows.All(row => Directory.Exists(row.SourcePath)), "Restore completed moves from both batches.");
         }
 
         private static void RoundTrip(string[] roots, bool crossVolume)

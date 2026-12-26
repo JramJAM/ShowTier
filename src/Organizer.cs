@@ -16,6 +16,75 @@ using System.Threading.Tasks;
 
 namespace AnimeOrganizer
 {
+    // Snapshot all checked rows before confirmation, including those hidden by
+    // the current filter. Only the filesystem work runs off the UI thread.
+    internal sealed class MoveBatch
+    {
+        private readonly Row[] pending;
+        public int Count { get { return pending.Length; } }
+        public int Moved { get; private set; }
+        public int Failed { get; private set; }
+        public bool Canceled { get; private set; }
+
+        public MoveBatch(IEnumerable<Row> rows)
+        {
+            pending = rows.Where(row => row.CanSelect && row.SelectedForMove).ToArray();
+        }
+
+        public string Breakdown
+        {
+            get
+            {
+                return string.Join(Environment.NewLine, Organizer.Tiers.Select(tier =>
+                    tier + ": " + pending.Count(row => row.Destination == tier)));
+            }
+        }
+
+        public string Summary
+        {
+            get
+            {
+                return Canceled
+                    ? string.Format(CultureInfo.CurrentCulture, "Canceled. {0:N0} moved · {1:N0} failed · {2:N0} pending.",
+                        Moved, Failed, Count - Moved - Failed)
+                    : string.Format(CultureInfo.CurrentCulture, "Finished. {0:N0} moved · {1:N0} failed.", Moved, Failed);
+            }
+        }
+
+        public async Task ApplyAsync(string[] roots, MoveHistory history, CancellationToken token,
+            IProgress<string> progress, Action<int> updated = null)
+        {
+            string batch = Guid.NewGuid().ToString("N");
+            try
+            {
+                await Task.Run(() => Organizer.ValidateRoots(roots), token);
+                foreach (var row in pending)
+                {
+                    token.ThrowIfCancellationRequested();
+                    progress.Report(string.Format(CultureInfo.CurrentCulture, "Moving {0:N0} of {1:N0} · {2}",
+                        Moved + Failed + 1, Count, row.Show));
+                    try
+                    {
+                        await Task.Run(() => history.RecordMove(row, batch, token, progress), token);
+                        row.Detail = "Moved to " + row.TargetPath;
+                        row.Status = "Moved";
+                        Moved++;
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!Organizer.FilesystemError(ex)) throw;
+                        row.Detail = ex.Message;
+                        row.Status = "Failed";
+                        Failed++;
+                    }
+                    row.SelectedForMove = false;
+                    if (updated != null) updated(Moved + Failed);
+                }
+            }
+            catch (OperationCanceledException) { Canceled = true; }
+        }
+    }
+
     [DataContract]
     internal sealed class Preset
     {

@@ -47,6 +47,12 @@ python3 -I -B tests/test_linux_privacy.py -v
 bash tools/build-linux.sh --package
 ```
 
+To verify native Wayland, run `env -u DISPLAY GDK_BACKEND=wayland bash tests/test-linux.sh` in a Wayland session.
+The GTK checks print the mapped window's display type and require `GdkWaylandDisplay` in this mode.
+For X11 coverage run `GDK_BACKEND=x11 bash tests/test-linux.sh` under X11 or XWayland.
+The tests exercise GTK signals. Check right-click placement, the keyboard menu key and window positioning
+manually on the target compositor.
+
 The first command runs the same core tests as Windows, including a cross-volume fixture using `/dev/shm` when available. It opens GTK windows in an isolated profile, checks preview and undo, tests a temporary archive, then launches the relocated app twice. The GTK checks use widget signals and generated data. For a core-only check use `dotnet run --project tests/CoreTests.csproj -c Release`. The privacy tests need Git and the historical public source object for full coverage.
 
 The packaging command writes a local tar.gz under `dist/packages/`. It uses GNU tar, gzip, coreutils and the GNU Library General Public License version 2 text from `/usr/share/common-licenses/LGPL-2`. On other distributions set `LGPL2_FILE` to the equivalent license text. Both build modes use the same explicit support files. The bundled README covers both desktops and links to the screenshots under `app/docs/screenshots/`.

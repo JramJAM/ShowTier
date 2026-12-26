@@ -112,7 +112,7 @@ namespace AnimeOrganizer
             var review = Line();
             explain = Command("_Explain decision", Explain);
             compare = Command("Compare _folders", Compare);
-            actions = Command("Folder _actions", FolderActions);
+            actions = Command("Folder _actions", () => FolderActions(actions));
             foreach (var button in new[] { explain, compare, actions })
                 review.PackStart(button, false, false, 0);
             results.PackStart(review, false, false, 0);
@@ -184,14 +184,20 @@ namespace AnimeOrganizer
             table.Selection.Changed += delegate { SelectionChanged(); };
             table.RowActivated += delegate { if (Selected?.HasDuplicateMergeConflict == true) Compare(); else Explain(); };
             table.ButtonPressEvent += OnTablePress;
+            table.PopupMenu += (_, e) => {
+                if (Selected == null || operation != null) return;
+                FolderActions(table);
+                e.RetVal = true;
+            };
         }
 
         [GLib.ConnectBefore]
         private void OnTablePress(object sender, ButtonPressEventArgs e)
         {
-            if (e.Event.Button != 3 || !table.GetPathAtPos((int)e.Event.X, (int)e.Event.Y, out var path)) return;
+            if (e.Event.Button != 3 || e.Event.Window != table.BinWindow ||
+                !table.GetPathAtPos((int)e.Event.X, (int)e.Event.Y, out var path)) return;
             table.Selection.SelectPath(path);
-            FolderActions();
+            FolderActions(table, e.Event);
             e.RetVal = true;
         }
 
@@ -248,7 +254,7 @@ namespace AnimeOrganizer
             Refresh();
         }
 
-        private void FolderActions()
+        private void FolderActions(Widget anchor, Gdk.EventButton trigger = null)
         {
             var row = Selected;
             if (row == null || operation != null) return;
@@ -278,7 +284,10 @@ namespace AnimeOrganizer
                 if (row.IsManualMove) Add("Restore Review decision", () => { Organizer.ClearReviewOverride(row); Refresh(); });
             }
             menu.ShowAll();
-            menu.PopupAtWidget(actions, Gdk.Gravity.SouthWest, Gdk.Gravity.NorthWest, null);
+            // Give GTK the original input event for the Wayland popup grab.
+            // Keyboard and button actions use a widget anchor on either backend.
+            if (trigger != null) menu.PopupAtPointer(trigger);
+            else menu.PopupAtWidget(anchor, Gdk.Gravity.SouthWest, Gdk.Gravity.NorthWest, null);
         }
     }
 }

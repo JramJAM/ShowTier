@@ -687,76 +687,31 @@ namespace AnimeOrganizer
         private async Task Apply()
         {
             if (scannedRoots == null || rows == null) return;
-            var pending = rows.Where(row => row.CanSelect && row.SelectedForMove).ToList();
-            if (pending.Count == 0) return;
-            string breakdown = string.Join(Environment.NewLine, Organizer.Tiers.Select(tier =>
-                tier + ": " + pending.Count(row => row.Destination == tier)));
+            var batch = new MoveBatch(rows);
+            if (batch.Count == 0) return;
             if (!ReviewWindows.Prompt(Window,
                 string.Format(CultureInfo.CurrentCulture, "Move {0:N0} checked show {1}? Checked rows hidden by the result filter are included.",
-                    pending.Count, pending.Count == 1 ? "folder" : "folders") + Environment.NewLine + Environment.NewLine + breakdown,
+                    batch.Count, batch.Count == 1 ? "folder" : "folders") + Environment.NewLine + Environment.NewLine + batch.Breakdown,
                 "Apply planned moves", true)) return;
-            var roots = scannedRoots;
             var current = StartOperation("Checking the move destinations…");
-            int moved = 0;
-            int failed = 0;
-            bool completed = false;
-            string batch = Guid.NewGuid().ToString("N");
             try
             {
-                var progress = CreateProgress(current);
-                await Task.Run(() =>
+                await batch.ApplyAsync(scannedRoots, history, current.Token, CreateProgress(current), done =>
                 {
-                    Organizer.ValidateRoots(roots);
-                    foreach (var row in pending)
-                    {
-                        current.Token.ThrowIfCancellationRequested();
-                        progress.Report("Moving “" + row.Show + "”…");
-                        string decision;
-                        string reason;
-                        try
-                        {
-                            history.RecordMove(row, batch, current.Token, progress);
-                            decision = "Moved";
-                            reason = "Moved to " + row.TargetPath;
-                            moved++;
-                        }
-                        catch (Exception ex)
-                        {
-                            if (!Organizer.FilesystemError(ex)) throw;
-                            decision = "Failed";
-                            reason = ex.Message;
-                            failed++;
-                        }
-                        int done = moved + failed;
-                        Window.Dispatcher.Invoke(() =>
-                        {
-                            row.Status = decision;
-                            row.Detail = reason;
-                            Window.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
-                            Window.TaskbarItemInfo.ProgressValue = (double)done / pending.Count;
-                            if (done % 10 == 0) UpdateView();
-                        });
-                    }
+                    Window.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
+                    Window.TaskbarItemInfo.ProgressValue = (double)done / batch.Count;
+                    if (done % 10 == 0) UpdateView();
                 });
-                completed = true;
-                SetStatus(string.Format(CultureInfo.CurrentCulture, "Finished. {0:N0} moved · {1:N0} failed.", moved, failed));
-            }
-            catch (OperationCanceledException)
-            {
-                SetStatus(string.Format(CultureInfo.CurrentCulture, "Canceled. {0:N0} moved · {1:N0} failed · {2:N0} pending.",
-                    moved, failed, pending.Count - moved - failed));
+                SetStatus(batch.Summary);
+                if (!batch.Canceled && filterPicker.SelectedIndex == 1 && !rows.Any(row => row.CanSelect))
+                    filterPicker.SelectedIndex = batch.Failed > 0 ? 2 : 4;
             }
             catch (Exception ex)
             {
                 ResetPreview();
                 ShowError("Moves could not finish", ex);
             }
-            finally
-            {
-                if (completed && filterPicker.SelectedIndex == 1 && !rows.Any(row => row.CanSelect))
-                    filterPicker.SelectedIndex = failed > 0 ? 2 : 4;
-                FinishOperation();
-            }
+            finally { FinishOperation(); }
         }
 
         private CancellationTokenSource StartOperation(string message)
@@ -878,7 +833,7 @@ namespace AnimeOrganizer
 
         private void MoveCheckChanged(object sender, PropertyChangedEventArgs args)
         {
-            if (!changingChecks && args.PropertyName == "SelectedForMove") UpdateMoveControls();
+            if (operation == null && !changingChecks && args.PropertyName == "SelectedForMove") UpdateMoveControls();
         }
 
         private void ShowDetails()

@@ -4,6 +4,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Gtk;
 
@@ -13,6 +14,9 @@ namespace AnimeOrganizer
     // windows without changing desktop settings or sending system input.
     internal sealed partial class ShowTierWindow
     {
+        [DllImport("libgobject-2.0.so.0")]
+        private static extern IntPtr g_type_name_from_instance(IntPtr instance);
+
         private static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);
@@ -72,6 +76,13 @@ namespace AnimeOrganizer
                 await Task.Delay(150);
                 Require(Window.IsMapped && Window.IsRealized && scan.CanFocus && search.CanFocus && table.CanFocus,
                     "Window and focus targets");
+                var backend = Marshal.PtrToStringUTF8(g_type_name_from_instance(Window.Display.Handle));
+                Console.WriteLine("GTK display type: " + backend);
+                switch (Environment.GetEnvironmentVariable("GDK_BACKEND"))
+                {
+                    case "wayland": Require(backend == "GdkWaylandDisplay", "Expected native Wayland"); break;
+                    case "x11": Require(backend == "GdkX11Display", "Expected X11"); break;
+                }
                 CheckLicense();
                 appearance.Test();
                 for (int i = 0; i < paths.Length; i++)
@@ -129,7 +140,8 @@ namespace AnimeOrganizer
                 Require(history.Load().Count == 0, "Declined move");
                 Respond("Apply planned moves", ResponseType.Yes);
                 await Apply();
-                Require(history.Load().Count == 2 && rows.Count(r => r.Status == "Moved") == 2, "Apply checked moves");
+                Require(history.Load().Count == 2 && rows.Count(r => r.Status == "Moved") == 2 &&
+                    status.Text.Contains("2 moved") && !apply.Sensitive, "Apply checked moves");
                 Respond("Move history", ResponseType.Apply);
                 Respond("Undo moves", ResponseType.Yes);
                 await History();

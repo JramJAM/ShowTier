@@ -81,36 +81,15 @@ namespace AnimeOrganizer
         private async Task Apply()
         {
             if (operation != null || roots == null) return;
-            var pending = rows.Where(r => r.CanSelect && r.SelectedForMove).ToArray();
-            if (pending.Length == 0) return;
-            string totals = string.Join("\n", Organizer.Tiers.Select(t => t + " · " + pending.Count(r => r.Destination == t)));
-            if (!Confirm(Window, "Apply planned moves", $"Move {pending.Length:N0} checked show folder(s)?\n\n" + totals +
+            var batch = new MoveBatch(rows);
+            if (batch.Count == 0) return;
+            if (!Confirm(Window, "Apply planned moves", $"Move {batch.Count:N0} checked show folder(s)?\n\n" + batch.Breakdown +
                 "\n\nThis includes checked rows hidden by the current filter. Each move includes the entire folder.")) return;
             await Run("Checking destinations…", async (token, progress) => {
-                int moved = 0, failed = 0;
-                string batch = Guid.NewGuid().ToString("N");
-                await Task.Run(() => Organizer.ValidateRoots(roots));
-                foreach (var row in pending)
-                {
-                    token.ThrowIfCancellationRequested();
-                    status.Text = $"Moving {moved + failed + 1:N0} of {pending.Length:N0} · {row.Show}";
-                    try
-                    {
-                        await Task.Run(() => history.RecordMove(row, batch, token, progress));
-                        row.Status = "Moved";
-                        row.Detail = "Moved to " + row.TargetPath;
-                        moved++;
-                    }
-                    catch (Exception ex) when (Organizer.FilesystemError(ex))
-                    {
-                        row.Status = "Failed";
-                        row.Detail = ex.Message;
-                        failed++;
-                    }
-                    row.SelectedForMove = false;
-                }
-                if (filter.Active == 1 && !rows.Any(r => r.CanSelect)) filter.Active = failed > 0 ? 2 : 4;
-                return $"{moved:N0} moved · {failed:N0} failed.";
+                await batch.ApplyAsync(roots, history, token, progress);
+                if (!batch.Canceled && filter.Active == 1 && !rows.Any(r => r.CanSelect))
+                    filter.Active = batch.Failed > 0 ? 2 : 4;
+                return batch.Summary;
             });
         }
 
