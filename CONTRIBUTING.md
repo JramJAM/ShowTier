@@ -112,3 +112,31 @@ Build each release from the clean commit targeted by its date tag. Include the l
 Check all downloads against the release inputs. The GtkSharp archive has SHA-256 `7e1e6bc4ae1ad356f884512cc3d58f7e1c642ee5dfafc7ded547473d287f3cef`. To build its libraries with the .NET 6 SDK, run `dotnet tool restore` and `dotnet cake build.cake --BuildVersion=3.24.24.95 --BuildTarget=PackageNuGet` from the upstream source root.
 
 The 26.10 source archive has SHA-256 `4af638ec0da9a81736a0ff02294f55edd91acf385cb4e3f8a0dd0b2f2d88fbed`. Retain matching source for as long as you distribute binaries. If an upstream download disappears, provide a verified copy and update the links and checks before distributing again. When replacing a same-day release, preserve access to the earlier source by its full commit ID.
+
+## GitHub Actions
+
+Use **Actions → ShowTier → Run workflow** for a development build of both desktops.
+The same checks run on main, pull requests to main and Tuesday mornings (UTC).
+Inspect the job logs for build and test results. Development packages expire with
+the runners. No Actions artifacts or shared caches are requested. Each job requires
+the original public repository and a standard hosted runner.
+
+Weekly and manual summaries list NuGet updates and upstream versions of the
+actions, actionlint and MediaInfoLib. Review changes to action commit pins,
+the NuGet lockfile, library notices and scanner approvals together as applicable.
+Dependency checks use the guarded workflow so no separate update runner is needed.
+CodeQL reports C#, Python and workflow findings under Security.
+
+Only push a new YYYYMMDD tag for an authorized release after reviewing the main
+revision, manual, screenshots, package contents and upgrade behavior. The date
+comes from the tag, independent of runner time zones. Both platforms and CodeQL
+must pass first. Linux verifies third-party sources and stages the tested tarball
+in a draft. Windows checks its tested ZIP with the final notes and verifies both
+downloads before and after publishing. GitHub replaces spaces in asset names
+with dots. Local privacy hooks remain essential because hosted jobs cannot read
+your settings.
+
+Existing tags and releases need separate review for same-day updates. The workflow
+refuses to overwrite an existing release or resume a draft automatically. Inspect
+any failed draft and its run before recovery. A failure after publication requires
+checking the live downloads. A manual development build cannot publish.

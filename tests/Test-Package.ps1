@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 
 # Exercise the compiled WPF entry point in a fresh STA process with an isolated profile.
-param([string]$ExtractedApp)
+param([string]$ExtractedApp, [string]$ExportZip)
 $ErrorActionPreference = 'Stop'
 $product = 'JAM ShowTier'
 $portableFolder = 'ShowTier'
@@ -168,6 +168,7 @@ try {
         & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File (Join-Path $PSScriptRoot "Test-$test.ps1") -AppFolder $folder
         if ($LASTEXITCODE) { throw "Packaged $test failed." }
     }
+    if ($ExportZip) { [IO.File]::Copy($zip.FullName, $ExportZip, $false) }
     "Passed isolated startup, package manifest, dependency, license, manual and collision checks. SHA256 $hash"
 } finally {
     $env:LOCALAPPDATA = $originalData

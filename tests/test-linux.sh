@@ -5,6 +5,7 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
+export_path=${1:-}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"; test ! -e "$work"' EXIT
 dotnet run --project tests/CoreTests.csproj --artifacts-path "$work/core" -c Release
@@ -48,3 +49,7 @@ launcher="$work/Relocated é/ShowTier/JAM ShowTier"
 timeout 20s "$launcher" --check-startup
 GTK_THEME=Adwaita:dark GDK_DPI_SCALE=1.25 timeout 20s "$launcher" --check-startup
 echo 'Relocated GTK startup and restart passed.'
+if [[ -n $export_path ]]; then
+    (set -C; cat "${archive[0]}" > "$export_path")
+    sha256sum "$export_path"
+fi

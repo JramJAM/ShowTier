@@ -1,0 +1,162 @@
+name: ShowTier
+
+on:
+  push:
+    branches: [main]
+    tags: ['[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: showtier-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  windows:
+    if: github.repository == 'JramJAM/ShowTier' && github.repository_id == '1502554296' && github.event.repository.visibility == 'public'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Core, privacy, sync and isolated ZIP with WPF, MediaInfo and staging
+        shell: powershell
+        run: |
+          foreach ($test in 'Core','Privacy','Sync','Package') {
+            powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File "./tests/Test-$test.ps1"
+            if ($LASTEXITCODE) { throw "$test failed" }
+          }
+
+  linux:
+    if: github.repository == 'JramJAM/ShowTier' && github.repository_id == '1502554296' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+          cache: false
+      - name: Install GTK and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0t64 libmediainfo0v5 xdg-utils xvfb xauth python3-yaml
+      - name: Check workflow syntax, runner policy and release logic
+        run: |
+          bash tools/check-actions.sh
+          python3 -B tests/test_release.py
+      - name: Scan history and exercise privacy hooks
+        run: |
+          python3 -I -B tools/linux_privacy.py --range HEAD
+          python3 -I -B tests/test_linux_privacy.py -v
+      - name: Audit locked dependencies including transitive packages
+        run: |
+          dotnet restore src/linux/ShowTier.csproj --locked-mode -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror
+          dotnet package list --project src/linux/ShowTier.csproj --outdated --no-restore | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Report action, linter and bundled library upgrades
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo '### Latest upstream versions for review'
+            for repo in actions/checkout actions/setup-dotnet github/codeql-action rhysd/actionlint MediaArea/MediaInfoLib; do
+              version=$(gh api "repos/$repo/tags" --jq '[.[].name | select(test("^v[0-9]+[.][0-9]+([.][0-9]+)?$"))][0]')
+              test -n "$version"
+              echo "- [$repo $version](https://github.com/$repo/releases/tag/$version)"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Core, GTK, archive and relocated startup
+        run: GDK_BACKEND=x11 xvfb-run -a bash tests/test-linux.sh
+
+  security:
+    if: github.repository == 'JramJAM/ShowTier' && github.repository_id == '1502554296' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: csharp, python, actions
+          build-mode: none
+          dependency-caching: false
+          trap-caching: false
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+  stage:
+    needs: [windows, linux, security]
+    if: github.repository == 'JramJAM/ShowTier' && github.repository_id == '1502554296' && github.event.repository.visibility == 'public' && github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      draft: ${{ steps.stage.outputs.draft }}
+      digest: ${{ steps.stage.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+          cache: false
+      - name: Install GTK and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0t64 libmediainfo0v5 xdg-utils xvfb xauth python3-yaml
+      - name: Verify corresponding library source against the reviewed hashes
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://mediaarea.net/download/source/libmediainfo/26.10/libmediainfo_26.10_AllInclusive.7z -o media.7z
+          curl -fsSL --retry 3 https://codeload.github.com/GtkSharp/GtkSharp/tar.gz/964cb9c31506adf7c1c68fe8a6ac8c8076237f3a -o gtk.tar.gz
+          echo '4af638ec0da9a81736a0ff02294f55edd91acf385cb4e3f8a0dd0b2f2d88fbed  media.7z' | sha256sum -c -
+          echo '7e1e6bc4ae1ad356f884512cc3d58f7e1c642ee5dfafc7ded547473d287f3cef  gtk.tar.gz' | sha256sum -c -
+      - name: Test and retain the exact Linux archive on this runner
+        run: GDK_BACKEND=x11 xvfb-run -a bash tests/test-linux.sh "$RUNNER_TEMP/JAM ShowTier-Linux-$GITHUB_REF_NAME.tar.gz"
+      - id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/release.py stage
+
+  publish:
+    needs: stage
+    if: github.repository == 'JramJAM/ShowTier' && github.repository_id == '1502554296' && github.event.repository.visibility == 'public' && github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted && !github.event.forced
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the exact Windows archive
+        shell: powershell
+        run: |
+          ./tests/Test-Package.ps1 -ExportZip "$env:RUNNER_TEMP/JAM ShowTier-Windows-$env:GITHUB_REF_NAME.zip"
+      - name: Verify notes, both downloads and publish the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ needs.stage.outputs.draft }}
+          LINUX_SHA256: ${{ needs.stage.outputs.digest }}
+        run: python -B tools/release.py publish
