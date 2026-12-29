@@ -20,7 +20,11 @@ $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $reason = 'could not read local privacy settings, move history or duration cache'
 $vendor = '8d999343dd13cbec73f3fcbc3062d4aac723c5d8'
 # Approved Git blob IDs include earlier, visually reviewed screenshots for history.
+$catalog = 'a3e56837eafca7adc385a0f15fba795693cfe481'
 $screenshots = @{
+    '8ffda409c7e09e3c74ead4bb40f32ee377cf9a7f' = 'docs/screenshots/organizer.png'
+    'bce9e1e64eeea2d0a7253b614f7ab3adb626a80b' = 'docs/screenshots/color-themes.png'
+    '7e90ea6d05e86073ec2dcd9be0772e3e94a0adcf' = 'docs/screenshots/linux.png'
     'e352f4d40b1e58e04a4370fd2f0eabefa90d4163' = 'docs/screenshots/linux.png'
     '72e0bbf99fcaadd90d563d1b19fd61750d0c56e4' = 'docs/screenshots/color-themes.png'
     '2eca2b5dc9a3dbe2389b33197337f2d5b64ca174' = 'docs/screenshots/linux.png'
@@ -73,6 +77,11 @@ function Assert-SafePath([string]$Path, [string]$Id) {
         $script:reason = 'an unreviewed library or library path was found'
         throw 'Blocked'
     }
+    if (($Id -eq $catalog -or $Path -eq 'assets/JAM Themes.json') -and
+        ($Id -ne $catalog -or $Path -cne 'assets/JAM Themes.json')) {
+        $script:reason = 'an unreviewed palette collection or path was found'
+        throw 'Blocked'
+    }
     if (($screenshots.ContainsKey($Id) -or $Path -match '\.(?:png|jpe?g|webp|gif|bmp|ico|tiff?)$') -and
         $screenshots[$Id] -cne $Path) {
         $script:reason = 'an image or image path has not been reviewed'
@@ -85,6 +94,11 @@ function Assert-SafeBlob([byte[]]$Bytes, [string]$Id, [bool]$Executable = $false
         $script:reason = 'an unreviewed binary or invalid text file was found'
         $text = $utf8.GetString($Bytes)
         if ($text.IndexOf([char]0) -ge 0) { throw 'Blocked' }
+        if ($Id -eq $catalog) {
+            # Only this exact public Theme Builder asset (afa2c52) has reviewed
+            # display text. Keep scanning its IDs, roles, colors and other fields.
+            $text = $text -creplace '(?m)^      "(name|description)": "[^"\r\n]*",$',''
+        }
         Assert-PrivateDataAbsent $text
         return
     }
@@ -122,7 +136,7 @@ function Assert-BuildFile([string]$Path, [byte[]]$Bytes) {
 
 function Test-BuildInputs {
     $inputs = @('LICENSE', 'README.md', 'tools/Build.ps1', 'src/MainWindow.xaml', 'src/ThemeGallery.xaml',
-        'src/ThemeManager.xaml', 'assets/MediaInfo.dll', 'assets/MediaInfo.License.html',
+        'src/ThemeManager.xaml', 'assets/JAM Themes.json', 'assets/MediaInfo.dll', 'assets/MediaInfo.License.html',
         'docs/screenshots/organizer.png', 'docs/screenshots/color-themes.png', 'docs/screenshots/linux.png')
     foreach ($item in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'src') -Filter '*.cs' -File -Force) {
         $inputs += 'src/' + $item.Name

@@ -22,7 +22,8 @@ work=$(mktemp -d -- "$output/.showtier-XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 stage="$work/ShowTier"
 app="$stage/app"
-mkdir -p "$app/docs/screenshots"
+mkdir -p "$app/docs/screenshots" "$app/assets"
+install -m 644 "assets/JAM Themes.json" "$app/assets/"
 dotnet publish src/linux/ShowTier.csproj -c Release --artifacts-path "$work/build" \
     -p:RestoreLockedMode=true -p:DesktopTests=false -o "$work/publish"
 # Only the launcher is executable. Include neither test code nor SDK outputs.
@@ -37,7 +38,7 @@ if $package; then
     (
         cd "$work"
         tar --owner=0 --group=0 --numeric-owner --mode=0755 --no-recursion -cf package.tar \
-            ShowTier 'ShowTier/JAM ShowTier' ShowTier/app ShowTier/app/docs ShowTier/app/docs/screenshots
+            ShowTier 'ShowTier/JAM ShowTier' ShowTier/app ShowTier/app/assets ShowTier/app/docs ShowTier/app/docs/screenshots
         find ShowTier/app -type f -print0 | tar --owner=0 --group=0 --numeric-owner --mode=0644 \
             --null -rf package.tar -T -
         gzip -n -c package.tar > "$name"

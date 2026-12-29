@@ -143,7 +143,7 @@ try {
     $outside = Join-Path $work "Moved $([char]0x3A9) folder"
     [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $outside)
     $folder = Join-Path $outside $portableFolder
-    $expected = @("$product.exe",'app\README.md','app\LICENSE','app\MediaInfo.dll','app\MediaInfo.License.html')
+    $expected = @("$product.exe",'app\README.md','app\LICENSE','app\MediaInfo.dll','app\MediaInfo.License.html','app\assets\JAM Themes.json')
     $screens = @('docs/screenshots/organizer.png','docs/screenshots/color-themes.png','docs/screenshots/linux.png')
     $manual = Get-Content -Raw -LiteralPath (Join-Path $folder 'app\README.md')
     foreach ($image in $screens) {

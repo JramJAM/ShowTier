@@ -33,6 +33,7 @@ try {
     $expected = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     $expected.Add('ShowTier/JAM ShowTier.exe', '')
     $expected.Add('ShowTier/app/LICENSE', 'LICENSE')
+    $expected.Add('ShowTier/app/assets/JAM Themes.json', 'assets/JAM Themes.json')
     $expected.Add('ShowTier/app/README.md', 'README.md')
     $expected.Add('ShowTier/app/MediaInfo.dll', 'assets/MediaInfo.dll')
     $expected.Add('ShowTier/app/MediaInfo.License.html', 'assets/MediaInfo.License.html')

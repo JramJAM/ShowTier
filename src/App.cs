@@ -64,7 +64,8 @@ namespace AnimeOrganizer
     {
         public readonly Window Window;
         private readonly SystemAppearance appearance;
-        internal Func<Window, string[]> PickThemeFiles = ThemeManager.ChooseFiles;
+        internal Func<Window, string> PickThemeFile = ThemeManager.ChooseFile;
+        internal Func<Window, string, bool, string> PickThemeExport = ThemeManager.ChooseExport;
         private readonly ComboBox presetPicker;
         private readonly ComboBox modePicker;
         private readonly ComboBox parallelPicker;
@@ -106,39 +107,9 @@ namespace AnimeOrganizer
             var assembly = Assembly.GetExecutingAssembly();
             using (var stream = assembly.GetManifestResourceStream("MainWindow.xaml"))
                 Window = (Window)XamlReader.Load(stream);
-            string startup = "Ready";
-            string themePath = Path.Combine(Path.GetDirectoryName(appearancePath), "themes.local.json");
-            var themes = new List<ColorTheme> { ColorTheme.SystemDefault };
-            string themeError = null;
-            try
-            {
-                if (File.Exists(themePath)) themes.AddRange(ColorTheme.Read(themePath));
-            }
-            catch (Exception)
-            {
-                startup = "Saved themes could not be loaded. Choose Add/remove themes in Color themes for help.";
-                themeError = "ShowTier could not read the saved themes. Repair or rename this file and reopen ShowTier to try again."
-                    + Environment.NewLine + themePath;
-            }
-            ColorTheme selected = null;
-            bool? darkMode = null;
-            try
-            {
-                if (File.Exists(appearancePath))
-                {
-                    object saved = LocalData.Read<object>(appearancePath);
-                    // Older versions saved a Boolean. Unrecognized selections follow Windows.
-                    if (saved is bool) darkMode = (bool)saved;
-                    else if (Equals(saved, "system:dark")) darkMode = true;
-                    else if (Equals(saved, "system:light")) darkMode = false;
-                    else selected = themes.Skip(1).FirstOrDefault(t => Equals(saved, "custom:" + t.Id));
-                }
-            }
-            catch (Exception ex)
-            {
-                startup = "Saved appearance could not be read. " + ex.Message;
-            }
-            appearance = new SystemAppearance(Window, darkMode, selected);
+            var palettes = new PaletteLibrary(appearancePath);
+            string startup = palettes.Warning ?? "Ready";
+            appearance = new SystemAppearance(Window, palettes);
             LicenseInteraction.Attach(Window);
             if (Application.Current != null) Application.Current.Resources = Window.Resources;
             Window.TaskbarItemInfo = new TaskbarItemInfo();
@@ -176,105 +147,36 @@ namespace AnimeOrganizer
             summary = Find<TextBlock>("Summary");
             ConfigureWorkspace();
             var modeButton = Find<Button>("AppearanceButton");
-            var followWindows = new MenuItem { Header = "_Follow Windows", IsEnabled = darkMode.HasValue || selected != null };
+            var followWindows = new MenuItem { Header = "_Follow Windows" };
             modeButton.ContextMenu = new ContextMenu { Resources = Window.Resources };
             modeButton.ContextMenu.Items.Add(followWindows);
-            Func<bool?, ColorTheme, bool> setMode = delegate(bool? dark, ColorTheme choice)
+            Action updateMode = delegate
             {
-                darkMode = dark;
-                selected = choice;
-                appearance.SetMode(dark, choice);
-                followWindows.IsEnabled = dark.HasValue || choice != null;
-                string key = choice != null ? "custom:" + choice.Id :
-                    !dark.HasValue ? "system:default" : dark.Value ? "system:dark" : "system:light";
-                try { LocalData.Write(appearancePath, key); return true; }
-                catch (Exception ex) { SetStatus("Could not save the appearance for next time. " + ex.Message); return false; }
+                followWindows.IsEnabled = palettes.DarkMode.HasValue || palettes.Selected != null;
+                if (palettes.Warning != null) SetStatus(palettes.Warning);
             };
-            modeButton.Click += delegate { setMode(appearance.NextMode, null); };
-            followWindows.Click += delegate { setMode(null, null); };
+            palettes.Changed += updateMode;
+            updateMode();
+            modeButton.Click += delegate
+            {
+                palettes.ToggleAppearance(appearance.IsDark,
+                    System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift));
+            };
+            modeButton.PreviewMouseRightButtonDown += (sender, args) =>
+            {
+                args.Handled = true;
+                palettes.ToggleAppearance(appearance.IsDark, true);
+            };
+            // Keep Follow Windows available from the keyboard (Shift+F10).
+            modeButton.ContextMenuOpening += (sender, args) => { if (args.CursorLeft >= 0) args.Handled = true; };
+            followWindows.Click += delegate { palettes.Select(null); };
             var paletteButton = Find<Button>("ThemesButton");
             var colors = new MenuItem { Header = "_Color themes…" };
             colors.Click += delegate { paletteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
             modeButton.ContextMenu.Items.Add(colors);
             paletteButton.Click += delegate
             {
-                Grid body;
-                using (var stream = assembly.GetManifestResourceStream("ThemeGallery.xaml"))
-                    body = (Grid)XamlReader.Load(stream);
-                var dialog = ReviewWindows.Dialog(Window, "Color themes", body, 1056, 860);
-                var screen = Forms.Screen.FromHandle(new WindowInteropHelper(Window).Handle).WorkingArea;
-                var scale = PresentationSource.FromVisual(Window).CompositionTarget.TransformFromDevice;
-                double maxWidth = Math.Min(1056, screen.Width * scale.M11 - 16);
-                double maxHeight = Math.Min(860, screen.Height * scale.M22 - 16);
-                dialog.MinWidth = Math.Min(420, maxWidth);
-                dialog.MinHeight = Math.Min(250, maxHeight);
-                Action sizeGallery = delegate
-                {
-                    double textScale = (double)Window.FindResource("TextScale");
-                    dialog.Width = themes.Count <= 3 ? Math.Min(680 * textScale, maxWidth) : maxWidth;
-                    dialog.Height = themes.Count <= 3 ? Math.Min((themes.Count == 1 ? 260 : 450) * textScale, maxHeight) : maxHeight;
-                    if (!dialog.IsVisible) return;
-                    dialog.Left = screen.Left * scale.M11 + (screen.Width * scale.M11 - dialog.Width) / 2;
-                    dialog.Top = screen.Top * scale.M22 + (screen.Height * scale.M22 - dialog.Height) / 2;
-                };
-                sizeGallery();
-                var list = (ListBox)body.FindName("ThemeList");
-                var notice = (TextBlock)body.FindName("Notice");
-                ThemePanel.Configure(list);
-                var manage = (Button)body.FindName("ManageThemesButton");
-                bool refreshing = false;
-                Action refresh = delegate
-                {
-                    refreshing = true;
-                    list.ItemsSource = themes;
-                    list.SelectedItem = selected ?? (darkMode.HasValue ? null : ColorTheme.SystemDefault);
-                    list.Tag = themes.Count - 1;
-                    AutomationProperties.SetHelpText(list, themeError != null ? "Saved themes could not be read. Choose Add/remove themes for help." : themes.Count == 1
-                        ? "Use Add/remove themes to import a JSON theme or collection."
-                        : "Select a theme to apply it");
-                    notice.Text = darkMode.HasValue ? "A manual light or dark mode is active." :
-                        ((ColorTheme)list.SelectedItem).Name + " selected.";
-                    refreshing = false;
-                };
-                refresh();
-                list.SelectionChanged += delegate
-                {
-                    var theme = list.SelectedItem as ColorTheme;
-                    if (refreshing || theme == null) return;
-                    notice.Text = setMode(null, theme == ColorTheme.SystemDefault ? null : theme)
-                        ? theme.Name + " selected." : "Could not save this choice for next time.";
-                };
-                manage.Click += delegate
-                {
-                    if (themeError != null)
-                    {
-                        ReviewWindows.Prompt(dialog, themeError, "Saved themes");
-                        return;
-                    }
-                    var updated = new ThemeManager(dialog, themes, selected, themePath, PickThemeFiles).Show();
-                    if (updated == themes) return;
-                    bool resize = themes.Count != updated.Count;
-                    themes = updated;
-                    if (resize && dialog.WindowState == WindowState.Normal) sizeGallery();
-                    var current = selected == null ? null : themes.Skip(1).FirstOrDefault(t => t.Id == selected.Id);
-                    bool saved = current == selected || setMode(null, current);
-                    refresh();
-                    if (!saved) notice.Text = "Could not save this choice for next time.";
-                    if (list.SelectedItem != null) list.ScrollIntoView(list.SelectedItem);
-                    manage.Focus();
-                };
-                dialog.Loaded += delegate
-                {
-                    if (list.SelectedItem != null) list.ScrollIntoView(list.SelectedItem);
-                    list.Focus();
-                };
-                dialog.PreviewKeyDown += (sender, args) =>
-                {
-                    if (args.Key != System.Windows.Input.Key.Escape) return;
-                    args.Handled = true;
-                    dialog.Close();
-                };
-                dialog.ShowDialog();
+                new ThemePanel(Window, palettes, appearance, PickThemeFile, PickThemeExport).Show();
                 paletteButton.Focus();
             };
             try { settings = Settings.Load(); }
@@ -394,7 +296,7 @@ namespace AnimeOrganizer
             }
         }
 
-        private sealed class DialogOwner : Forms.IWin32Window
+        internal sealed class DialogOwner : Forms.IWin32Window
         {
             public IntPtr Handle { get; private set; }
             public DialogOwner(IntPtr handle) { Handle = handle; }

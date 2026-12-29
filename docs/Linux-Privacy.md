@@ -38,6 +38,6 @@ The tests create disposable repositories and use synthetic profiles. The staged 
 
 Even without settings the checks cover runtime filenames and Move History directories, recognizable serialized presets, move and cache records, credential patterns, Windows drive and network locations, common Linux home and mount paths, archive extensions and binary files.
 
-The reviewed MediaInfo library is accepted at its current or historical path. Check redistribution terms before approving a replacement. The manual screenshots are accepted only at their reviewed paths with their exact Git object IDs. Inspect new captures for private information before adding approvals. Retain historical approvals and coordinate any scanner change with the shared checksum.
+The reviewed MediaInfo library is accepted at its current or historical path. Check redistribution terms before approving a replacement. The scanners pin the public Theme Builder collection to its exact Git object and path. Only the reviewed display names and descriptions in that object are treated as public vocabulary. The manual screenshots are accepted only at their reviewed paths with their exact Git object IDs. Inspect new captures for private information before adding approvals. Retain historical approvals and coordinate any scanner change with the shared checksum.
 
 Use the reviewed synchronization workflow in [the project instructions](../AGENTS.md) to publish. Running the scanner alone does not verify the destination or publish anything.

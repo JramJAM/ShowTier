@@ -19,10 +19,10 @@ from pathlib import Path
 import sys, tarfile
 
 files = {"JAM ShowTier", "app/ShowTier.dll", "app/ShowTier.deps.json", "app/ShowTier.runtimeconfig.json",
-         "app/LICENSE", "app/README.md", "app/GtkSharp.LICENSE", "app/GtkSharp.NOTICE",
+         "app/assets/JAM Themes.json", "app/LICENSE", "app/README.md", "app/GtkSharp.LICENSE", "app/GtkSharp.NOTICE",
          "app/docs/screenshots/color-themes.png", "app/docs/screenshots/organizer.png", "app/docs/screenshots/linux.png"}
 files.update("app/" + name + "Sharp.dll" for name in ("Gtk", "Gdk", "GLib", "Atk", "Gio", "Cairo", "Pango"))
-dirs = {"ShowTier", "ShowTier/app", "ShowTier/app/docs", "ShowTier/app/docs/screenshots"}
+dirs = {"ShowTier", "ShowTier/app", "ShowTier/app/assets", "ShowTier/app/docs", "ShowTier/app/docs/screenshots"}
 with tarfile.open(sys.argv[1]) as archive:
     assert len(archive.getmembers()) == len(files) + len(dirs)
     assert {m.name for m in archive if m.isdir()} == dirs
@@ -30,7 +30,7 @@ with tarfile.open(sys.argv[1]) as archive:
     for m in archive:
         assert m.mode == (0o755 if m.isdir() or m.name == "ShowTier/JAM ShowTier" else 0o644)
         assert not m.uid and not m.gid
-    for path in ("LICENSE", "README.md", "docs/screenshots/organizer.png", "docs/screenshots/color-themes.png", "docs/screenshots/linux.png"):
+    for path in ("assets/JAM Themes.json", "LICENSE", "README.md", "docs/screenshots/organizer.png", "docs/screenshots/color-themes.png", "docs/screenshots/linux.png"):
         assert archive.extractfile("ShowTier/app/" + path).read() == Path(path).read_bytes()
     launcher = archive.extractfile("ShowTier/JAM ShowTier").read()
     assert b"\r" not in launcher and launcher == Path("src/linux/launch.sh").read_bytes()
@@ -38,7 +38,7 @@ with tarfile.open(sys.argv[1]) as archive:
 print("Linux package layout, launcher, permissions, manual, screenshots and notices passed.")
 PY
 tar -C "$work/Relocated é" -xzf "${archive[0]}"
-export HOME="$work/profile" XDG_CONFIG_HOME="$work/profile/config"
+export GSETTINGS_BACKEND=memory HOME="$work/profile" XDG_CONFIG_HOME="$work/profile/config"
 export XDG_CACHE_HOME="$HOME/cache" XDG_DATA_HOME="$HOME/data" SHOWTIER_TEST_HOME="$HOME"
 export SHOWTIER_TEST_LICENSE="$work/Relocated é/ShowTier/app/LICENSE"
 mkdir "$HOME"

@@ -58,6 +58,20 @@ class Privacy(unittest.TestCase):
         else:
             self.assertEqual(result.stderr, b"")
 
+    def test_only_reviewed_catalog_bytes_and_path(self):
+        relative = "assets/JAM Themes.json"
+        target = self.repo / relative
+        target.parent.mkdir()
+        public = (SCANNER.parents[1] / relative).read_bytes()
+        target.write_bytes(public + b" ")
+        self.git("add", relative)
+        self.check("--staged", blocked=True)
+        target.write_bytes(public)
+        self.git("add", relative)
+        self.check("--staged")
+        self.stage(public)
+        self.check("--staged", blocked=True)
+
     def test_only_reviewed_screenshot_bytes_and_paths(self):
         folder = self.repo / "docs/screenshots"
         folder.mkdir(parents=True)

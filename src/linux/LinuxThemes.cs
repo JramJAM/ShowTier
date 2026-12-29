@@ -3,351 +3,380 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using Gtk;
+using static AnimeOrganizer.Widgets;
 
 namespace AnimeOrganizer
 {
     internal sealed partial class LinuxAppearance
     {
-        private static void Warn(Window parent, string message)
+        private const string PickerStyle = @"
+            .palette-dialog .palette-title { font-size:1.56em; font-weight:bold; }
+            .palette-dialog button { padding:7px 15px; min-height:20px; border-radius:6px; }
+            .palette-dialog button.palette-variant { padding:4px 8px; }
+            .palette-dialog button.palette-card, .palette-dialog .palette-item {
+                padding:10px; border:1px solid alpha(currentColor,.24); border-radius:12px;
+                background:transparent; color:inherit; text-shadow:none; box-shadow:none;
+            }
+            .palette-dialog button.palette-card:hover { background:alpha(currentColor,.06); border-color:currentColor; }
+            .palette-dialog button.palette-card:checked { border-color:currentColor; box-shadow:inset 0 0 0 1.5px currentColor; }
+            .palette-dialog button.palette-card:focus { outline:2px dashed currentColor; outline-offset:-6px; }
+            .palette-dialog .palette-item { background:alpha(currentColor,.04); padding:8px 11px; }
+            .palette-dialog .palette-name { font-size:1.08em; font-weight:bold; }
+            .palette-dialog .palette-badge { border:1px solid alpha(currentColor,.3); border-radius:5px;
+                padding:1px 5px; font-size:.87em; }
+            .palette-dialog .palette-check { border:1px solid currentColor; border-radius:50%; font-weight:bold;
+                min-width:20px; min-height:20px; }
+            .palette-dialog button:checked .palette-check { background:@theme_selected_bg_color; color:@theme_selected_fg_color; }
+        ";
+
+        private static Box NewShade()
         {
-            var alert = new MessageDialog(parent, DialogFlags.Modal, MessageType.Warning,
-                ButtonsType.Close, false, "{0}", message);
-            alert.Run();
-            Widgets.CloseDialog(alert);
+            var shade = Stack(0);
+            shade.StyleContext.AddClass("modal-shade");
+            shade.NoShowAll = true;
+            return shade;
         }
 
-        private static string[] PickFiles(Window parent)
+        internal static Overlay WithShade(Widget body, Box shade)
         {
-            var picker = new FileChooserDialog("Add themes or collections", parent,
-                FileChooserAction.Open, "_Cancel", ResponseType.Cancel, "_Add", ResponseType.Accept);
-            picker.SelectMultiple = true;
-            var filter = new FileFilter { Name = "JSON themes" };
-            filter.AddPattern("*.[jJ][sS][oO][nN]");
-            picker.AddFilter(filter);
-            var files = picker.Run() == (int)ResponseType.Accept ? picker.Filenames : Array.Empty<string>();
-            Widgets.CloseDialog(picker);
-            return files;
+            var overlay = new Overlay { Visible = true };
+            overlay.Add(body);
+            overlay.AddOverlay(shade);
+            overlay.SetOverlayPassThrough(shade, true);
+            return overlay;
         }
 
-        private Widget Preview(ColorTheme theme, bool artwork)
+        private static Dialog ThemeDialog(Window parent, string title, Box body, Box shade)
         {
-            var box = new Box(Orientation.Vertical, 4) { Margin = 8 };
-            var title = new Label(theme.Name + " · " + theme.Mode) {
-                Xalign = 0, Ellipsize = Pango.EllipsizeMode.End, MaxWidthChars = artwork ? 26 : 50
+            var dialog = new Dialog {
+                TransientFor = parent, Title = title, DestroyWithParent = true,
+                Modal = true, WindowPosition = WindowPosition.CenterOnParent
             };
-            box.TooltipText = string.IsNullOrEmpty(theme.Description) ? theme.Name : theme.Description;
-            if (artwork && theme != ColorTheme.SystemDefault && !contrast)
-            {
-                // Only the validated six-digit swatches are interpolated into markup.
-                void Sample(string background, string foreground, string text)
-                {
-                    var row = new Label { Xalign = 0 };
-                    row.Markup = $"<span background='{theme[background]}' foreground='{theme[foreground]}' " +
-                        $"font_family='monospace' size='small'> {text} </span>";
-                    box.PackStart(row, false, false, 0);
-                }
-                Sample("HeaderSurface", "HeaderText", "JAM ShowTier               ");
-                Sample("OptionSelection", "OptionText", "Alder Creek    High  → Move");
-                Sample("Surface", "Text", "Atlas Station  Gigas = Keep");
-            }
-            box.PackStart(title, false, false, 0);
-            if (theme.Swatches != null && !contrast)
-            {
-                // Only validated #RRGGBB strings can reach Pango markup.
-                var sample = new Label { Xalign = 0 };
-                sample.Markup = string.Concat(theme.Swatches.Select(x => $"<span background='{x}'>     </span>"));
-                box.PackStart(sample, false, false, 0);
-            }
-            if ((!artwork || theme == ColorTheme.SystemDefault) && !string.IsNullOrWhiteSpace(theme.Description))
-                box.PackStart(new Label(theme.Description) {
-                    Xalign = 0, Ellipsize = Pango.EllipsizeMode.End, MaxWidthChars = 50, TooltipText = theme.Description
-                }, false, false, 0);
-            return box;
+            dialog.StyleContext.AddClass("palette-dialog");
+            body.Margin = 20;
+            dialog.ContentArea.PackStart(WithShade(body, shade), true, true, 0);
+            return dialog;
         }
 
-        private static int AddUnique(List<ColorTheme> draft, ColorTheme[] incoming)
+        private static Label Caption(string text = "", string style = null)
         {
-            var ids = new HashSet<string>(draft.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
-            int before = draft.Count;
-            draft.AddRange(incoming.Where(t => ids.Add(t.Id)));
-            return draft.Count - before;
+            var label = Text(text.ReplaceLineEndings(" "));
+            label.Ellipsize = Pango.EllipsizeMode.End;
+            label.SingleLineMode = true;
+            if (style != null) label.StyleContext.AddClass(style);
+            return label;
         }
 
-        private void Save(List<ColorTheme> draft, ColorTheme selected)
+        private static void Feedback(Label target, string message)
         {
-            if (error != null) throw new IOException(error);
-            if (!themes.SequenceEqual(draft))
-            {
-                ColorTheme.Save(collection, draft.Skip(1).ToArray());
-                themes.Clear();
-                themes.AddRange(draft);
-                if (choice.StartsWith("custom:", StringComparison.Ordinal) && Selected == null)
-                {
-                    choice = ColorTheme.SystemDefault.Id;
-                    Apply(desktop.ThemeName);
-                }
-            }
-            if (selected != null) Select(Key(selected));
+            target.Text = message.ReplaceLineEndings(" ");
+            target.TooltipText = target.Accessible.Name = message;
         }
 
-#if DESKTOP_TESTS
-        private Action<Dialog, ListBox, Button> inspectGallery;
-        private Action<Dialog, Button, List<ToggleButton>> inspectPalette;
+        private sealed record Card(Widget Cell, ToggleButton Button, PalettePreview Preview,
+            Label Check, Button Variant, Widget Artwork, System.Action Render);
 
-        internal void Test()
+        private sealed class Picker
         {
-            if (File.Exists(collection) || File.Exists(path))
-                throw new InvalidOperationException("Appearance tests require an empty profile.");
-            const string roleNames = "appBackground surface alternateSurface elevatedSurface primaryText secondaryText " +
-                "disabledText navigationBackground navigationText inputBackground inputBorder inputText decorativeBorder " +
-                "controlBorder focusIndicator selectedBorder primaryAction onPrimaryAction primaryHover onPrimaryHover " +
-                "primaryPressed onPrimaryPressed secondaryAction onSecondaryAction selectedBackground selectedForeground " +
-                "successBackground successForeground warningBackground warningForeground informationBackground " +
-                "informationForeground errorBackground errorForeground";
-            var roles = roleNames.Split(' ').ToDictionary(name => name, name => name.EndsWith("Text") ? "s2" : "s1");
-            var json = System.Text.Json.JsonSerializer.Serialize(new {
-                schemaVersion = 2, id = "synthetic", name = "Test <theme>", appearance = "dark",
-                swatches = new { s1 = "#212121", s2 = "#FFFFFF", s3 = "#EEEEEE", s4 = "#AAAAAA", s5 = "#FF8800" },
-                roles
-            });
-            var incoming = ColorTheme.Parse(json);
-            var draft = new List<ColorTheme>(themes);
-            if (AddUnique(draft, incoming) != 1 || AddUnique(draft, incoming) != 0)
-                throw new InvalidOperationException("Theme ID handling failed.");
-            try
-            {
-                ColorTheme.Parse(json.Replace("#212121", "invalid"));
-                throw new InvalidOperationException("Invalid color was accepted.");
-            }
-            catch (InvalidDataException) { }
-            Save(draft, draft[1]);
-            Apply("Adwaita");
-            if (provider == null || LocalData.Read<string>(path) != "custom:synthetic" ||
-                ColorTheme.Read(collection).Single()["Text"] != "#FFFFFF")
-                throw new InvalidOperationException("Theme import or save failed.");
-            bool galleryReady = false;
-            inspectGallery = (dialog, list, remove) =>
-            {
-                galleryReady &= list.SelectedRow?.Index == 1 && remove.Sensitive && list.GetRowAtIndex(1).CanFocus;
-                remove.Click();
-                galleryReady &= list.SelectedRow?.Index == 0 && !remove.Sensitive;
-                dialog.Respond(ResponseType.Cancel);
+            private readonly LinuxAppearance app;
+            private PaletteLibrary Library => app.library;
+            internal readonly Dialog Dialog;
+            internal readonly List<Card> Cards = new();
+            internal readonly Button Manage;
+            internal readonly Label Status = Caption();
+            internal int Columns { get; private set; } = 1;
+            private readonly Box shade = NewShade();
+            private readonly Box heading = Line(14), footer = Line(8);
+            private readonly Label hint = Caption();
+            private readonly Grid grid = new Grid {
+                ColumnSpacing = 14, RowSpacing = 14, ColumnHomogeneous = true, Valign = Align.Start, MarginEnd = 6
             };
-            inspectPalette = (dialog, manager, cards) =>
-            {
-                galleryReady = cards.Count == 2 && cards[1].Active && !cards[0].Active;
-                manager.Click();
-                galleryReady &= cards.Count == 2 && cards[1].Active;
-                dialog.Respond(ResponseType.Close);
-            };
-            ShowGallery();
-            inspectPalette = null;
-            inspectGallery = null;
-            if (!galleryReady || ColorTheme.Read(collection).Length != 1)
-                throw new InvalidOperationException("Gallery selection or cancellation failed.");
-            Apply("HighContrast");
-            if (provider != null || toggle.Sensitive) throw new InvalidOperationException("High contrast failed.");
-            Apply("Adwaita");
-            if (provider == null || !toggle.Sensitive) throw new InvalidOperationException("Theme restore failed.");
-            Select("system:light");
-            if (IsDark()) throw new InvalidOperationException("Light mode failed.");
-            Select("system:dark");
-            if (!IsDark()) throw new InvalidOperationException("Dark mode failed.");
-            Select(Key(draft[1]));
-            draft.RemoveAt(1);
-            Save(draft, draft[0]);
-            if (provider != null || ColorTheme.Read(collection).Length != 0 || LocalData.Read<string>(path) != draft[0].Id)
-                throw new InvalidOperationException("System Default restore failed.");
-        }
-#endif
+            private readonly ScrolledWindow scroll;
+            private ColorTheme[] catalog;
+            private bool updating;
 
-        private void ShowGallery()
-        {
-            if (error != null) { Warn(owner, error); return; }
-            var dialog = new Dialog("Color themes", owner, DialogFlags.Modal, "_Done", ResponseType.Close);
-            dialog.SetDefaultSize(656, themes.Count == 1 ? 255 : 470);
-            var body = dialog.ContentArea;
-            body.Margin = 12;
-            body.Spacing = 10;
-            var table = new Grid { ColumnSpacing = 10, RowSpacing = 10, ColumnHomogeneous = true };
-            var viewport = new ScrolledWindow();
-            viewport.Add(table);
-            body.PackStart(viewport, true, true, 0);
-            var notice = new Label { Xalign = 0, Wrap = true };
-            body.PackStart(notice, false, false, 0);
-            var manage = new Button("_Add/remove themes") { UseUnderline = true, Halign = Align.Start };
-            body.PackStart(manage, false, false, 0);
-            var buttons = new List<ToggleButton>();
-            bool updating = false;
-            void UpdateSelection()
+            internal Picker(LinuxAppearance app)
             {
-                updating = true;
-                for (int i = 0; i < buttons.Count; i++) buttons[i].Active = themes[i] == Selected;
-                notice.Text = contrast ? "Desktop high contrast takes priority." : Selected == null ?
-                    "Manual light or dark mode is active." : Selected.Name + " selected.";
-                updating = false;
-            }
-            void Refresh()
-            {
-                updating = true;
-                foreach (var widget in table.Children) widget.Destroy();
-                buttons.Clear();
-                table.Attach(new Label($"Imported themes   {themes.Count - 1}") { Xalign = 0 }, 0, 1, 1, 1);
-                table.Attach(new Label("Select a theme to apply it") { Xalign = 1 }, 1, 1, 1, 1);
-                for (int i = 0; i < themes.Count; i++)
-                {
-                    var theme = themes[i];
-                    var card = new ToggleButton { Hexpand = true };
-                    card.Accessible.Name = theme.Name + " · " + theme.Mode;
-                    card.Add(Preview(theme, true));
-                    card.Clicked += delegate {
-                        if (updating) return;
-                        try { Select(Key(theme)); }
-                        catch (Exception ex) { Warn(dialog, ex.Message); }
-                        UpdateSelection();
-                    };
-                    buttons.Add(card);
-                    if (i == 0) table.Attach(card, 0, 0, 2, 1);
-                    else table.Attach(card, (i - 1) % 2, 2 + (i - 1) / 2, 1, 1);
-                }
-                table.ShowAll();
-                UpdateSelection();
-            }
-            manage.Clicked += delegate {
-                if (ManageThemes(dialog))
-                {
-                    Refresh();
-                    if (themes.Count > 1 && dialog.AllocatedHeight < 450) dialog.Resize(dialog.AllocatedWidth, 470);
-                }
-                manage.GrabFocus();
-            };
-            [GLib.ConnectBefore]
-            void Navigate(object sender, KeyPressEventArgs e)
-            {
-                int index = buttons.FindIndex(button => button.HasFocus);
-                if (index < 0) return;
-                int next = e.Event.Key switch {
-                    Gdk.Key.Home => 0, Gdk.Key.End => buttons.Count - 1,
-                    Gdk.Key.Left => index - 1, Gdk.Key.Right => index + 1,
-                    Gdk.Key.Up => Math.Max(0, index - 2),
-                    Gdk.Key.Down => index == 0 ? 1 : index + 2,
-                    _ => -1
-                };
-                if (next < 0 || next >= buttons.Count) return;
-                buttons[next].GrabFocus();
-                buttons[next].Click();
-                e.RetVal = true;
-            }
-            dialog.KeyPressEvent += Navigate;
-            Refresh();
-            dialog.ShowAll();
-            buttons[Math.Max(0, themes.IndexOf(Selected))].GrabFocus();
-#if DESKTOP_TESTS
-            if (inspectPalette != null)
-                GLib.Timeout.Add(100, delegate { inspectPalette(dialog, manage, buttons); return false; });
-#endif
-            dialog.Run();
-            Widgets.CloseDialog(dialog);
-        }
-
-        private bool ManageThemes(Window parent)
-        {
-            var dialog = new Dialog("Add/remove themes", parent, DialogFlags.Modal,
-                "_Cancel", ResponseType.Cancel, "_Save changes", ResponseType.Apply);
-            dialog.SetDefaultSize(520, 410);
-            var draft = new List<ColorTheme>(themes);
-            var list = new ListBox { SelectionMode = SelectionMode.Single };
-            var scroll = new ScrolledWindow();
-            scroll.Add(list);
-            var body = dialog.ContentArea;
-            body.Margin = 12;
-            body.Spacing = 8;
-            body.PackStart(scroll, true, true, 0);
-            var actions = new Box(Orientation.Horizontal, 6);
-            var add = new Button("_Add from JSON…") { UseUnderline = true };
-            var remove = new Button("_Remove selected") { UseUnderline = true };
-            var notice = new Label("Add a theme or collection. Removing a theme leaves its original file unchanged.") { Xalign = 0, Wrap = true };
-            actions.PackStart(add, false, false, 0);
-            actions.PackStart(remove, false, false, 0);
-            body.PackStart(actions, false, false, 0);
-            body.PackStart(notice, false, false, 0);
-
-            void Refresh(int index)
-            {
-                foreach (var row in list.Children) row.Destroy();
-                foreach (var theme in draft) list.Add(Preview(theme, false));
-                list.ShowAll();
-                if (index >= 0) list.SelectRow(list.GetRowAtIndex(index));
-                remove.Sensitive = index > 0;
+                this.app = app;
+                var body = Stack(14);
+                Dialog = ThemeDialog(app.owner, "Color themes", body, shade);
+                Size(Library.Themes.Length == 0);
+                heading.PackStart(Caption("Color themes", "palette-title"), false, false, 0);
+                heading.PackStart(hint, true, true, 0);
+                body.PackStart(heading, false, false, 0);
+                grid.Accessible.Name = "Color themes";
+                scroll = new ScrolledWindow { HscrollbarPolicy = PolicyType.Never, MinContentHeight = 90 };
+                scroll.Add(grid);
+                scroll.Vadjustment.Changed += delegate { Reveal(); };
+                body.PackStart(scroll, true, true, 0);
+                Status.Accessible.Role = Atk.Role.Statusbar;
+                footer.PackStart(Status, true, true, 0);
+                var commands = Line(8);
+                Manage = Command("_Add/remove themes", () => {
+                    app.ManageThemes(Dialog, shade);
+                    Manage.GrabFocus();
+                });
+                var done = Command("_Done", () => Dialog.Respond(ResponseType.Close));
+                done.StyleContext.AddClass("suggested-action");
+                done.WidthRequest = 84;
+                commands.PackStart(Manage, false, false, 0);
+                commands.PackStart(done, false, false, 0);
+                footer.PackEnd(commands, false, false, 0);
+                body.PackStart(footer, false, false, 0);
+                Dialog.KeyPressEvent += Navigate;
+                Dialog.SizeAllocated += (_, args) => Arrange(args.Allocation.Width);
+                Update();
             }
 
-            list.RowSelected += delegate { remove.Sensitive = list.SelectedRow?.Index > 0; };
-            dialog.DefaultResponse = ResponseType.Apply;
-            remove.Clicked += delegate
+            private void Size(bool compact)
             {
-                int index = list.SelectedRow?.Index ?? -1;
-                if (index <= 0) return;
-                draft.RemoveAt(index);
-                Refresh(Selected == null ? -1 : Math.Max(0, draft.IndexOf(Selected)));
-                notice.Text = Selected != null && !draft.Contains(Selected) ? "Saving will switch to System Default." :
-                    "Removed from this list. Save changes to update the gallery.";
-            };
-            bool reading = false;
-            add.Clicked += async delegate
+                var monitor = app.owner.Display.GetMonitorAtWindow(app.owner.Window)?.Workarea;
+                int width = Math.Min(compact ? 660 : 1040, (int)((monitor?.Width ?? 1200) * .95));
+                int height = Math.Min(compact ? 238 : 680, (int)((monitor?.Height ?? 800) * .9));
+                if (Dialog.IsMapped) Dialog.Resize(width, height);
+                else Dialog.SetDefaultSize(width, height);
+                Arrange(width);
+            }
+
+            internal void Show()
             {
-                var files = PickFiles(dialog);
-                if (files.Length == 0) return;
-                reading = true;
-                body.Sensitive = false;
-                dialog.SetResponseSensitive(ResponseType.Apply, false);
-                notice.Text = "Reading themes…";
+                app.Changed += Update;
+                app.Shade.Show();
                 try
                 {
-                    var incoming = await Task.Run(() => files.SelectMany(ColorTheme.Read).ToArray());
-                    if (!reading) return;
-                    int added = AddUnique(draft, incoming);
-                    if (added > 0) Refresh(draft.Count - added);
-                    notice.Text = $"Added {added}. Skipped {incoming.Length - added} duplicate IDs.";
-                }
-                catch (Exception ex)
-                {
-                    if (reading) notice.Text = "No themes added. " + ex.Message;
+                    Dialog.ShowAll();
+                    (Cards.Find(c => c.Button.Active) ?? Cards[0]).Button.GrabFocus();
+                    Reveal();
+                    Dialog.Run();
                 }
                 finally
                 {
-                    if (reading)
+                    app.Shade.Hide();
+                    app.Changed -= Update;
+                    CloseDialog(Dialog);
+                }
+            }
+
+            private void Update()
+            {
+                if (catalog != Library.Themes)
+                {
+                    if (catalog?.Length == 0 && Library.Themes.Length > 0) Size(false);
+                    catalog = Library.Themes;
+                    var previews = Library.CreatePreviews(app.IsDark(), Cards.Select(c => c.Preview));
+                    Feedback(hint, previews.Count == 0 ? "Use Add/remove themes to import a JSON theme or collection." :
+                        previews.Any(p => p.Alternate != null) ? "Use the sun or moon to preview. Select a card to apply it." :
+                        "Choose a theme to apply it immediately.");
+                    foreach (var card in Cards) card.Cell.Destroy();
+                    Cards.Clear();
+                    AddCard(null);
+                    foreach (var preview in previews) AddCard(preview);
+                    Position();
+                    grid.ShowAll();
+                }
+                bool renamed = false;
+                bool dark = app.IsDark();
+                foreach (var card in Cards)
+                {
+                    if (card.Preview?.FollowMode(dark) == true)
                     {
-                        body.Sensitive = true;
-                        reading = false;
-                        dialog.SetResponseSensitive(ResponseType.Apply, true);
+                        card.Render();
+                        renamed |= card.Preview.ChangesName;
+                    }
+                    Mark(card);
+                }
+                if (renamed) Resort();
+                Feedback(Status, Library.Warning ?? Library.SelectionLabel + " selected." +
+                    (app.contrast ? " High contrast takes priority." : ""));
+            }
+
+            private void Mark(Card card)
+            {
+                bool active = Library.DarkMode == null && Library.Selected == card.Preview?.Current;
+                updating = true;
+                card.Button.Active = active;
+                updating = false;
+                card.Check.Text = active ? "✓" : "";
+                if (card.Artwork != null) card.Artwork.Visible = !app.contrast;
+            }
+
+            private void AddCard(PalettePreview preview)
+            {
+                var button = new ToggleButton { Hexpand = true };
+                button.StyleContext.AddClass("palette-card");
+                var content = Stack(6);
+                button.Add(content);
+                var artwork = preview == null ? null : PaletteSample.Artwork(preview);
+                if (artwork != null) content.PackStart(artwork, false, false, 0);
+                var title = Line(8);
+                content.PackStart(title, false, false, 0);
+                var name = Caption("", "palette-name");
+                var caption = Caption();
+                var check = Caption("", "palette-check");
+                check.Xalign = .5f;
+                check.Valign = Align.Center;
+                Widget cell = button;
+                Button variant = null;
+                if (preview == null)
+                    title.PackStart(Image.NewFromIconName("video-display-symbolic", IconSize.Menu), false, false, 0);
+                title.PackStart(name, preview != null, preview != null, 0);
+                if (preview == null) title.PackStart(caption, true, true, 0);
+                else
+                {
+                    content.PackStart(caption, false, false, 0);
+                    if (preview.Alternate == null)
+                    {
+                        var badge = Caption(preview.Current.Mode, "palette-badge");
+                        badge.Valign = Align.Center;
+                        title.PackStart(badge, false, false, 0);
                     }
                 }
-            };
-            Refresh(draft.IndexOf(Selected));
-            dialog.ShowAll();
-#if DESKTOP_TESTS
-            if (inspectGallery != null)
-                GLib.Timeout.Add(100, delegate { inspectGallery(dialog, list, remove); return false; });
-#endif
-            bool saved = false;
-            while (dialog.Run() == (int)ResponseType.Apply)
-            {
-                try
+                title.PackStart(check, false, false, 0);
+                if (preview?.Alternate != null)
                 {
-                    var current = Selected;
-                    Save(draft, current != null && !draft.Contains(current) ? ColorTheme.SystemDefault : null);
-                    saved = true;
-                    break;
+                    // The preview button is a sibling, so Space and pointer clicks
+                    // only operate the control that actually received the event.
+                    var overlay = new Overlay();
+                    overlay.Add(button);
+                    variant = new Button();
+                    variant.StyleContext.AddClass("palette-variant");
+                    var slot = Line(0);
+                    var size = new SizeGroup(SizeGroupMode.Both);
+                    size.AddWidget(variant);
+                    size.AddWidget(slot);
+                    title.PackStart(slot, false, false, 0);
+                    var controls = Stack(6);
+                    controls.Halign = controls.Valign = Align.End;
+                    controls.MarginBottom = controls.MarginEnd = 11;
+                    controls.PackStart(variant, false, false, 0);
+                    var spacer = Line(0);
+                    var height = new SizeGroup(SizeGroupMode.Vertical);
+                    height.AddWidget(spacer);
+                    height.AddWidget(caption);
+                    controls.PackStart(spacer, false, false, 0);
+                    overlay.AddOverlay(controls);
+                    cell = overlay;
                 }
-                catch (Exception ex) { Warn(dialog, "Could not save all changes. " + ex.Message); }
+
+                void Render()
+                {
+                    var theme = preview?.Current ?? ColorTheme.SystemDefault;
+                    name.Text = theme.Name.ReplaceLineEndings(" ");
+                    caption.Text = (theme.Description ?? "").ReplaceLineEndings(" ");
+                    button.Accessible.Name = button.TooltipText = $"{theme.Name} ({theme.Mode})" +
+                        (caption.Text.Length == 0 ? "" : "\n" + caption.Text);
+                    artwork?.QueueDraw();
+                    if (variant == null) return;
+                    variant.Label = theme.Mode;
+                    variant.AlwaysShowImage = true;
+                    variant.Image = Image.NewFromIconName(theme.Dark ? "weather-clear-night-symbolic" :
+                        "weather-clear-symbolic", IconSize.Menu);
+                    variant.TooltipText = variant.Accessible.Name = preview.ToggleHelp;
+                }
+
+                var card = new Card(cell, button, preview, check, variant, artwork, Render);
+                button.Clicked += delegate { if (!updating) Choose(card); };
+                if (variant != null) variant.Clicked += delegate {
+                    preview.Toggle();
+                    Render();
+                    Mark(card);
+                    if (preview.ChangesName) Resort();
+                };
+                Render();
+                grid.Attach(cell, 0, Cards.Count, 1, 1);
+                Cards.Add(card);
             }
-            reading = false;
-            Widgets.CloseDialog(dialog);
-            return saved;
+
+            private void Choose(Card card)
+            {
+                try { Library.Select(card.Preview?.Current.Id); }
+                catch (Exception ex) { Feedback(Status, ex.Message); }
+                Mark(card);
+            }
+
+            private void Resort()
+            {
+                Cards.Sort((x, y) => PalettePreview.Compare(x.Preview, y.Preview));
+                Position();
+            }
+
+            internal void Arrange(int width)
+            {
+                using var font = grid.CreatePangoLayout("M");
+                font.GetPixelSize(out int em, out _);
+                bool narrow = width < Math.Max(540, 46 * em);
+                heading.Orientation = footer.Orientation = narrow ? Orientation.Vertical : Orientation.Horizontal;
+                heading.Spacing = narrow ? 4 : 14;
+                int count = Math.Clamp((width - 40) / Math.Max(300, 20 * em), 1, 3);
+                if (count == Columns) return;
+                Columns = count;
+                Position();
+            }
+
+            private void Position()
+            {
+                for (int i = 0; i < Cards.Count; i++)
+                {
+                    var pos = (Grid.GridChild)grid[Cards[i].Cell];
+                    if (i == 0) pos.Width = Columns;
+                    else
+                    {
+                        pos.LeftAttach = (i - 1) % Columns;
+                        pos.TopAttach = 1 + (i - 1) / Columns;
+                    }
+                }
+                Reveal();
+            }
+
+            private bool revealPending;
+            private void Reveal()
+            {
+                if (revealPending || !Dialog.IsMapped) return;
+                revealPending = true;
+                GLib.Idle.Add(delegate {
+                    revealPending = false;
+                    if (Dialog.Handle == IntPtr.Zero || !Dialog.IsMapped) return false;
+                    var card = Cards.Find(c => c.Button == Dialog.Focus || c.Variant != null && c.Variant == Dialog.Focus);
+                    if (card != null)
+                    {
+                        var rect = card.Cell.Allocation;
+                        scroll.Vadjustment.ClampPage(rect.Y, rect.Y + rect.Height);
+                    }
+                    return false;
+                });
+            }
+
+            [GLib.ConnectBefore]
+            private void Navigate(object sender, KeyPressEventArgs e)
+            {
+                if (Key(e.Event.Key)) e.RetVal = true;
+            }
+
+            internal bool Key(Gdk.Key key)
+            {
+                if (key == Gdk.Key.Escape) { Dialog.Respond(ResponseType.Close); return true; }
+                int index = Cards.FindIndex(c => c.Button == Dialog.Focus);
+                if (index < 0) return false;
+                int last = Cards.Count - 1;
+                int next = key switch {
+                    Gdk.Key.Home => 0, Gdk.Key.End => last,
+                    Gdk.Key.Left => index - 1, Gdk.Key.Right => index + 1,
+                    Gdk.Key.Up => index - Columns, Gdk.Key.Down when index == 0 => 1,
+                    Gdk.Key.Down => (index - 1) / Columns == (last - 1) / Columns ? index : index + Columns,
+                    Gdk.Key.Return or Gdk.Key.space or Gdk.Key.KP_Enter => index,
+                    _ => int.MinValue
+                };
+                if (next == int.MinValue) return false;
+                var target = Cards[Math.Clamp(next, 0, last)];
+                target.Button.GrabFocus();
+                Choose(target);
+                Reveal();
+                return true;
+            }
         }
+
+        private void ShowGallery() => new Picker(this).Show();
     }
 }

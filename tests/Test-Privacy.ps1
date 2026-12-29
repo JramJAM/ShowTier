@@ -220,6 +220,19 @@ try {
         Invoke-TestGit @('commit', '-m', 'Add data') 'a forced local file'
         Invoke-TestGit @('rm', '--cached', $privateFile)
     }
+    $catalog = 'assets/JAM Themes.json'
+    [void][IO.Directory]::CreateDirectory((Join-Path $repo 'assets'))
+    $public = [IO.File]::ReadAllBytes((Join-Path $project $catalog))
+    [IO.File]::WriteAllBytes((Join-Path $repo $catalog), ($public + [byte]32))
+    Invoke-TestGit @('add', $catalog)
+    Invoke-TestGit @('commit', '-m', 'Change collection') 'modified bundled themes'
+    [IO.File]::WriteAllBytes((Join-Path $repo $catalog), $public)
+    Invoke-TestGit @('add', $catalog)
+    Invoke-TestGit @('commit', '-m', 'Bundle reviewed themes')
+    [IO.File]::WriteAllBytes((Join-Path $repo 'copy.json'), $public)
+    Invoke-TestGit @('add', 'copy.json')
+    Invoke-TestGit @('commit', '-m', 'Duplicate asset') 'unexpected collection path'
+    Invoke-TestGit @('rm', '--cached', 'copy.json')
     $screens = 'docs/screenshots'
     [void][IO.Directory]::CreateDirectory((Join-Path $repo $screens))
     $png = "$screens/organizer.png"

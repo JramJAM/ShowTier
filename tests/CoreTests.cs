@@ -95,6 +95,7 @@ namespace AnimeOrganizer
             try
             {
                 LocalData.Root = Path.Combine(root, "profile");
+                PaletteTests.Run(root);
                 CheckClicks();
                 ReviewWorkspace();
                 Classification(Libraries(root, "tiers"));

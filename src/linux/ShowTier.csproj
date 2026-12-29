@@ -7,6 +7,9 @@
   <ItemGroup>
     <Compile Include="*.cs" Exclude="LinuxPath.cs" />
     <Compile Include="../ColorTheme.cs" />
+    <Compile Include="../ThemeJson.cs" />
+    <Compile Include="../PaletteLibrary.cs" />
+    <Content Include="../../assets/JAM Themes.json" Link="assets/JAM Themes.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../LicenseClick.cs" />
     <EmbeddedResource Include="../../LICENSE" LogicalName="ShowTier.LICENSE" />
     <PackageReference Include="GtkSharp" Version="3.24.24.95" />

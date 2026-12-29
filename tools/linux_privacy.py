@@ -13,7 +13,11 @@ GIT = ["git", "--no-replace-objects"]
 APP = "Intelligent Anime Library Organizer"
 VENDOR = b"8d999343dd13cbec73f3fcbc3062d4aac723c5d8"
 # Keep approved blob/path pairs for every reachable revision.
+CATALOG = b"a3e56837eafca7adc385a0f15fba795693cfe481"
 SCREENSHOTS = {
+    b"8ffda409c7e09e3c74ead4bb40f32ee377cf9a7f": "docs/screenshots/organizer.png",
+    b"bce9e1e64eeea2d0a7253b614f7ab3adb626a80b": "docs/screenshots/color-themes.png",
+    b"7e90ea6d05e86073ec2dcd9be0772e3e94a0adcf": "docs/screenshots/linux.png",
     b"e352f4d40b1e58e04a4370fd2f0eabefa90d4163": "docs/screenshots/linux.png",
     b"72e0bbf99fcaadd90d563d1b19fd61750d0c56e4": "docs/screenshots/color-themes.png",
     b"2eca2b5dc9a3dbe2389b33197337f2d5b64ca174": "docs/screenshots/linux.png",
@@ -287,6 +291,8 @@ def check_names(tree, values):
         path = name.decode()
         check_escaped_text(path, values)
         require(not PRIVATE_FILE.fullmatch(path.rsplit("/", 1)[-1]))
+        if oid == CATALOG or path.casefold() == "assets/jam themes.json":
+            require(oid == CATALOG and path == "assets/JAM Themes.json")
         if oid in SCREENSHOTS or path in SCREENSHOTS.values():
             require(SCREENSHOTS.get(oid) == path)
         if oid == VENDOR:
@@ -318,7 +324,11 @@ def check_history(tip, values):
                 check_vendor(data, values.presets)
             else:
                 require(kind in (b"commit", b"tag", b"blob"))
-                check_escaped_text(data.decode(), values, strict=kind != b"blob")
+                text = data.decode()
+                if kind == b"blob" and oid == CATALOG:
+                    # Display text from the exact public Theme Builder asset at afa2c52.
+                    text = re.sub(r'(?m)^      "(name|description)": "[^"\r\n]*",$', '', text)
+                check_escaped_text(text, values, strict=kind != b"blob")
                 if kind == b"commit":
                     require(data.startswith(b"tree "))
                     trees.add(data.splitlines()[0][5:])

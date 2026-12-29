@@ -16,48 +16,16 @@ public static class AppearanceNotification {
 $path = Join-Path $AppFolder 'JAM ShowTier.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
 if ($assembly.GetManifestResourceNames() -like '*.json') { throw 'Unexpected bundled theme data.' }
-# Generate disposable themes to exercise the gallery without a bundled catalog.
-$roles = @{}
-foreach ($key in ('appBackground surface elevatedSurface inputBackground secondaryAction navigationText ' +
-    'onPrimaryAction onPrimaryHover onPrimaryPressed selectedForeground').Split()) { $roles[$key] = 's1' }
-foreach ($key in ('navigationBackground primaryText secondaryText disabledText controlBorder inputBorder ' +
-    'inputText onSecondaryAction selectedBorder focusIndicator successForeground informationForeground ' +
-    'warningForeground errorForeground').Split()) { $roles[$key] = 's2' }
-foreach ($key in ('alternateSurface decorativeBorder successBackground informationBackground ' +
-    'warningBackground errorBackground').Split()) { $roles[$key] = 's3' }
-foreach ($key in 'primaryAction primaryHover primaryPressed selectedBackground'.Split()) { $roles[$key] = 's4' }
-$catalog = @{ schemaVersion = 2; collectionVersion = '2.0.0'; themes = @(foreach ($i in 1..8) {
-    $dark = $i % 2 -eq 0
-    $colors = if ($dark) {
-        @{s1='#112233';s2='#F2FAFF';s3='#304050';s4='#A0CDFF';s5='#FF9666'}
-    } else {
-        @{s1='#FBFCFF';s2='#142135';s3='#D7EBFF';s4='#123877';s5='#CA7733'}
-    }
-    @{schemaVersion=2; id="Sample $i"; name="Fixture $i"; description="Sample palette $i"; roles=$roles
-      appearance=@('light','dark')[[int]$dark]; swatches=$colors; treatments=@{hover='underline'}}
-}) }
+$catalogPath = Join-Path $AppFolder 'app\assets\JAM Themes.json'
+$catalog = [IO.File]::ReadAllText($catalogPath) | ConvertFrom-Json
+if ($catalog.themes.Count -ne 26) { throw 'Expected all thirteen bundled pairs.' }
 $theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
 $instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'
 $apply = $theme.GetMethod('ApplyWindows', $instanceFlags)
 $system = [Windows.UI.ViewManagement.UISettings,Windows.UI.ViewManagement,ContentType=WindowsRuntime]::new()
 $app = New-Object Windows.Application
-if (!$VerifySavedMode) {
-    $work = Join-Path ([IO.Path]::GetTempPath()) ("organizer-appearance-{0}" -f [Guid]::NewGuid())
-    $AppearancePath = Join-Path $work 'appearance.json'
-    $themePath = Join-Path $work 'themes.local.json'
-    $single = Join-Path $work 'single.json'
-    $multiple = Join-Path $work 'multiple.json'
-    $invalid = Join-Path $work 'invalid.json'
-}
-$assembly.GetType('AnimeOrganizer.Settings').GetField('FilePath').SetValue($null, (Join-Path "$AppearancePath.data" 'presets.json'))
-$constructor = $assembly.GetType('AnimeOrganizer.MainWindow').GetConstructor(
-    [Reflection.BindingFlags]'NonPublic, Instance', $null, [Type[]]@([string]), $null)
-$controller = $constructor.Invoke(@($AppearancePath))
-$appearance = $controller.GetType().GetField('appearance', $instanceFlags).GetValue($controller)
-$main = $controller.Window
-$main.WindowStartupLocation = 'Manual'
-$main.Left = -16000
-$main.ShowActivated = $false
+$work = Join-Path ([IO.Path]::GetTempPath()) ("organizer-appearance-{0}" -f [Guid]::NewGuid())
+if (Test-Path -LiteralPath $work) { throw 'Test directory already exists.' }
 
 function Assert($condition, $description) {
     if (!$condition) { throw "Failed: $description" }
@@ -83,78 +51,68 @@ function CheckModal($title, [scriptblock]$open) {
     Assert $result.Opened "$title opened"
 }
 
-$button = $main.FindName('AppearanceButton')
-$follow = $button.ContextMenu.Items[0]
 function CheckRestart($mode) {
     & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File $PSCommandPath -VerifySavedMode $mode -AppearancePath $AppearancePath -AppFolder $AppFolder
     Assert ($LASTEXITCODE -eq 0) "fresh process restored $mode mode"
 }
 function AssertMode([bool]$dark) {
     $icon = $button.Content.Child.Children[0]
-    $action = if ($dark) { 'Switch to light mode' } else { 'Switch to dark mode' }
+    $mode = if ($dark) { 'Dark' } else { 'Light' }
     Assert ($main.FindResource('DarkFrame') -eq $dark) 'selected window mode'
     Assert (($main.Background.Color.R -lt $main.Foreground.Color.R) -eq $dark) 'selected window colors'
-    Assert ($button.ToolTip -eq $action) 'mode tooltip'
+    Assert ($button.ToolTip -like "App appearance: $mode (*)*Right-click or Shift-click*") 'mode tooltip'
     Assert ($button.Content.Width -eq 19 -and $icon.StrokeThickness -eq 2) 'vector mode icon'
     $figures = [Windows.Media.PathGeometry]::CreateFromGeometry($icon.Data).Figures.Count
-    Assert ($figures -eq $(if ($dark) { 9 } else { 1 })) 'sun switches to light and moon switches to dark'
-    Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
+    Assert ($figures -eq $(if ($dark) { 1 } else { 9 })) 'sun indicates light and moon indicates dark'
+    Assert ([Windows.Automation.AutomationProperties]::GetName($button) -like "App appearance: $mode (*)") 'accessible toggle state'
+    Assert ([Windows.Automation.AutomationProperties]::GetHelpText($button) -like '*restore System Default*') 'accessible reset'
 }
 
-function InvokeGalleryKey([Windows.Input.Key]$name, [int]$expected) {
-    $source = [Windows.PresentationSource]::FromVisual($gallery)
+function InvokeKey($control, [Windows.Input.Key]$name) {
+    $source = [Windows.PresentationSource]::FromVisual($control)
     $key = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice, $source, 0, $name)
     $key.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
-    $list.RaiseEvent($key)
+    $control.RaiseEvent($key)
+    Assert $key.Handled "$name handled"
     Pump
-    Assert ($key.Handled -and $list.SelectedIndex -eq $expected) "$name selects item $expected"
+}
+
+function GetHitButton($element) {
+    $center = [Windows.Point]::new($element.ActualWidth / 2, $element.ActualHeight / 2)
+    $hit = $gallery.InputHitTest($element.TranslatePoint($center, $gallery))
+    while ($hit -and $hit -isnot [Windows.Controls.Primitives.ButtonBase]) {
+        $hit = [Windows.Media.VisualTreeHelper]::GetParent($hit)
+    }
+    return $hit
 }
 
 function CheckGalleryLayout {
-    $origin = [Windows.Point]::new(0,0)
-    $items = $list.ItemContainerGenerator
-    $gallery.Height = 640
+    $gallery.Height = 620
     foreach ($columns in 3,2,1) {
-        $gallery.Width = @(520,780,1056)[$columns - 1]
-        $list.SelectedIndex = 1
-        # Normalize text scale for these breakpoints. Selection restores Windows scaling.
+        $gallery.Width = @(380,745,1056)[$columns - 1]
         $gallery.Content.LayoutTransform = [Windows.Media.Transform]::Identity
         Pump
-        $defaultCard = $items.ContainerFromIndex(0)
-        $first = $items.ContainerFromIndex(1)
-        $last = $items.ContainerFromIndex($columns)
-        $next = $items.ContainerFromIndex($columns + 1)
-        $left = $first.TranslatePoint($origin, $list)
-        $right = $last.TranslatePoint($origin, $list)
-        $below = $next.TranslatePoint($origin, $list)
-        Assert ($defaultCard.ActualWidth -ge $list.ActualWidth - 48 -and
-            $defaultCard.TranslatePoint($origin,$list).Y -lt $left.Y) 'System Default spans a separate row'
-        Assert ([Math]::Abs($left.Y - $right.Y) -lt 2 -and
-            $right.X -ge $left.X + ($columns - 1) * $first.ActualWidth - 3 -and
-            [Math]::Abs($below.X - $left.X) -lt 2 -and $below.Y -gt $left.Y) "$columns columns"
-        $preview = $first.Template.FindName('Preview', $first)
-        $center = [Windows.Point]::new($preview.ActualWidth / 2, $preview.ActualHeight / 2)
-        Assert ($list.InputHitTest($preview.TranslatePoint($center,$list)) -eq
-            $first.Template.FindName('Card', $first)) 'clicking the artwork targets its card'
-        InvokeGalleryKey Down ($columns + 1)
-        InvokeGalleryKey Up 1
-        InvokeGalleryKey Home 0
+        Assert ($choices.ColumnDefinitions.Count -eq $columns) "$columns columns"
+        Assert ([Windows.Controls.Grid]::GetColumnSpan($cards[0]) -eq $columns) 'System Default spans first row'
+        $switch = $cards[1].FindName('Switch')
+        Assert ((GetHitButton $cards[1].FindName('Preview')) -eq $cards[1].FindName('Option') -and
+            (GetHitButton $switch) -eq $switch) 'preview and apply have independent hit targets'
+        InvokeKey $cards[0].FindName('Option') Down
+        Assert $cards[1].FindName('Option').IsChecked 'Down selects first card'
+        InvokeKey $cards[1].FindName('Option') Down
+        Assert $cards[$columns + 1].FindName('Option').IsChecked 'Down selects next row'
+        InvokeKey $cards[$columns + 1].FindName('Option') Up
+        Assert $cards[1].FindName('Option').IsChecked 'Up returns to previous row'
+        InvokeKey $cards[1].FindName('Option') Right
+        Assert $cards[2].FindName('Option').IsChecked 'Right selects next card'
+        InvokeKey $cards[2].FindName('Option') Left
+        InvokeKey $cards[1].FindName('Option') End
+        Assert ($cards[$cards.Count-1].FindName('Option').IsChecked -and $viewport.VerticalOffset -gt 0) 'End scrolls to last card'
+        InvokeKey $cards[$cards.Count-1].FindName('Option') Home
+        Assert ($cards[0].FindName('Option').IsChecked -and $viewport.VerticalOffset -lt 10) 'Home restores System Default'
     }
-    $list.SelectedIndex = 1
-    InvokeGalleryKey Right 2
-    Assert ($first.Template.FindName('Check',$first).Visibility -ne 'Visible') 'previous check hidden'
-    InvokeGalleryKey End ($list.Items.Count - 1)
-    $end = $items.ContainerFromIndex($list.SelectedIndex)
-    Assert ($end.TranslatePoint($origin,$list).Y -lt $list.ActualHeight -and
-        $defaultCard.TranslatePoint($origin,$list).Y -lt 0) 'End scrolls to final theme'
-    foreach ($width in 1056,520) {
-        $gallery.Width = $width
-        Pump
-        $top = $end.TranslatePoint($origin,$list).Y
-        Assert ($top -ge -1 -and $top -lt $list.ActualHeight) 'selected theme remains visible after reflow'
-    }
-    InvokeGalleryKey Home 0
-    Assert ($defaultCard.TranslatePoint($origin,$list).Y -ge -1) 'Home restores top of list'
+    $gallery.Width = 1056
+    Pump
 }
 
 function ClickButton($control) {
@@ -196,7 +154,14 @@ function CheckLicenseDialog {
     Assert $result.Closed 'license dismissed'
 }
 
-function CheckManager($action) {
+function CheckExport($path, $count) {
+    $json = [IO.File]::ReadAllText($path)
+    $doc = $json | ConvertFrom-Json
+    Assert ($doc.themes.Count -eq $count -and $doc.Source -ceq 'https://github.com/JramJAM' -and
+        [regex]::Matches($json, '"Source"\s*:').Count -eq 1) "export $count themes"
+}
+
+function CheckManager([bool]$remove) {
     [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
         $manager = $gallery.OwnedWindows | Select-Object -Last 1
         try {
@@ -204,197 +169,213 @@ function CheckManager($action) {
             Assert ($manager.Background.Color -eq $main.Background.Color) 'manager follows active appearance'
             $body = $manager.Content
             if ($body -is [Windows.Controls.ScrollViewer]) { $body = $body.Content }
-            $custom = $body.FindName('CustomThemes')
-            $add = $body.FindName('AddThemes')
-            $remove = $body.FindName('RemoveThemes')
-            $save = $body.FindName('SaveChanges')
-            $changes = $body.FindName('Changes')
-            Assert (!$save.IsEnabled -and !$remove.IsEnabled) 'no changes yet'
-            Assert ($custom.Items.Count -eq $list.Items.Count - 1) 'System Default excluded'
-            if ($action -eq 'Import') {
-                Assert ($body.FindName('EmptyList').IsVisible) 'empty library message'
-                foreach ($case in 'invalid','valid') {
-                    $pickerFiles.Paths = [string[]]@($single, $(if ($case -eq 'invalid') { $invalid } else { $multiple }))
+            $rows = $body.FindName('Rows').Children
+            $add = $body.FindName('Add')
+            $changes = $body.FindName('Status')
+            if (!$remove) {
+                Assert ($rows.Count -eq 26) 'manager lists both variants and excludes System Default'
+                foreach ($case in @(@($invalid,26,'Could not add*'),@($single,27,'Added 1*'),
+                    @($multiple,28,'Added 1*Skipped 1*'),@($multiple,28,'Skipped 2*'))) {
+                    $testChooser.Path = $case[0]
                     ClickButton $add
                     $timer = [Diagnostics.Stopwatch]::StartNew()
                     while (!$add.IsEnabled -and $timer.Elapsed.TotalSeconds -lt 10) { Pump }
-                    Assert $add.IsEnabled 'import completed'
-                    if ($case -eq 'invalid') {
-                        Assert (!$custom.Items.Count -and !$save.IsEnabled -and $changes.Text -like 'No files added*') 'reject invalid batch'
-                    } else {
-                        Assert ($custom.Items.Count -eq 8 -and $changes.Text -like '*1 duplicate*') "single and collection import ($($changes.Text))"
+                    Assert ($add.IsEnabled -and $rows.Count -eq $case[1] -and $changes.Text -like $case[2]) "import result $($changes.Text)"
+                }
+                $testChooser.Export = Join-Path $work 'export.json'
+                ClickButton $body.FindName('ExportAll')
+                CheckExport $testChooser.Export 28
+                $saved = [IO.File]::ReadAllText($testChooser.Export)
+                Assert (($saved | ConvertFrom-Json).themes[26].extension -ceq 'preserve') 'theme metadata round trip'
+                ClickButton $body.FindName('ExportAll')
+                Assert ($changes.Text -like 'Could not export*' -and [IO.File]::ReadAllText($testChooser.Export) -ceq $saved) 'existing export preserved'
+                $menu = $rows[0].FindName('Export').ContextMenu
+                Assert ($menu.Items.Count -eq 3 -and !$rows[26].FindName('Export').ContextMenu) 'export actions match links'
+                foreach ($index in 0,1,2) {
+                    $testChooser.Export = Join-Path $work "variant-$index.json"
+                    if ($index -eq 2) {
+                        $testChooser.Export = Join-Path $work 'split'
+                        [void][IO.Directory]::CreateDirectory($testChooser.Export)
+                    }
+                    $menu.Items[$index].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+                    if ($index -lt 2) { CheckExport $testChooser.Export ($index + 1) }
+                    else {
+                        $files = @(Get-ChildItem -LiteralPath $testChooser.Export -Filter '*.json')
+                        Assert ($files.Count -eq 2) 'split export writes two files'
+                        foreach ($file in $files) { CheckExport $file.FullName 1 }
                     }
                 }
             } else {
-                if ($action -eq 'Clear') { $custom.SelectAll() }
-                else {
-                    $custom.SelectedItems.Add($custom.Items[0]) | Out-Null
-                    $custom.SelectedItems.Add($custom.Items[1]) | Out-Null
-                }
-                ClickButton $remove
-                Assert (!$remove.IsEnabled -and $save.IsEnabled) 'pending removal'
-                if ($action -eq 'Clear') {
-                    Assert ($changes.Text -like '*System Default*') 'active theme removal warning'
-                }
-            }
-            if ($action -eq 'Cancel') {
+                Assert ($rows.Count -eq 28) 'imports retained'
+                ClickButton $rows[26].FindName('Request')
+                Assert ($body.FindName('Prompt').Text -like '*System Default*' -and !$add.IsEnabled) 'removing active theme warns'
+                InvokeKey $body.FindName('Cancel') Escape
+                Assert ($rows.Count -eq 28 -and $add.IsEnabled -and $follow.IsEnabled) 'Escape cancels removal'
                 $lock = [IO.File]::OpenRead($themePath)
                 try {
-                    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
-                        $prompt = $manager.OwnedWindows | Select-Object -Last 1
-                        try { Assert ($prompt.Title -eq 'Save themes') 'failed save reported' }
-                        catch { $result.Error = $_ } finally { if ($prompt) { $prompt.Close() } }
-                    })
-                    ClickButton $save
-                    Assert ($manager.IsVisible -and $save.IsEnabled) 'failed save allows retry'
+                    ClickButton $rows[26].FindName('Request')
+                    ClickButton $body.FindName('Remove')
+                    Assert ($rows.Count -eq 28 -and $changes.Text -like 'Could not remove*') 'failed save preserves library'
                 } finally { $lock.Dispose() }
-                Assert (([IO.File]::ReadAllText($themePath) | ConvertFrom-Json).themes.Count -eq 8) 'failed save preserves existing library'
-                ClickButton $body.FindName('CancelChanges')
+                foreach ($index in 26,0) {
+                    ClickButton $rows[$index].FindName('Request')
+                    ClickButton $body.FindName('Remove')
+                }
+                Assert ($rows.Count -eq 26 -and !$follow.IsEnabled) 'active removal restores System Default'
             }
-            else { ClickButton $save }
-            Assert (!$manager.IsVisible) 'manager closed'
+            InvokeKey $add Escape
+            Assert (!$manager.IsVisible) 'Escape closes manager'
         } catch { $result.Error = $_ } finally { if ($manager.IsVisible) { $manager.Close() } }
     })
-    ClickButton $manage
+    ClickButton $gallery.Content.FindName('Manage')
     if ($result.Error) { throw $result.Error }
     Pump
 }
 
-function CheckManagement($operationName) {
+function CheckGallery($action) {
     $result = @{ Error = $null; Opened = $false }
     [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
         $gallery = $main.OwnedWindows | Where-Object Title -eq 'Color themes' | Select-Object -First 1
         try {
             $result.Opened = $true
-            $list = $gallery.Content.FindName('ThemeList')
-            $manage = $gallery.Content.FindName('ManageThemesButton')
-            $done = $gallery.Content.FindName('DoneButton')
-            $pos = $manage.TranslatePoint([Windows.Point]::new($manage.ActualWidth,0), $done)
-            Assert ($pos.X -lt 0 -and [Math]::Abs($pos.Y) -le 3) 'manage and Done share a non-overlapping footer'
-            if ($operationName -eq 'Import') {
-                Assert ($list.Items.Count -eq 1 -and $list.SelectedIndex -eq 0) 'clean gallery only follows Windows'
-                CheckManager 'Import'
-                Assert ($list.Items.Count -eq 9 -and $list.SelectedIndex -eq 0) 'gallery refreshed without applying import'
-                $data = [IO.File]::ReadAllText($themePath) | ConvertFrom-Json
-                Assert ($data.themes[0].treatments.hover -eq 'underline') 'entry metadata preserved'
+            $choices = $gallery.Content.FindName('Choices')
+            $cards = $choices.Children
+            $viewport = $gallery.Content.FindName('Viewport')
+            $selection = $gallery.Content.FindName('Selection')
+            Assert ($cards[0].DataContext.Name -ceq 'System Default') 'System Default comes first'
+            if ($action -eq 'Initial') {
+                Assert ($cards.Count -eq 14 -and $cards[0].FindName('Option').IsChecked) 'thirteen canonical pairs replace the legacy library'
+                $names = @($cards | Select-Object -Skip 1 | ForEach-Object { $_.DataContext.Name })
+                Assert (($names -join ',') -ceq (($catalog.themes.name | Sort-Object -Unique) -join ',')) 'alphabetical pairs'
+                CheckGalleryLayout
+                $sky = $cards | Where-Object { $_.DataContext.Name -eq 'Sky' }
+                $switch = $sky.FindName('Switch')
+                $before = $main.Background.Color
+                $initial = $sky.DataContext.Mode
+                ClickButton $switch
+                Pump
+                Assert ($sky.DataContext.Mode -ne $initial -and $before -eq $main.Background.Color -and
+                    !$follow.IsEnabled -and $cards[0].FindName('Option').IsChecked) 'paired preview never applies'
+                Assert ([Windows.Automation.AutomationProperties]::GetName($switch) -like "Preview Sky ($initial)*") 'accessible preview target'
+                CheckManager $false
+                Assert ($cards.Count -eq 16) 'added themes appear immediately'
+                $sky = $cards | Where-Object { $_.DataContext.Name -eq 'Sky' }
+                Assert ($sky.DataContext.Mode -ne $initial) 'manual preview survives imports'
+                if ($sky.DataContext.Mode -eq 'Light') { ClickButton $sky.FindName('Switch') }
+                InvokeKey $sky.FindName('Option') Enter
+                Assert ($selection.Text -ceq 'Sky (Dark) selected.') 'Enter applies displayed variant'
+                AssertMode $true
+                $entry = $catalog.themes | Where-Object { $_.name -ceq 'Sky' -and $_.appearance -ceq 'dark' }
+                Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'live theme surface'
+                Assert ($main.FindResource('Selection').Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.primaryAction)) 'live theme actions'
+                Assert ($gallery.Background.Color -eq $main.Background.Color -and $dialog.Background.Color -eq $main.Background.Color) 'live dialogs'
+                $owner = $main.Content
+                if ($owner -is [Windows.Controls.ScrollViewer]) { $owner = $owner.Content }
+                $dimming = $owner.Children | Where-Object { $_ -is [Windows.Controls.Border] -and !$_.IsHitTestVisible -and
+                    $_.Opacity -eq $entry.scrimOpacity -and $_.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.modalScrim) }
+                Assert ($null -ne $dimming) 'modal dimming follows the selected theme'
+                Assert (([IO.File]::ReadAllText($preference) | ConvertFrom-Json) -ceq ('theme:' + $entry.id)) 'saved ID'
+                foreach ($card in $cards) {
+                    if ($card.FindName('Switch').IsVisible) { Assert ($card.DataContext.Mode -ceq 'Dark') 'paired cards follow active mode' }
+                }
+                $preview = $sky.FindName('Preview')
+                Assert ($preview.IsVisible -and $preview.Content.Children[1].Children.Count -eq 5) 'sample and swatches'
+                $apply.Invoke($appearance,@([Windows.Media.Colors]::White,[Windows.Media.Colors]::Black,
+                    [Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,$true,1.5,$false,$false))
+                $gallery.UpdateLayout()
+                Assert ($gallery.Content.LayoutTransform.ScaleX -eq 1.5) 'gallery scaling'
+                Assert (!$preview.IsVisible -and $gallery.Background.Color -eq [Windows.SystemColors]::WindowColor) 'contrast takes precedence'
+                $theme.GetMethod('ReadWindows',$instanceFlags).Invoke($appearance,$null)
+                Assert ($sky.FindName('Option').IsChecked -and $preview.IsVisible) 'selected variant restored after contrast'
+                ClickButton $sky.FindName('Switch')
+                Assert (!$sky.FindName('Option').IsChecked -and $selection.Text -ceq 'Sky (Dark) selected.') 'unapplied preview hides check'
+                InvokeKey $sky.FindName('Switch') Escape
+            } elseif ($action -eq 'Unlinked') {
+                $flat = $cards | Where-Object { $_.DataContext.Name -eq 'All one color' }
+                ClickButton $flat.FindName('Option')
+                Assert ($main.Background.Color -ne $main.Foreground.Color) 'low-contrast palette keeps text readable'
+                $item = $cards | Where-Object { $_.DataContext.Name -eq 'Unlinked sample' }
+                Assert (!$item.FindName('Switch').IsVisible -and $item.DataContext.BadgeVisibility -eq 'Visible') 'unlinked mode badge'
+                ClickButton $item.FindName('Option')
+                Assert ($selection.Text -ceq 'Unlinked sample selected.') 'unlinked selection label'
+                ClickButton $gallery.Content.FindName('Done')
             } else {
-                $list.SelectedIndex = 8
-                CheckManager 'Cancel'
-                Assert ($list.Items.Count -eq 9 -and $list.SelectedIndex -eq 8) 'cancel preserves themes'
-                CheckManager 'Remove'
-                Assert ($list.Items.Count -eq 7 -and $list.SelectedIndex -eq 6) 'keep active theme after other removals'
-                CheckManager 'Clear'
-                Assert ($list.Items.Count -eq 1 -and $list.SelectedIndex -eq 0 -and !$follow.IsEnabled) 'active removal restores System Default'
-                Assert (([IO.File]::ReadAllText($themePath) | ConvertFrom-Json).themes.Count -eq 0) 'empty library saved'
-                Assert (([IO.File]::ReadAllText($multiple) | ConvertFrom-Json).themes.Count -eq 8) 'source unchanged'
+                CheckManager $true
+                Assert ($cards.Count -eq 15 -and $cards[0].FindName('Option').IsChecked) 'removed default leaves its partner'
+                ClickButton $gallery.Content.FindName('Done')
             }
-        } catch { $result.Error = $_ } finally { if ($gallery.IsVisible) { $gallery.Close() } }
+            Assert (!$gallery.IsVisible) 'gallery closed'
+        } catch { $result.Error = $_ } finally { if ($gallery -and $gallery.IsVisible) { $gallery.Close() } }
     })
     ClickButton $palette
     if ($result.Error) { throw $result.Error }
-    Assert $result.Opened 'gallery opened for theme management'
-    Write-Output "Passed theme management $operationName"
-}
-
-function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
-    $result = @{ Error = $null; Opened = $false }
-    [void]$main.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
-        $gallery = $main.OwnedWindows | Where-Object Title -eq 'Color themes' | Select-Object -First 1
-        try {
-            $result.Opened = $true
-            $list = $gallery.Content.FindName('ThemeList')
-            Assert ($list.Items.Count -eq ($catalog.themes.Count + 1)) 'all themes loaded'
-            Assert ($list.Items[0].Name -ceq 'System Default') 'System Default first'
-            if ($toggleIndex -ge 0) {
-                $list.SelectedIndex = $toggleIndex + 1
-                $gallery.UpdateLayout()
-                AssertMode ($catalog.themes[$toggleIndex].appearance -eq 'dark')
-                if ($catalog.themes[$toggleIndex].appearance -eq 'dark') {
-                    $source = [Windows.PresentationSource]::FromVisual($gallery)
-                    $key = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice,$source,0,[Windows.Input.Key]::Escape)
-                    $key.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
-                    $list.RaiseEvent($key)
-                    Assert $key.Handled 'Escape handled'
-                } else {
-                    $done = $gallery.Content.FindName('DoneButton')
-                    $done.GetType().GetMethod('OnClick', $instanceFlags).Invoke($done, $null)
-                }
-                Assert (!$gallery.IsVisible) 'picker closed'
-                return
-            }
-            if ($restore) {
-                Assert ($list.SelectedItem.Id -ceq $catalog.themes[-1].id) 'gallery reopens at current theme'
-                $list.SelectedIndex = 0
-                Assert (!$follow.IsEnabled) 'System Default clears overrides'
-                return
-            }
-            Assert ($list.SelectedIndex -eq 0) 'initial selection'
-            CheckGalleryLayout
-            for ($i = 0; $i -lt $catalog.themes.Count; $i++) {
-                $entry = $catalog.themes[$i]
-                $card = $list.ItemContainerGenerator.ContainerFromIndex($i + 1)
-                $preview = $card.Template.FindName('Preview', $card)
-                Assert ($preview.IsVisible -and $preview.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) "unselected preview $i"
-                Assert ([Windows.Automation.AutomationProperties]::GetName($card).Contains($entry.name)) "accessible theme name $i"
-                Assert ([Windows.Automation.AutomationProperties]::GetItemStatus($card) -eq $entry.appearance) "accessible mode $i"
-                Assert ($card.Template.FindName('Mode', $card).Text -eq $entry.appearance) "appearance badge $i"
-                $list.SelectedIndex = $i + 1
-                $item = $list.SelectedItem
-                $list.ScrollIntoView($item)
-                $gallery.UpdateLayout()
-                AssertMode ($entry.appearance -eq 'dark')
-                Assert ($button.IsEnabled) 'mode button available with custom theme'
-                Assert ($item.Id -ceq $entry.id -and $item.Name -ceq $entry.name) "theme order $i"
-                Assert ($preview.Background.Color -eq $main.Background.Color) "selected preview $i"
-                Assert ($card.Template.FindName('Check', $card).Visibility -eq 'Visible') "selected indicator $i"
-                Assert ($card.Template.FindName('Colors', $card).Items.Count -eq 5) 'five visible swatches'
-                for ($j=0; $j -lt 5; $j++) {
-                    Assert ($item.Swatches[$j].Color -eq [Windows.Media.Color]$entry.swatches.('s'+($j+1))) 'swatch color'
-                }
-                Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'live surface'
-                Assert ($main.FindResource('ScanAlternateRow').Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.alternateSurface)) 'live alternate scan row'
-                Assert ($main.FindResource('Selection').Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.primaryAction)) 'live action'
-                Assert ($gallery.Background.Color -eq $main.Background.Color -and $dialog.Background.Color -eq $main.Background.Color) 'live dialogs'
-                Assert (([IO.File]::ReadAllText($AppearancePath) | ConvertFrom-Json) -ceq ('custom:' + $entry.id)) 'saved ID'
-            }
-            $apply.Invoke($appearance,@([Windows.Media.Colors]::White,[Windows.Media.Colors]::Black,
-                [Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,[Windows.Media.Colors]::Blue,$true,1.5,$false,$false))
-            $gallery.UpdateLayout()
-            Assert ($gallery.Content.LayoutTransform.ScaleX -eq 1.5) 'gallery scaling'
-            Assert (!$preview.IsVisible -and !$card.Template.FindName('Colors', $card).IsVisible) 'contrast hides previews and swatches'
-            Assert ($gallery.Background.Color -eq [Windows.SystemColors]::WindowColor -and $button.IsEnabled) 'high contrast overrides custom theme without disabling the button'
-            Assert ($gallery.FindResource('SwatchVisibility') -eq 'Collapsed') 'contrast suppresses custom colors'
-            $theme.GetMethod('ReadWindows',$instanceFlags).Invoke($appearance,$null)
-            Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'custom theme resumed'
-            Assert ($list.SelectedItem.Id -ceq $entry.id) 'selection survives contrast changes'
-        } catch { $result.Error = $_ } finally { if ($gallery -and $gallery.IsVisible) { $gallery.Close() } }
-    })
-    $palette.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($result.Error) { throw $result.Error }
-    Assert $result.Opened 'gallery opened'
-    Assert ($palette.IsFocused) 'palette regains logical focus'
-}
-
-if ($VerifySavedMode) {
-    try {
-        $main.Show()
-        Pump
-        if ($VerifySavedMode -eq 'Custom') {
-            $last = $catalog.themes[-1]
-            Assert $follow.IsEnabled 'custom theme restored'
-            Assert ($main.Background.Color -eq [Windows.Media.Color]$last.swatches.($last.roles.appBackground)) 'saved theme color'
-        } elseif ($VerifySavedMode -eq 'Windows') {
-            Assert (!$follow.IsEnabled) 'no manual override'
-            AssertMode ($system.GetColorValue('Background').R -lt $system.GetColorValue('Foreground').R)
-        } else {
-            Assert $follow.IsEnabled 'manual override restored'
-            AssertMode ($VerifySavedMode -eq 'Dark')
-        }
-    } finally { $main.Close() }
-    return
+    Assert ($result.Opened -and $palette.IsFocused) 'palette opens and regains focus'
 }
 
 try {
+    if (!$VerifySavedMode) {
+        [void][IO.Directory]::CreateDirectory($work)
+        $AppearancePath = Join-Path $work 'appearance.json'
+        $preference = Join-Path $work 'appearance-v1.local.json'
+        $themePath = Join-Path $work 'color-themes-v1.local.json'
+        $legacy = Join-Path $work 'themes.local.json'
+        $single = Join-Path $work 'single.json'
+        $multiple = Join-Path $work 'multiple.json'
+        $invalid = Join-Path $work 'invalid.json'
+        $fixture = [IO.File]::ReadAllText($catalogPath) | ConvertFrom-Json
+        $first = $fixture.themes[0]
+        $first.PSObject.Properties.Remove('pairedThemeId')
+        $first.id = 'sample-palette'
+        $first.name = 'Unlinked sample'
+        $first | Add-Member -NotePropertyName extension -NotePropertyValue 'preserve'
+        $other = $fixture.themes[1]
+        $other.PSObject.Properties.Remove('pairedThemeId')
+        $other.id = 'sample-monochrome'
+        $other.name = 'All one color'
+        foreach ($key in 's1','s2','s3','s4','s5') { $other.swatches.$key = '#747474' }
+        [IO.File]::WriteAllText($single, ($first | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($multiple, (@{themes=@($first,$other)} | ConvertTo-Json -Depth 8))
+        [IO.File]::WriteAllText($invalid, '{')
+        $legacyContent = @{ schemaVersion=2; themes=@($first) } | ConvertTo-Json -Depth 8
+        [IO.File]::WriteAllText($legacy, $legacyContent)
+        [IO.File]::WriteAllText($AppearancePath, '"custom:sample-palette"')
+    }
+    $assembly.GetType('AnimeOrganizer.Settings').GetField('FilePath').SetValue($null, (Join-Path "$AppearancePath.data" 'presets.json'))
+    $constructor = $assembly.GetType('AnimeOrganizer.MainWindow').GetConstructor(
+        [Reflection.BindingFlags]'NonPublic, Instance', $null, [Type[]]@([string]), $null)
+    $controller = $constructor.Invoke(@($AppearancePath))
+    $appearance = $controller.GetType().GetField('appearance', $instanceFlags).GetValue($controller)
+    $main = $controller.Window
+    $main.WindowStartupLocation = 'Manual'
+    $main.Left = -16000
+    $main.ShowActivated = $false
+
+    $button = $main.FindName('AppearanceButton')
+    $follow = $button.ContextMenu.Items[0]
+
+    if ($VerifySavedMode) {
+        try {
+            $main.Show()
+            Pump
+            if ($VerifySavedMode -eq 'Custom') {
+                Assert ($follow.IsEnabled -and $button.ToolTip -like '*Dark (Sky)*') 'paired theme restored'
+            } elseif ($VerifySavedMode -eq 'Edited') {
+                $library = $theme.GetField('library',$instanceFlags).GetValue($appearance)
+                $items = $library.GetType().GetProperty('Themes',$instanceFlags).GetValue($library)
+                Assert ($items.Count -eq 26 -and $items.Id -contains 'sample-monochrome' -and
+                    $items.Id -notcontains 'sample-palette' -and $items.Id -notcontains $catalog.themes[0].id -and
+                    !$follow.IsEnabled) 'second launch preserves edits and removals'
+            } elseif ($VerifySavedMode -eq 'Windows') {
+                Assert (!$follow.IsEnabled) 'no manual override'
+                AssertMode ($system.GetColorValue('Background').R -lt $system.GetColorValue('Foreground').R)
+            } else {
+                Assert $follow.IsEnabled 'manual override restored'
+                AssertMode ($VerifySavedMode -eq 'Dark')
+            }
+        } finally { $main.Close() }
+        return
+    }
+
     $main.Show()
     $interaction = $assembly.GetType('AnimeOrganizer.LicenseInteraction')
     $initialWidth = $main.Width
@@ -406,31 +387,13 @@ try {
     CheckLicenseDialog
     $palette = $main.FindName('ThemesButton')
     Assert ($palette -and [Windows.Automation.AutomationProperties]::GetName($palette) -eq 'Color themes') 'accessible palette button'
-    $position = $palette.TranslatePoint([Windows.Point]::new($palette.ActualWidth,0), $button)
-    Assert ($position.X -lt 0 -and $position.X -gt -14 -and $position.Y -eq 0) 'palette immediately left of appearance toggle'
-    $parse = $assembly.GetType('AnimeOrganizer.ColorTheme').GetMethod('Parse', [Reflection.BindingFlags]'Static,NonPublic')
-    function AssertInvalid([string]$json) {
-        try { [void]$parse.Invoke($null,@($json)) }
-        catch { if ($_.Exception.InnerException -is [IO.InvalidDataException]) { return }; throw }
-        throw 'Invalid theme was accepted.'
-    }
-    AssertInvalid '{'
-    $fixture = $catalog | ConvertTo-Json -Depth 8 | ConvertFrom-Json
-    $fixture.themes = @($fixture.themes[0])
-    $fixture.themes[0].id = 'sample-theme'
-    Assert ($parse.Invoke($null,@([string]($fixture | ConvertTo-Json -Depth 8)))[0].Id -eq 'sample-theme') 'new theme ID recognized'
-    $fixture.themes[0].roles.primaryText = 'missing'
-    AssertInvalid ($fixture | ConvertTo-Json -Depth 8)
-    $fixture.themes[0].roles.primaryText = 's2'
-    $fixture.themes[0].id = 'system:default'
-    AssertInvalid ($fixture | ConvertTo-Json -Depth 8)
-    [void][IO.Directory]::CreateDirectory($work)
-    [IO.File]::WriteAllText($single, ($catalog.themes[0] | ConvertTo-Json -Depth 8))
-    [IO.File]::WriteAllText($multiple, ($catalog | ConvertTo-Json -Depth 8))
-    [IO.File]::WriteAllText($invalid, '{')
-    $pickerFiles = @{ Paths = $null }
-    $controller.GetType().GetField('PickThemeFiles',$instanceFlags).SetValue($controller,
-        ([Func[Windows.Window,string[]]]{ param($owner) return ,$pickerFiles.Paths }))
+    $position = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth,0), $palette)
+    Assert ($position.X -lt 0 -and $position.X -gt -14 -and $position.Y -eq 0) 'palette immediately right of appearance toggle'
+    $testChooser = @{ Path = $null; Export = $null }
+    $controller.GetType().GetField('PickThemeFile',$instanceFlags).SetValue($controller,
+        ([Func[Windows.Window,string]]{ param($owner) return $testChooser.Path }))
+    $controller.GetType().GetField('PickThemeExport',$instanceFlags).SetValue($controller,
+        ([Func[Windows.Window,string,bool,string]]{ param($owner,$name,$separate) return $testChooser.Export }))
     $review = $assembly.GetType('AnimeOrganizer.ReviewWindows')
     $table = $review.GetMethod('Table').Invoke($null, @('Comparison'))
     $dialog = $review.GetMethod('Dialog').Invoke($null, @($main, 'Comparison', $table, 800, 500))
@@ -505,7 +468,7 @@ try {
             $picker.ItemContainerGenerator.ContainerFromIndex(0).Foreground.Color -eq $resources['SelectionText'].Color) "$name dropdown"
         $picker.IsDropDownOpen = $false
         if ($contrast) {
-            Assert ($button.IsEnabled -and $button.ToolTip -eq 'Use system default') 'contrast allows restoring System Default'
+            Assert ($button.IsEnabled -and $button.ToolTip -like '*Windows contrast takes precedence*') 'contrast allows restoring System Default'
             Assert ($main.Foreground.Color -eq [Windows.SystemColors]::WindowTextColor) 'system contrast text'
             Assert ($main.FindResource('SelectionText').Color -eq [Windows.SystemColors]::HighlightTextColor) 'system contrast selection'
             Assert ($main.FindResource('ContrastLabelVisibility') -eq 'Visible') 'non-color status cues'
@@ -543,12 +506,12 @@ try {
         $nativeBackground = $system.GetColorValue('Background')
         $dark = $nativeBackground.R -lt $system.GetColorValue('Foreground').R
         AssertMode $dark
-        Assert (!(Test-Path -LiteralPath $AppearancePath)) 'first launch follows Windows without saving an override'
+        Assert (!(Test-Path -LiteralPath $preference)) 'first launch follows Windows without saving an override'
         $body = $main.Content
         if ($body -is [Windows.Controls.ScrollViewer]) { $body = $body.Content }
         $corner = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth, 0), $body)
         $rightInset = $body.ActualWidth - $corner.X
-        Assert ($rightInset -ge 0 -and $rightInset -le 60 -and
+        Assert ($rightInset -ge 0 -and $rightInset -le 95 -and
             $corner.Y -ge 0 -and $corner.Y -lt 30) 'appearance controls at top right of app header'
         foreach ($click in 1..2) {
             $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
@@ -559,7 +522,7 @@ try {
             Assert ($dialog.Background.Color -eq $main.Background.Color) 'open dialog follows toggle'
             Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'toggle keeps Windows accent'
             $mode = if ($dark) { 'Dark' } else { 'Light' }
-            if ($click -eq 1) { CheckRestart $mode } else { CheckRestart 'Windows' }
+            CheckRestart $mode
             Write-Output "Passed $mode mode toggle and restart"
         }
         $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
@@ -568,34 +531,34 @@ try {
         Pump
         AssertMode $dark
         CheckRestart 'Windows'
-        CheckManagement "Import"
-        CheckGallery $false
-        Write-Output 'Passed theme previews, selection, responsive layout, scrolling, keyboard and contrast checks'
+        CheckGallery 'Initial'
         CheckRestart 'Custom'
-        CheckGallery $true
-        CheckRestart 'Windows'
-        foreach ($mode in 'light','dark') {
-            $index = [array]::IndexOf($catalog.themes.appearance, $mode)
-            Assert ($index -ge 0) "fixture for $mode"
-            CheckGallery $false $index
-            AssertMode ($mode -eq 'dark')
-            $targetDark = $mode -eq 'light'
-            $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-            Pump
-            AssertMode $targetDark
-            Assert ($main.FindResource('Selection').Color -eq $nativeAccent) 'custom theme replaced by Windows colors'
-            Assert ($follow.IsEnabled -eq ($targetDark -ne $dark)) 'follow desktop when target matches Windows'
-            if ($targetDark -eq $dark) { CheckRestart 'Windows' }
-            elseif ($targetDark) { CheckRestart 'Dark' }
-            else { CheckRestart 'Light' }
-        }
-        CheckManagement "Remove"
-        CheckRestart 'Windows'
-        [IO.File]::WriteAllText($AppearancePath, '"custom:missing"')
+        Assert ([Windows.Automation.AutomationProperties]::GetHelpText($button) -like '*Sky (Light)*') 'toolbar describes paired target'
+        ClickButton $button
+        AssertMode $false
+        Assert ($button.ToolTip -like '*Light (Sky)*') 'toggle retains palette'
+        ClickButton $button
+        AssertMode $true
+        $reset = [Windows.Input.MouseButtonEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice,0,[Windows.Input.MouseButton]::Right)
+        $reset.RoutedEvent = [Windows.UIElement]::PreviewMouseRightButtonDownEvent
+        $button.RaiseEvent($reset)
+        Assert ($reset.Handled -and !$follow.IsEnabled) 'right-click restores System Default'
+        CheckGallery 'Unlinked'
+        ClickButton $button
+        AssertMode $true
+        Assert ($button.ToolTip -like '*Dark (Manual)*') 'unpaired switch goes to standard mode'
+        CheckGallery 'Unlinked'
+        CheckGallery 'Remove'
+        CheckRestart 'Edited'
+        Assert ([IO.File]::ReadAllText($legacy) -ceq $legacyContent -and
+            [IO.File]::ReadAllText($AppearancePath) -ceq '"custom:sample-palette"') 'legacy imports and preferences untouched'
+        Write-Output 'Passed upgrade, cards, keyboard, preview, contrast, management, export, removal and restart'
+        [IO.File]::WriteAllText($preference, '"theme:missing"')
         CheckRestart 'Windows'
         [IO.File]::WriteAllText($themePath, '{')
         CheckRestart 'Windows'
         Assert ([IO.File]::ReadAllText($themePath) -eq '{') 'unreadable library preserved'
+        Remove-Item -LiteralPath $preference
         [IO.File]::WriteAllText($AppearancePath, 'true')
         CheckRestart 'Dark'
         [IO.File]::WriteAllText($AppearancePath, 'false')
@@ -604,7 +567,7 @@ try {
     }
 } finally {
     if ($dialog) { $dialog.Close() }
-    $main.Close()
+    if ($main -and $main.IsVisible) { $main.Close() }
     if ((Split-Path -Parent $work) -ne [IO.Path]::GetTempPath().TrimEnd([char]92) -or
         (Split-Path -Leaf $work) -notlike 'organizer-appearance-*') { throw 'Unexpected test directory.' }
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }

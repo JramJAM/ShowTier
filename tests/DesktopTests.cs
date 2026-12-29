@@ -10,6 +10,151 @@ using Gtk;
 
 namespace AnimeOrganizer
 {
+    internal sealed partial class LinuxAppearance
+    {
+        private static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException("GTK appearance: " + message);
+        }
+
+        internal async Task Test()
+        {
+            string preference = Path.Combine(LocalData.Root, "appearance.json");
+            var original = library.Themes;
+            Require(original.Length == 26 && original.All(t => library.Partner(t) != null) &&
+                library.Warning == null && library.Selected == null && library.DarkMode == null, "defaults");
+            Require(gallery.CanFocus && toggle.CanFocus && gallery.Accessible.Name == "Color themes" &&
+                toggle.TooltipText.Contains("Shift-click"), "toolbar controls");
+            // Only exercise actual GSettings writes with the process-local memory
+            // backend selected by the isolated test runner. Never touch the desktop.
+            if (Environment.GetEnvironmentVariable("GSETTINGS_BACKEND") == "memory" && scheme != null)
+            {
+                try
+                {
+                    scheme.SetString("color-scheme", "prefer-dark");
+                    Require(IsDark() && provider != null && toggle.Accessible.Name.Contains("Dark"), "live dark desktop");
+                    scheme.SetString("color-scheme", "prefer-light");
+                    Require(!IsDark() && toggle.Accessible.Name.Contains("Light"), "live light desktop");
+                    if (accessibility != null)
+                    {
+                        accessibility.SetBoolean("high-contrast", true);
+                        Require(contrast && provider == null && fade == null, "live contrast");
+                    }
+                }
+                finally
+                {
+                    accessibility?.Reset("high-contrast");
+                    scheme.Reset("color-scheme");
+                }
+                Require(!contrast && library.DarkMode == null, "desktop preference restore");
+            }
+            var picker = new Picker(this);
+            Exception failure = null;
+            GLib.Timeout.Add(175, delegate {
+                try
+                {
+                    var cards = picker.Cards;
+                    Require(cards.Count == 14 && cards[0].Button.Active && cards[0].Preview == null &&
+                        cards[1].Preview.Current.Name == "Apple" && cards.Skip(1).All(c =>
+                            c.Preview.Current.Dark == IsDark() && c.Variant.CanFocus && c.Button.CanFocus),
+                        "pinned System Default, order, mode and focus");
+                    var first = cards[1];
+                    var initial = first.Preview.Current;
+                    first.Variant.GrabFocus();
+                    Require(!picker.Key(Gdk.Key.space), "variant button keeps Space");
+                    first.Variant.Click();
+                    Require(initial == first.Preview.Alternate && library.Selected == null &&
+                        cards[0].Button.Active && first.Variant.Accessible.Name == first.Preview.ToggleHelp, "preview only");
+                    RefreshAppearance();
+                    Require(initial == first.Preview.Alternate, "same-mode update keeps preview");
+                    first.Button.GrabFocus();
+                    Require(picker.Key(Gdk.Key.Return) && first.Button.Active && first.Check.Text == "✓" &&
+                        provider != null && library.Selected == first.Preview.Current &&
+                        cards.Skip(1).All(c => c.Preview.Current.Dark == IsDark()), "apply and follow mode");
+                    var selected = library.Selected;
+                    first.Variant.Click();
+                    Require(!first.Button.Active && first.Check.Text == "" && library.Selected == selected &&
+                        picker.Status.Text.Contains(library.SelectionLabel), "preview retains selection in footer");
+                    first.Button.Click();
+                    Require(library.Selected == initial && first.Button.Active &&
+                        new PaletteLibrary(preference).Selected?.Id == initial.Id, "pointer selection restored on reopen");
+                    toggle.Click();
+                    Require(library.Selected == selected && first.Preview.Current == selected && first.Button.Active,
+                        "paired toolbar switch");
+                    Apply("HighContrast");
+                    Require(provider == null && fade == null && !first.Artwork.Visible &&
+                        library.Selected == selected && picker.Status.Text.Contains("High contrast"), "contrast override");
+                    Apply("Adwaita");
+                    Require(provider != null && first.Artwork.Visible && library.Selected == selected, "contrast restore");
+                    picker.Arrange(450);
+                    Require(picker.Columns == 1 && picker.Key(Gdk.Key.Down) && cards[2].Button.Active,
+                        "narrow keyboard navigation");
+                    picker.Arrange(1100);
+                    Require(picker.Columns > 1 && picker.Key(Gdk.Key.End) && cards[^1].Button.Active &&
+                        picker.Key(Gdk.Key.Home) && cards[0].Button.Active, "Home and End navigation");
+                    ShowTierWindow.Respond("Add/remove themes", ResponseType.Close, dialog => {
+                        Require(dialog.Modal && dialog.TransientFor == picker.Dialog, "manager owner");
+                    });
+                    picker.Manage.Click();
+                    Require(picker.Dialog.Focus == picker.Manage, "restore focus after manager");
+                }
+                catch (Exception ex) { failure = ex; }
+                finally { picker.Key(Gdk.Key.Escape); }
+                return false;
+            });
+            picker.Show();
+            if (failure != null) throw failure;
+            Require(!Shade.Visible, "modal shade dismissal");
+            bool dark = IsDark();
+            toggle.Click();
+            Require(IsDark() != dark && library.DarkMode == !dark, "manual mode");
+            toggle.Click();
+            Require(IsDark() == dark && library.DarkMode == dark, "other manual mode");
+            Switch(true);
+            Require(library.DarkMode == null && library.Selected == null, "reset");
+
+            var item = original[0];
+            string copy = Path.Combine(LocalData.Root, "test-theme.json");
+            library.Export(copy, item);
+            var exported = File.ReadAllBytes(copy);
+            library.Select(item.Id);
+            var manager = new Manager(owner, library);
+            try
+            {
+                manager.Dialog.ShowAll();
+                var row = (Box)manager.Rows.Children[0];
+                var remove = row.Children.OfType<Button>().Single(b => b.Label == "Remove…");
+                var export = row.Children.OfType<MenuButton>().Single();
+                Require(manager.Rows.Children.Length == 26 && manager.Add.CanFocus && manager.ExportAll.CanFocus &&
+                    remove.Accessible.Name.Contains(item.Id) && export.CanFocus && export.Popup.Children.Length == 3,
+                    "separate variants, accessible remove and export commands");
+                ShowTierWindow.Respond("Remove theme", ResponseType.Cancel);
+                remove.Click();
+                Require(library.Selected == item && library.Themes.Length == 26, "cancel removal");
+                ShowTierWindow.Respond("Remove theme", ResponseType.Accept);
+                remove.Click();
+                var reopened = new PaletteLibrary(preference);
+                Require(library.Selected == null && reopened.Selected == null && reopened.DarkMode == null &&
+                    reopened.Themes.Length == 25 && reopened.CreatePreviews(false).Count(c => c.Alternate == null) == 1,
+                    "selected removal restores System Default and leaves unpaired partner");
+                var remaining = library.Themes.Single(t => t.Id == item.PairedThemeId);
+                library.Select(remaining.Id);
+                toggle.Click();
+                Require(library.Selected == null && library.DarkMode == !remaining.Dark, "unpaired toolbar fallback");
+                Switch(true);
+                await manager.Import(copy);
+                Require(manager.Rows.Children.Length == 26 && new PaletteLibrary(preference).Themes.Length == 26 &&
+                    library.Partner(remaining)?.Id == item.Id, "add and reopen");
+                await manager.Import(copy);
+                Require(library.Themes.Length == 26 && manager.Status.Text.Contains("Skipped") &&
+                    File.ReadAllBytes(copy).SequenceEqual(exported), "duplicate import and unchanged source");
+            }
+            finally { Widgets.CloseDialog(manager.Dialog); }
+            await Task.Delay(280);
+            Require(fade == null, "transition cleanup");
+        }
+    }
+
     // Built only into the isolated test process. Use GTK signals on the real
     // windows without changing desktop settings or sending system input.
     internal sealed partial class ShowTierWindow
@@ -22,7 +167,7 @@ namespace AnimeOrganizer
             if (!condition) throw new InvalidOperationException(message);
         }
 
-        private static void Respond(string title, ResponseType response, System.Action<Dialog> inspect = null)
+        internal static void Respond(string title, ResponseType response, System.Action<Dialog> inspect = null)
         {
             GLib.Timeout.Add(100, delegate {
                 var dialog = Gtk.Window.ListToplevels().OfType<Dialog>().FirstOrDefault(d => d.Title == title && d.Visible);
@@ -108,7 +253,7 @@ namespace AnimeOrganizer
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 await Task.Delay(120);
-                appearance.Test();
+                await appearance.Test();
                 for (int i = 0; i < paths.Length; i++)
                     paths[i].Text = Directory.CreateDirectory(Path.Combine(test, "Synthetic é", Organizer.SourceNames[i])).FullName;
                 void Episode(int i, string name)

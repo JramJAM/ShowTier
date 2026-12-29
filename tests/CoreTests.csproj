@@ -5,6 +5,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="CoreTests.cs" />
+    <Compile Include="PaletteTests.cs" />
+    <Compile Include="../src/ColorTheme.cs" />
+    <Compile Include="../src/ThemeJson.cs" />
+    <Compile Include="../src/PaletteLibrary.cs" />
+    <Content Include="../assets/JAM Themes.json" Link="assets/JAM Themes.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../src/LicenseClick.cs" />
   </ItemGroup>
 </Project>

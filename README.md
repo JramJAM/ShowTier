@@ -26,7 +26,7 @@ Try your first scan with a copy of one show. You can see where it would go befor
            └── Trailer.mp4
    ```
 
-4. Use the **…** button beside each folder field to choose its location. On Windows, look above **Move preview** for **Staging**. On Linux, open **Library** to find all four fields.
+4. Open **Library settings**. Use the button beside each folder field to choose its location. **Staging** is the fourth field.
 5. Under **Sort by**, choose **File size** and leave the limits at their defaults. Select **Scan library**.
 6. Select the show and choose **Explain decision**. In the example above, the two episodes count toward the decision. The trailer goes with the show if you move it.
 
@@ -36,9 +36,9 @@ To sort an existing collection, choose your three library folders and leave **St
 
 ### Read the move preview
 
-Read across a row to see where a show is now and where ShowTier suggests putting it. Look for **Current** and **Destination** on Windows or **From** and **To** on Linux. Select the row for a longer explanation below the list.
+Read across a row to see where a show is now and where ShowTier suggests putting it. Look for **Current** and **Destination**. A narrow Linux window shows **From** and **To** instead. Select a row and open **Decision** to see the reason and a chart of the episodes.
 
-![Windows bitrate preview with four checked moves and Paper Kite Club selected for review](docs/screenshots/organizer.png)
+![Windows file size preview with four checked moves and Paper Kite Club selected for review](docs/screenshots/organizer.png)
 
 In this example, five of the six episodes of **Apricot Airship** fall in **High**, so ShowTier suggests moving the whole show there from **Gigas**. **Paper Kite Club** splits evenly between High and Low. It stays in Staging for you to decide.
 
@@ -46,11 +46,11 @@ In this example, five of the six episodes of **Apricot Airship** fall in **High*
 | --- | --- |
 | **Move** | ShowTier has checked this folder for the next move. Clear its box to leave it in place. |
 | **Keep** | The show already fits its library. |
-| **Review** | The folder stays in place. Read **Note** or choose **Explain decision** to find out why. |
+| **Review** | The folder stays in place. Open **Decision** or choose **Explain decision** to find out why. |
 | **Manual move** | You picked a destination for this scan. ShowTier checks the box automatically. |
 | **Moved** or **Failed** | Select the row to see the outcome of a move. |
 
-Drag the divider for more room. Hide or reopen the folder pane with **«** or **»** on Windows or **Library** on Linux.
+Drag the divider for more room. Use **Library settings** to hide or reopen the folder pane. The **Decision**, **Compare** and **History** tabs share the review pane. Press **1**, **2** or **3** to switch tabs when you are outside a text field.
 
 ### Choose how to sort episodes
 
@@ -70,15 +70,15 @@ ShowTier counts how many main episodes fall in each range. It skips recognized e
 
 ### Compare copies and choose a destination
 
-Choose **Compare folders** and select a second show to compare episodes and bitrates. To inspect the files yourself, right-click a row and choose the option to open the folder. On Linux you can also select a row and use **Folder actions** or the keyboard’s **Menu** key.
+Select a show, open **Compare** and choose a second folder to compare episodes and bitrates. To inspect the files yourself, right-click a row and choose the option to open the folder. On Linux you can also select a row and use **Folder actions** or the keyboard’s **Menu** key.
 
-If two shows would end up in the same folder, choose **Merge conflicts** on Windows or **Conflicts** on Linux. Select a conflict and choose **Preview merge**. This shows how the files compare without combining folders or overwriting anything.
+If two shows would end up in the same folder, choose **Conflicts**. Select a conflict and choose **Preview merge**. This shows how the files compare without combining folders or overwriting anything.
 
 In this Linux example, both copies of **Orchid Bay** qualify for **Low**. Moving both would put them in the same folder, so ShowTier marks them **Review**. The two checked shows from Staging can still move.
 
 ![Linux preview with two Orchid Bay folders marked Duplicate and two checked moves from Staging](docs/screenshots/linux.png)
 
-To move a **Review** folder yourself, first check the reason for the warning. ShowTier needs to be able to read the folder, and the destination name must be free.
+To move a **Review** folder yourself, first check the reason for the warning. ShowTier needs to be able to read the folder, and the destination name must be free. Choose a library under **Override decision** in the **Decision** pane. You can also use the folder menu.
 
 - **Windows** — Right-click the row, choose **Override decision** and pick a library.
 - **Linux** — Select the row, open **Folder actions** and choose **Plan move to** followed by the library name.
@@ -89,7 +89,7 @@ This checks the move for the current scan. Choose **Restore Review decision** fr
 
 **Checked moves still count when a search or filter hides them.** Selecting all moves or clearing checks also affects the entire list.
 
-1. Clear the search box and choose **All results** on Windows or **All shows** on Linux.
+1. Clear the search box and choose **All folders**.
 2. Select **Clear checks**. Check the box beside one show to try a single move.
 3. Look for **Apply 1 move**. If the number is larger than you expect, check the list again.
 4. Select the button, review the totals for each destination and confirm. Leave the folders alone while the move runs.
@@ -100,8 +100,8 @@ If you select **Cancel**, wait for ShowTier to stop. The status shows how many m
 
 ### Undo a move
 
-1. Open **Move history** on the same computer under the same account.
-2. Select a record. Choose **Undo selected move** to return one folder or **Undo batch** for eligible moves you confirmed together.
+1. Open **History** on the same computer under the same account.
+2. Select a record. Choose **Undo selected** to return one folder or **Undo batch** for eligible moves you confirmed together.
 3. Confirm and scan again. A show that came from Staging returns there.
 
 ### Save a library setup
@@ -114,16 +114,27 @@ Deleting a preset leaves your shows in place. ShowTier keeps presets, themes, ca
 
 ### Change the colors
 
-On Windows, select the **sun or moon** to switch between light and dark. Right-click it and choose **Follow Windows** to follow the desktop again.
+Open the **palette** beside the sun or moon. **Color themes** starts with **System Default** and 13 themes, each with light and dark versions. System Default follows your desktop. High contrast takes priority over your saved choice.
 
-Open the **palette** to choose a color theme. The example shows two imported themes with **Midnight Lake** active.
+![Blueberry Dark is selected in Color themes while Banana shows a light preview](docs/screenshots/color-themes.png)
 
-![Windows Color themes gallery with Midnight Lake selected and Harbor Mist beside it](docs/screenshots/color-themes.png)
+- **Preview a version** by clicking the sun or moon on a card. Only that card changes. In the picture, Banana shows its light version while ShowTier still uses Blueberry Dark.
+- **Apply a version** by selecting its card. The check mark and the text at the bottom show the active choice. Other paired cards follow the new light or dark mode. **Done** closes the picker.
+- **Switch modes** with the sun or moon on the main toolbar. It shows the current mode. If your theme has a linked partner, the button switches to it. Otherwise it switches to the opposite standard light or dark mode.
+- **Follow the desktop again** by right-clicking or Shift-clicking the toolbar sun or moon, or by choosing **System Default**.
 
-- **Windows** — Choose **Add/remove themes** → **Add from JSON…** to import a theme or collection. Use **Remove selected** to remove one. Choose **Save changes**, then click a card or use the arrow keys to apply it. Select **Done** to close the gallery.
-- **Linux** — Use **Light** or **Dark** to change ShowTier’s appearance. Open **Themes** to choose a theme, **Import…** to add one or **Remove** to take one off the list. Select **Apply** to save.
+With the keyboard, press **Tab** to reach a preview button and **Space** to switch that preview. With a card focused, the arrow keys, **Home** and **End** select and apply cards. **Enter** or **Space** applies the displayed version. **Esc** closes the picker.
 
-Choose **System Default** to follow your desktop. High contrast takes priority. Both versions accept compatible schema 2 JSON themes and collections. Removing a theme leaves the original file alone.
+### Add, remove or export themes
+
+Open **Color themes** and choose **Add/remove themes**. This list shows the light and dark versions separately.
+
+- **Add themes…** reads a Theme Builder JSON file up to 16 MiB. ShowTier copies new themes and skips IDs already in your library. The original file stays unchanged.
+- **Remove…** asks you to confirm before removing one version. Removing the active one restores System Default. A remaining version has a fixed mode label until you add its partner again.
+- **Export…** beside a version saves that version alone or, for a linked pair, both versions together or separately. For separate files, choose a folder. Import both files to restore the link.
+- **Export collection…** saves all your versions in one file. Pick new filenames to protect existing files.
+
+ShowTier remembers changes on this computer. To restore a removed built-in theme, add `app/assets/JAM Themes.json` from the extracted app folder. ShowTier skips the versions you still have.
 
 ## System Requirements
 
@@ -165,13 +176,19 @@ On either system, keep the launcher beside the lowercase **app** folder. The inc
 2. Extract the new download into a separate folder. Open it on the same computer under the same account.
 3. Check your presets and **Move history** before scanning again. Keep the old copy until you’ve checked the new one.
 
-If you used an older built-in Windows theme that’s no longer available, ShowTier follows Windows. You can import a compatible theme from **Color themes**.
+The first upgrade to paired themes starts a new collection with all 13 pairs. ShowTier keeps your previous collection and appearance files separately. An old custom choice returns to System Default. Standard light and dark choices still work. Later upgrades keep the themes you add or remove and the choice you make.
+
+To bring an older theme back, use **Add themes…** with the original compatible file or the old `themes.local.json`. Look in `%LOCALAPPDATA%\Intelligent Anime Library Organizer` on Windows or `~/.config/jam-video-library-sorter` on Linux if you use the default settings location.
 
 ## Troubleshooting
 
 ### ShowTier won’t open
 
 Close any running copy and check the [system requirements](#system-requirements). Extract the entire download again if the **app** folder is missing. On Linux, run the launcher from a terminal to see any error. If it lost permission to run, use `chmod +x "JAM ShowTier"` in the extracted folder.
+
+### My color themes are missing
+
+Check that the extracted folder contains `app/assets/JAM Themes.json`. If ShowTier reports a problem reading your saved collection, close it and back up `color-themes-v1.local.json` in the settings folder before making repairs. You can still choose System Default or a standard light or dark mode.
 
 ### A show is missing or the preview is empty
 

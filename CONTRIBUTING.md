@@ -30,7 +30,7 @@ Build a standalone ZIP in `dist/packages/` with the following command.
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Build.ps1 -Package
 ```
 
-Each build stages only the app, runtime dependency, license and manual.
+Each build stages only the app, runtime dependency, bundled themes, license and manual.
 Both modes protect existing outputs. To repeat, pass `-OutputDirectory` with
 an existing empty folder. Use `-AppFolder` with the resulting application
 folder for the Appearance, MediaInfo and Staging tests. Launch the new build from `dist/windows/`.
@@ -42,7 +42,7 @@ After reviewing the Windows hooks, use `git config --local core.hooksPath .githo
 
 Windows reads local settings, Move History and the episode cache under the original application data folder in memory. Checks cover saved presets and folders, staging paths, move details, copied values and common serialized forms. A missing profile limits what the scanner can recognize. If a file is unreadable, preserve it and investigate privately. Never copy personal data into a test or another checkout. Review common words, transformed text and data known only on other devices yourself.
 
-The ZIP build scans the source inputs and finished archive. It requires the expected eight files, exact support file contents and reviewed images. Use only screenshots captured with disposable data. Check each image visually and inspect its metadata before registering its path and Git blob ID in both scanners. Keep previous approvals for history checks.
+The ZIP build scans the source inputs and finished archive. It requires the expected nine files, exact support file contents and reviewed images. Use only screenshots captured with disposable data. Check each image visually and inspect its metadata before registering its path and Git blob ID in both scanners. Keep previous approvals for history checks.
 
 Before uploading a release, set `$zip` and `$notes` to the final archive and the local UTF-8 release notes file. Run this from the reviewed checkout.
 
@@ -54,26 +54,20 @@ Stop if a check fails. Review the extracted files and notes, record the printed 
 
 ## Color themes
 
-Use the palette beside the sun or moon to select a theme. Arrow keys change
-the selection immediately. Press Escape or choose Done to close the gallery.
-System Default follows Windows again. The sun means light mode is active and
-the moon means dark mode is active. The tooltip describes the next action.
-Click to switch to the opposite Windows mode, even from a custom theme.
-Choosing the mode Windows currently uses restores automatic updates.
-The other choice is saved as an app-only override.
-In a contrast theme the button restores System Default and keeps contrast colors.
+Both platforms use `PaletteLibrary.cs`, `ColorTheme.cs` and `ThemeJson.cs`.
+The picker displays one card per reciprocal light/dark pair. The manager
+works with individual variants. See the [user manual](README.md#change-the-colors).
 
-The gallery starts with System Default. Choose **Add/remove themes**, then
-**Add from JSON** to import one or more schema 2 themes or collections.
-Each theme uses five `#RRGGBB` swatches and the color roles mapped in
-`src/ColorTheme.cs`. To replace a theme with the same ID, remove it before
-adding the new file. Other duplicate IDs are skipped.
+The reviewed `assets/JAM Themes.json` matches JAM Theme Builder at `afa2c52`.
+Both builds copy it to `app/assets/`. Both scanners pin its public Git blob
+and path so a private collection cannot replace it. The core tests check its
+SHA-256 and exercise migration, validation, previews and all export formats.
 
-Select one or more themes and choose **Remove selected** to take them out
-of the gallery. **Save changes** updates the private copy in `themes.local.json`
-beside `appearance.json`. The original JSON files stay unchanged. Removing
-the active theme returns the app to System Default. Keep user imports out of
-builds and Git. The Appearance and Package checks use generated sample themes.
+ShowTier keeps its own `color-themes-v1.local.json` and
+`appearance-v1.local.json` alongside the existing settings. Versioned names
+keep older imports and selections separate. Only standard modes carry over.
+The saved list of offered IDs prevents removed defaults from returning.
+Use synthetic files for tests and keep profile data out of Git and packages.
 
 ## Test
 

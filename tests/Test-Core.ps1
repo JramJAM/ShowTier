@@ -8,16 +8,20 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $sources = 'Organizer', 'LocalData', 'Preview', 'DuplicateComparison', 'MergePreview', 'MoveHistory',
-    'MediaCache', 'MediaMetadata', 'WindowsPath', 'LicenseClick' | ForEach-Object { Join-Path $project "src\$_.cs" }
+    'MediaCache', 'MediaMetadata', 'WindowsPath', 'LicenseClick', 'ColorTheme', 'ThemeJson', 'PaletteLibrary' | ForEach-Object { Join-Path $project "src\$_.cs" }
 $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $folder = Join-Path $temp ('showtier-core-' + [Guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path $folder)
 try {
     $app = New-Item -ItemType Directory -Path (Join-Path $folder 'app')
     Copy-Item -LiteralPath (Join-Path $project 'assets\MediaInfo.dll') -Destination $app.FullName
+    $assets = New-Item -ItemType Directory -Path (Join-Path $app.FullName 'assets')
+    Copy-Item -LiteralPath (Join-Path $project 'assets\JAM Themes.json') -Destination $assets.FullName
+    $wpf = Join-Path (Split-Path -Parent $compiler) 'WPF'
     $test = Join-Path $folder 'CoreTests.exe'
-    & $compiler /nologo /target:exe /platform:x64 /define:CORE_TESTS /reference:System.Runtime.Serialization.dll `
-        "/out:$test" @sources (Join-Path $PSScriptRoot 'CoreTests.cs')
+    & $compiler /nologo /target:exe /platform:x64 /define:CORE_TESTS /reference:System.Xaml.dll /reference:System.Runtime.Serialization.dll `
+        "/reference:$wpf\PresentationCore.dll" "/reference:$wpf\PresentationFramework.dll" "/reference:$wpf\WindowsBase.dll" `
+        "/out:$test" @sources (Join-Path $PSScriptRoot 'PaletteTests.cs') (Join-Path $PSScriptRoot 'CoreTests.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Core test compilation failed.' }
     if ($SecondVolumeDirectory) {
         $second = Get-Item -LiteralPath $SecondVolumeDirectory

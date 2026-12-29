@@ -25,7 +25,7 @@ bash tools/build-linux.sh
 
 Keep the launcher beside its lowercase `app/` folder and copy the complete folder when relocating a build. The builder refuses to replace an existing output. Pass a different output directory as its final argument for another build.
 
-The Linux interface uses the desktop GTK theme by default. Choose **Themes** to import JSON files, change the active theme, remove a theme or restore **System Default**. The light and dark buttons apply a local GTK variant. Desktop high contrast takes priority. Resize the library pane with the splitter or hide it with **Library**. Folder fields accept absolute local paths. Staging is optional.
+The Linux interface uses the desktop GTK theme by default. Open **Color themes** for the paired picker and **Add/remove themes** for imports, removals and exports. The toolbar sun or moon switches partners or applies a local GTK variant. Right-click or Shift-click it to restore **System Default**. Desktop high contrast takes priority. Resize the library pane with the splitter or hide it with **Library settings**. Folder fields accept absolute local paths. Staging is optional.
 
 Use **Scan library** for the preview. Select a row for its reason. **Explain decision** shows each episode. **Compare folders** compares coverage and bitrate. For a merge conflict, **Preview merge** compares the actual files without changing them. **Folder actions** can open the selected folder or propose a destination for a Review row. A manual decision lasts for one scan. A scan or a filter never moves files.
 

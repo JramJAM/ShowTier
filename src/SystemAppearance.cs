@@ -1,13 +1,16 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-FileCopyrightText: 2026 JAM ShowTier contributors
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Windows.UI.ViewManagement;
 
@@ -22,29 +25,39 @@ namespace AnimeOrganizer
             "M6,6 L4.93,4.93 M18,6 L19.07,4.93 M6,18 L4.93,19.07 M18,18 L19.07,19.07");
         private static readonly Geometry Moon = Geometry.Parse("M21,12.8 A9,9 0 1 1 11.2,3 A7,7 0 0 0 21,12.8 Z");
 
-        internal bool? NextMode { get; private set; }
+        internal bool IsDark { get; private set; }
+        internal bool Contrast { get; private set; }
+        internal event Action Changed;
 
-        private static void SetModeButton(ResourceDictionary resources, bool dark, bool contrast)
+        private void SetModeButton(ResourceDictionary resources, bool dark, bool contrast)
         {
-            resources["ModeIcon"] = dark ? Sun : Moon;
-            resources["ModeAction"] = contrast ? "Use system default" :
-                (dark ? "Switch to light mode" : "Switch to dark mode");
+            resources["ModeIcon"] = dark ? Moon : Sun;
+            string source = contrast ? "Windows contrast theme" : library.Selected != null
+                ? library.Selected.Name : library.DarkMode.HasValue ? "Manual" : "System Default";
+            string label = "App appearance: " + (dark ? "Dark" : "Light") + " (" + source + ")";
+            string help = library.ToggleHelp(dark) + (contrast ? " Windows contrast takes precedence." : "");
+            resources["ModeLabel"] = label;
+            resources["ModeHelp"] = help;
+            resources["ModeAction"] = label + Environment.NewLine + help;
         }
 
         private readonly Window main;
         private readonly UISettings settings = new UISettings();
-        private bool? darkOverride;
-        private ColorTheme selectedTheme;
+        private readonly PaletteLibrary library;
+        private string previousId;
+        private bool? previousMode;
         private object lastSettings;
         private ResourceDictionary activeResources;
         private bool pending;
         private bool closed;
 
-        internal SystemAppearance(Window main, bool? darkMode, ColorTheme theme)
+        internal SystemAppearance(Window main, PaletteLibrary library)
         {
             this.main = main;
+            this.library = library;
             Attach(main);
-            SetMode(darkMode, theme);
+            library.Changed += ReadWindows;
+            ReadWindows();
             settings.ColorValuesChanged += ColorsChanged;
             settings.AdvancedEffectsEnabledChanged += EffectsChanged;
             settings.TextScaleFactorChanged += ScaleChanged;
@@ -56,6 +69,7 @@ namespace AnimeOrganizer
             main.Closed += delegate
             {
                 closed = true;
+                library.Changed -= ReadWindows;
                 settings.ColorValuesChanged -= ColorsChanged;
                 settings.AdvancedEffectsEnabledChanged -= EffectsChanged;
                 settings.TextScaleFactorChanged -= ScaleChanged;
@@ -70,14 +84,24 @@ namespace AnimeOrganizer
             window.SetResourceReference(Window.IconProperty, "WindowIcon");
             window.SetResourceReference(Control.FontFamilyProperty, SystemFonts.MessageFontFamilyKey);
             window.SourceInitialized += delegate { RefreshFrame(window); };
+            window.Loaded += delegate
+            {
+                if (window.Owner == null || IsWindowEnabled(new WindowInteropHelper(window.Owner).Handle)) return;
+                var host = window.Owner.Content as ScrollViewer;
+                var owner = (host == null ? window.Owner.Content : host.Content) as Grid;
+                if (owner == null) return;
+                var scrim = new Border { IsHitTestVisible = false };
+                scrim.SetResourceReference(Border.BackgroundProperty, "ModalScrim");
+                scrim.SetResourceReference(UIElement.OpacityProperty, "ScrimOpacity");
+                Grid.SetRowSpan(scrim, Math.Max(1, owner.RowDefinitions.Count));
+                Grid.SetColumnSpan(scrim, Math.Max(1, owner.ColumnDefinitions.Count));
+                owner.Children.Add(scrim);
+                window.Closed += delegate { owner.Children.Remove(scrim); };
+            };
         }
 
-        internal void SetMode(bool? darkMode, ColorTheme theme)
-        {
-            darkOverride = darkMode;
-            selectedTheme = theme;
-            ReadWindows();
-        }
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowEnabled(IntPtr handle);
 
         private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
@@ -124,20 +148,36 @@ namespace AnimeOrganizer
         private void ApplyWindows(Color background, Color foreground, Color accent, Color lightAccent, Color darkAccent,
             bool contrast, double scale, bool advancedEffects, bool motion)
         {
+            var selectedTheme = library.Selected;
+            var darkOverride = library.DarkMode;
             var state = new { background, foreground, accent, lightAccent, darkAccent, contrast, darkOverride, selectedTheme,
-                effects = advancedEffects && !contrast, scale, motion };
+                help = library.ToggleHelp(false), effects = advancedEffects && !contrast, scale, motion };
             var dictionaries = main.Resources.MergedDictionaries;
             if (state.Equals(lastSettings) && dictionaries.Count > 0 && dictionaries[0] == activeResources) return;
             bool windowsDark = Luminance(background) < Luminance(foreground);
             bool dark = contrast ? windowsDark : selectedTheme != null ? selectedTheme.Dark : darkOverride ?? windowsDark;
-            // Match the desktop by following it, so future system changes still apply.
-            NextMode = contrast || dark != windowsDark ? (bool?)null : !dark;
+            string id = selectedTheme == null ? null : selectedTheme.Id;
+            if (contrast || !motion) AppearanceFade.Stop();
+            else if (activeResources != null && !Contrast && (id != previousId || darkOverride != previousMode))
+                AppearanceFade.Start();
+            previousId = id;
+            previousMode = darkOverride;
+            IsDark = dark;
+            Contrast = contrast;
             bool invert = dark != windowsDark;
             var resources = CreateResources(invert ? foreground : background, invert ? background : foreground,
                 accent, dark ? lightAccent : darkAccent, contrast);
-            if (!contrast && selectedTheme != null) selectedTheme.Apply(resources);
+            bool custom = !contrast && selectedTheme != null;
+            if (custom)
+            {
+                selectedTheme.Apply(resources);
+                EnsureContrast(resources, selectedTheme);
+            }
+            resources["CustomFrame"] = custom;
+            resources["ModalScrim"] = custom ? selectedTheme.Role("modalScrim") : Brushes.Transparent;
+            resources["ScrimOpacity"] = custom ? selectedTheme.ScrimOpacity : 0.0;
             resources["DesktopMode"] = windowsDark ? "Dark mode" : "Light mode";
-            SetWorkspaceColors(resources, dark, contrast, selectedTheme != null && !contrast);
+            SetWorkspaceColors(resources, dark, contrast, custom);
             SetModeButton(resources, dark, contrast);
             resources["SwatchVisibility"] = contrast ? Visibility.Collapsed : Visibility.Visible;
             resources["ContrastNoticeVisibility"] = contrast ? Visibility.Visible : Visibility.Collapsed;
@@ -150,6 +190,7 @@ namespace AnimeOrganizer
             if (dictionaries.Count == 0) dictionaries.Add(resources);
             else dictionaries[0] = resources;
             RefreshFrame(main);
+            if (Changed != null) Changed();
         }
 
         private static double Channel(byte value)
@@ -247,9 +288,62 @@ namespace AnimeOrganizer
 
         private static bool Readable(Color color, Color background)
         {
-            double surface = Luminance(background) + .05;
-            double ink = Luminance(color) + .05;
-            return Math.Max(ink, surface) / Math.Min(ink, surface) >= 4.5;
+            return Ratio(color, background) >= 4.5;
+        }
+
+        private static double Ratio(Color color, Color background)
+        {
+            double surface = Luminance(background) + .05, ink = Luminance(color) + .05;
+            return Math.Max(ink, surface) / Math.Min(ink, surface);
+        }
+
+        // Keep the controls usable even if every imported swatch is identical.
+        // The original document and all miniature samples keep their exact colors.
+        private static void EnsureContrast(ResourceDictionary r, ColorTheme item)
+        {
+            Func<string, Color> color = key => ((SolidColorBrush)r[key]).Color;
+            Action<string, string, double> ensure = (key, background, minimum) =>
+            {
+                Color surface = color(background);
+                if (Ratio(color(key), surface) >= minimum) return;
+                var best = item.Swatches.Cast<SolidColorBrush>().OrderByDescending(b => Ratio(b.Color, surface)).First();
+                if (Ratio(best.Color, surface) >= minimum) r[key] = best;
+                else r[key] = Ratio(Colors.Black, surface) > Ratio(Colors.White, surface) ? Brushes.Black : Brushes.White;
+            };
+            ensure("Text", "WindowSurface", 4.5);
+            ensure("Muted", "WindowSurface", 4.5);
+            if (!Readable(color("Text"), color("Surface")) || !Readable(color("Muted"), color("Surface")))
+                r["StatusNeutral"] = r["Surface"] = r["WindowSurface"];
+            if (!Readable(color("Text"), color("PopupSurface"))) r["PopupSurface"] = r["WindowSurface"];
+            ensure("HeaderText", "HeaderSurface", 4.5);
+            ensure("InputText", "InputSurface", 4.5);
+            ensure("ButtonText", "ButtonSurface", 4.5);
+            ensure("SelectionText", "Selection", 4.5);
+            ensure("HoverText", "ActionHover", 4.5);
+            ensure("PressedText", "ActionPressed", 4.5);
+            ensure("OptionText", "OptionSelection", 4.5);
+            ensure("DisabledText", "ButtonSurface", 3);
+            ensure("ControlBorder", "Surface", 1.1);
+            ensure("InputBorder", "WindowSurface", 1.1);
+            ensure("AccentEdge", "WindowSurface", 3);
+            ensure("InfoText", "StatusMove", 4.5);
+            ensure("SuccessText", "StatusMoved", 4.5);
+            ensure("WarningText", "StatusReview", 4.5);
+            ensure("ErrorText", "StatusFailed", 4.5);
+            if (Ratio(color("OptionSelection"), color("Surface")) < 1.2)
+            {
+                r["OptionSelection"] = r["Text"];
+                r["OptionText"] = r["Surface"];
+            }
+            r["HeadingText"] = r["ArrowBrush"] = r["Text"];
+            r["HeaderSecondaryText"] = r["HeaderText"];
+            r["ConflictText"] = r["ButtonText"];
+            r[SystemColors.MenuBrushKey] = r["PopupSurface"];
+            r[SystemColors.MenuTextBrushKey] = r[SystemColors.WindowTextBrushKey] = r["Text"];
+            r[SystemColors.ControlTextBrushKey] = r["ButtonText"];
+            r[SystemColors.GrayTextBrushKey] = r["DisabledText"];
+            r[SystemColors.HighlightBrushKey] = r[SystemColors.InactiveSelectionHighlightBrushKey] = r["OptionSelection"];
+            r[SystemColors.HighlightTextBrushKey] = r[SystemColors.InactiveSelectionHighlightTextBrushKey] = r["OptionText"];
         }
 
         private static Color Legible(Color color, Color background, Color stripe, Color text)
@@ -311,6 +405,15 @@ namespace AnimeOrganizer
             int dark = Equals(window.TryFindResource("DarkFrame"), true) ? 1 : 0;
             if (DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int)) != 0)
                 DwmSetWindowAttribute(hwnd, 19, ref dark, sizeof(int));
+            // Windows 11 caption colors take COLORREF values. -1 restores Windows defaults.
+            bool custom = Equals(window.TryFindResource("CustomFrame"), true);
+            string[] keys = { "SurfaceBorder", "HeaderSurface", "HeaderText" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var color = ((SolidColorBrush)window.FindResource(keys[i])).Color;
+                int value = custom ? color.R | color.G << 8 | color.B << 16 : -1;
+                DwmSetWindowAttribute(hwnd, 34 + i, ref value, sizeof(int));
+            }
             // Let DWM render the non-client backdrop when transparency effects are enabled.
             int backdrop = Equals(window.TryFindResource("AdvancedEffects"), true) ? 2 : 1;
             DwmSetWindowAttribute(hwnd, 38, ref backdrop, sizeof(int));
@@ -341,6 +444,100 @@ namespace AnimeOrganizer
             host.HorizontalScrollBarVisibility = host.VerticalScrollBarVisibility =
                 scale > 1 ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
             content.MinWidth = scale > 1 ? Math.Max(0, window.MinWidth - 16) : 0;
+        }
+    }
+
+    // Keep the live controls and their new Fluent resources fully interactive.
+    // Only the previous frame fades away, even when Fluent rebuilds templates.
+    internal sealed class AppearanceFade : Border
+    {
+        internal static void Start()
+        {
+            if (Application.Current == null || SystemParameters.HighContrast || !SystemParameters.ClientAreaAnimation) return;
+            foreach (Window window in Application.Current.Windows)
+            {
+                var root = window.Content as Grid;
+                if (!window.IsVisible || window.WindowState == WindowState.Minimized ||
+                    root == null || root.ActualWidth < 1 || root.ActualHeight < 1) continue;
+
+                // On quick switches, let the previous frame finish on top. Never
+                // copy a fade into a new one or retain a chain of old drawings.
+                var previous = root.Children.OfType<AppearanceFade>().FirstOrDefault();
+                if (previous != null && previous.Opacity == 1) continue;
+                var fade = new AppearanceFade
+                {
+                    IsHitTestVisible = false,
+                    Background = Snapshot(window, root),
+                    Margin = new Thickness(-root.Margin.Left, -root.Margin.Top, -root.Margin.Right, -root.Margin.Bottom)
+                };
+                Grid.SetRowSpan(fade, Math.Max(1, root.RowDefinitions.Count));
+                root.Children.Insert(previous == null ? root.Children.Count : root.Children.IndexOf(previous), fade);
+
+                // Count from the first layout with the new resources, so loading
+                // the Fluent templates doesn't consume the animation time.
+                fade.Dispatcher.InvokeAsync(() =>
+                {
+                    if (fade.Parent != root) return;
+                    var animation = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200))
+                    {
+                        EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+                    };
+                    animation.Completed += (sender, args) => root.Children.Remove(fade);
+                    fade.BeginAnimation(OpacityProperty, animation);
+                }, DispatcherPriority.Loaded);
+            }
+        }
+
+        internal static void Stop()
+        {
+            if (Application.Current == null) return;
+            foreach (Window window in Application.Current.Windows)
+            {
+                var root = window.Content as Grid;
+                if (root == null) continue;
+                foreach (var fade in root.Children.OfType<AppearanceFade>().ToArray())
+                    root.Children.Remove(fade);
+            }
+        }
+        // Reuse WPF's retained drawings at native resolution. Rasterizing each
+        // window synchronously would delay every click, especially at high DPI.
+        private static Brush Snapshot(Window window, Grid root)
+        {
+            var rect = new Rect(0, 0, root.ActualWidth + root.Margin.Left + root.Margin.Right,
+                root.ActualHeight + root.Margin.Top + root.Margin.Bottom);
+            var drawing = new DrawingGroup();
+            using (var context = drawing.Open())
+            {
+                context.DrawRectangle(window.Background, null, rect);
+                Draw(context, root);
+            }
+            return new DrawingBrush(drawing) { Viewbox = rect, ViewboxUnits = BrushMappingMode.Absolute };
+        }
+
+        private static void Draw(DrawingContext context, Visual visual)
+        {
+            var element = visual as UIElement;
+            if (visual is AppearanceFade || (element != null && !element.IsVisible)) return;
+            double opacity = VisualTreeHelper.GetOpacity(visual);
+            if (opacity <= 0) return;
+            var offset = VisualTreeHelper.GetOffset(visual);
+            var matrix = VisualTreeHelper.GetTransform(visual);
+            var transform = matrix == null ? Matrix.Identity : matrix.Value;
+            transform.Translate(offset.X, offset.Y);
+            var clip = VisualTreeHelper.GetClip(visual);
+            if (!transform.IsIdentity) context.PushTransform(new MatrixTransform(transform));
+            if (clip != null) context.PushClip(clip);
+            if (opacity != 1) context.PushOpacity(opacity);
+            var drawing = VisualTreeHelper.GetDrawing(visual);
+            if (drawing != null) context.DrawDrawing(drawing);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(visual); ++i)
+            {
+                var child = VisualTreeHelper.GetChild(visual, i) as Visual;
+                if (child != null) Draw(context, child);
+            }
+            if (opacity != 1) context.Pop();
+            if (clip != null) context.Pop();
+            if (!transform.IsIdentity) context.Pop();
         }
     }
 }

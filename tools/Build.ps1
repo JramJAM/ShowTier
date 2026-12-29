@@ -97,7 +97,8 @@ try {
         & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File $scanner -Action Source -SourceRoot $root | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Source privacy check failed. No package was created.' }
     }
-    [void][IO.Directory]::CreateDirectory($support)
+    [void][IO.Directory]::CreateDirectory((Join-Path $support 'assets'))
+    Copy-Item -LiteralPath (Join-Path $root 'assets\JAM Themes.json') -Destination (Join-Path $support 'assets')
     foreach ($file in 'MediaInfo.dll','MediaInfo.License.html') {
         Copy-Item -LiteralPath (Join-Path $root "assets\$file") -Destination $support
     }

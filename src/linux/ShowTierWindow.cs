@@ -64,9 +64,9 @@ namespace AnimeOrganizer
             Window.Destroyed += delegate { CancelComparison(); Application.Quit(); };
             Window.KeyPressEvent += OnShortcut;
             var body = Stack(0);
-            Window.Add(body);
-            ConfigureLicenseClick(body);
             appearance = new LinuxAppearance(Window);
+            Window.Add(LinuxAppearance.WithShade(body, appearance.Shade));
+            ConfigureLicenseClick(body);
 
             var header = Bar();
             header.PackStart(Logo(), false, false, 0);
@@ -99,6 +99,7 @@ namespace AnimeOrganizer
             body.PackStart(header, false, false, 0);
             body.PackStart(new Separator(Orientation.Horizontal), false, false, 0);
 
+            sidebar.StyleContext.AddClass("sidebar");
             settingsPane = Scroll(sidebar);
             settingsPane.SetSizeRequest(230, -1);
             leftSplit.Pack1(settingsPane, false, false);
