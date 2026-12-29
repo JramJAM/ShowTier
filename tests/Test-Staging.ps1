@@ -182,12 +182,28 @@ try {
             [Math]::Abs($offset.Y + ($picker.ActualHeight - $field.ActualHeight) / 2) -lt 4) "Picker should sit directly beside the $tier path."
         Assert ($picker.Content -notmatch 'Browse' -and [Windows.Automation.AutomationProperties]::GetName($picker)) "Expected compact named picker: $tier"
     }
-    $previewWidth = $grid.ActualWidth
-    Assert ($splitter -is [Windows.Controls.GridSplitter] -and $previewWidth -gt $sidebar.ActualWidth * 2) 'Expected a wide preview and adjustable sidebar.'
-    Invoke-WindowButton 'CollapseSidebar'
-    Assert (!$sidebar.IsVisible -and !$splitter.IsVisible -and $grid.ActualWidth -gt $previewWidth -and !$stageBox.IsVisible) 'Collapse should hide all four paths and widen the preview.'
-    Invoke-WindowButton 'ExpandSidebar'
-    Assert ($sidebar.IsVisible -and $splitter.IsVisible -and [Math]::Abs($grid.ActualWidth - $previewWidth) -lt 2) 'Expand should restore the split.'
+    $reviewPane = $window.FindName('ReviewPane')
+    foreach ($width in 1296,1024) {
+        $window.Width = $width
+        $window.UpdateLayout()
+        $wide = $window.FindName('Workspace').ActualWidth -ge 1200
+        $previewWidth = $grid.ActualWidth
+        Assert ($splitter -is [Windows.Controls.GridSplitter] -and $previewWidth -gt $sidebar.ActualWidth * 2) 'Expected a wide preview and adjustable sidebar.'
+        Assert ($reviewPane.IsVisible -eq $wide) 'Only wide layouts should show both side panes.'
+        Invoke-WindowButton 'CollapseSidebar'
+        Assert (!$sidebar.IsVisible -and !$splitter.IsVisible -and !$stageBox.IsVisible) 'Collapse should hide all four paths.'
+        Assert ($reviewPane.IsVisible -and $grid.ActualWidth -ge 630) 'Review should be available beside the results.'
+        if ($wide) {
+            Assert ($grid.ActualWidth -gt $previewWidth) 'Closing settings should widen the preview when review stays open.'
+        } else {
+            Invoke-WindowButton 'CloseReview'
+            Assert (!$reviewPane.IsVisible -and $grid.ActualWidth -gt $previewWidth) 'Closing both panes should widen the compact preview.'
+            Invoke-WindowButton 'OpenReview'
+        }
+        Invoke-WindowButton 'ExpandSidebar'
+        Assert ($sidebar.IsVisible -and $splitter.IsVisible -and $reviewPane.IsVisible -eq $wide -and
+            [Math]::Abs($grid.ActualWidth - $previewWidth) -lt 2) 'Expand should restore the split.'
+    }
     $window.Width = $window.MinWidth
     $window.UpdateLayout()
     foreach ($name in 'StagingPath','BrowseStaging','PresetActions','SearchBox') {
