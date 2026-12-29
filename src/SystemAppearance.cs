@@ -245,13 +245,18 @@ namespace AnimeOrganizer
             return r;
         }
 
-        private static Color Legible(Color color, Color background, Color text)
+        private static bool Readable(Color color, Color background)
         {
             double surface = Luminance(background) + .05;
+            double ink = Luminance(color) + .05;
+            return Math.Max(ink, surface) / Math.Min(ink, surface) >= 4.5;
+        }
+
+        private static Color Legible(Color color, Color background, Color stripe, Color text)
+        {
             for (int i = 0; i < 12; i++)
             {
-                double ink = Luminance(color) + .05;
-                if (Math.Max(ink, surface) / Math.Min(ink, surface) >= 4.5) return color;
+                if (Readable(color, background) && Readable(color, stripe)) return color;
                 color = Blend(color, text, .18);
             }
             return text;
@@ -263,18 +268,22 @@ namespace AnimeOrganizer
             Func<string, Color> color = key => ((SolidColorBrush)r[key]).Color;
             Color text = color("Text"), surface = color("Surface");
             Color panel = contrast || custom ? surface : Blend(surface, text, dark ? .045 : .018);
+            Color stripe = color("AlternateRow");
+            if (!custom || stripe == surface || !Readable(text, stripe))
+                stripe = Blend(surface, text, dark ? .09 : .06);
+            Brush(r, contrast ? surface : stripe, "ScanAlternateRow");
             Color accent = color(custom ? "Selection" : "AccentEdge");
-            Color link = contrast ? text : Legible(accent, panel, text);
+            Color link = contrast ? text : Legible(accent, panel, stripe, text);
             Brush(r, panel, "PanelBrush");
             Brush(r, contrast ? text : Blend(surface, text, .12), "RuleBrush");
             Brush(r, contrast ? text : Blend(surface, text, .072), "RowRuleBrush");
             Brush(r, link, "LinkBrush", "HighBrush");
             Brush(r, contrast ? text : Legible(custom ? color("InfoText") :
-                (dark ? Colors.LightSteelBlue : Colors.SlateBlue), panel, text), "GigasBrush");
+                (dark ? Colors.LightSteelBlue : Colors.SlateBlue), panel, stripe, text), "GigasBrush");
             Brush(r, contrast ? text : Legible(custom ? color("SuccessText") :
-                (dark ? Colors.MediumAquamarine : Colors.SeaGreen), panel, text), "LowBrush");
+                (dark ? Colors.MediumAquamarine : Colors.SeaGreen), panel, stripe, text), "LowBrush");
             Brush(r, contrast ? text : Legible(custom ? color("WarningText") :
-                (dark ? Colors.NavajoWhite : Colors.SaddleBrown), panel, text), "WarningBrush");
+                (dark ? Colors.NavajoWhite : Colors.SaddleBrown), panel, stripe, text), "WarningBrush");
             Brush(r, contrast ? SystemColors.HighlightColor :
                 (custom ? color("OptionSelection") : Blend(surface, accent, .28)), "RowSelection");
             Brush(r, contrast ? SystemColors.HighlightTextColor :

@@ -65,6 +65,26 @@ namespace AnimeOrganizer
                 "License dismissal");
         }
 
+        private void CheckScanStripes()
+        {
+            if (!appearance.ScanStripe(table.StyleContext).HasValue) return;
+            using var image = new Cairo.ImageSurface(Cairo.Format.Argb32, table.AllocatedWidth, table.AllocatedHeight);
+            using var context = new Cairo.Context(image);
+            table.Draw(context);
+            image.Flush();
+            int Pixel(int row, int column)
+            {
+                using var path = new TreePath(new[] { row });
+                var area = table.GetBackgroundArea(path, table.Columns[column]);
+                table.ConvertBinWindowToWidgetCoords(area.X + 1, area.Y + 4, out int x, out int y);
+                Require(x >= 0 && x < image.Width && y >= 0 && y < image.Height, "Scan test pixel visible");
+                return Marshal.ReadInt32(image.DataPtr, y * image.Stride + 4 * x);
+            }
+            // The first row is selected. The others include both checked moves and blank checkboxes.
+            Require(Pixel(1, 0) == Pixel(3, 0) && Pixel(2, 0) == Pixel(4, 0) &&
+                Pixel(1, 0) != Pixel(2, 0) && Pixel(3, 0) == Pixel(3, 2), "Alternating scan row backgrounds");
+        }
+
         internal async void RunChecks()
         {
             try
@@ -117,6 +137,8 @@ namespace AnimeOrganizer
                 panel.Active = false;
                 await Scan();
                 Require(rows.Count == 5 && store.IterNChildren() == 5 && filters[5].Label.Contains("2") && apply.Sensitive, "Initial scan");
+                await Task.Delay(150);
+                CheckScanStripes();
                 Require(!noteColumn.Visible && noteColumn.SortColumnId == 12, "Optional sortable notes");
                 Require(dock.Visible && decision.Visible && !settingsPane.Visible && previous.Sensitive, "Decision dock");
                 var emptyRow = rows.Single(r => r.IsEmptyFolder);

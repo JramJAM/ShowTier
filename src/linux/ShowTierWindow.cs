@@ -34,6 +34,9 @@ namespace AnimeOrganizer
         private readonly ListStore store = new ListStore(typeof(int), typeof(bool), typeof(bool), typeof(string),
             typeof(string), typeof(string), typeof(int), typeof(int), typeof(int), typeof(int), typeof(string), typeof(string), typeof(string));
         private TreeViewColumn noteColumn;
+        private Gdk.RGBA? scanStripe;
+        private TreeIter lastPainted;
+        private bool striped;
         private int activeFilter;
         private bool refreshing, settingChecks, compact;
         private HashSet<Row> visibleRows = new HashSet<Row>();
@@ -282,6 +285,30 @@ namespace AnimeOrganizer
             }
         }
 
+        [GLib.ConnectBefore]
+        private void BeginTableDraw(object sender, DrawnArgs e)
+        {
+            scanStripe = appearance.ScanStripe(table.StyleContext);
+            lastPainted = TreeIter.Zero;
+            if (!scanStripe.HasValue)
+                foreach (var column in table.Columns)
+                    foreach (var cell in column.Cells) cell.CellBackground = null;
+        }
+
+        private void PaintCell(TreeViewColumn column, CellRenderer renderer, ITreeModel model, TreeIter iter)
+        {
+            if (!scanStripe.HasValue) return;
+            // The path is the displayed position after filtering and sorting. Look it up once per row.
+            if (!lastPainted.Equals(iter))
+            {
+                lastPainted = iter;
+                using var path = model.GetPath(iter);
+                striped = path.Indices[0] % 2 == 1 && !table.Selection.IterIsSelected(iter);
+            }
+            if (striped) renderer.CellBackgroundRgba = scanStripe.Value;
+            else renderer.CellBackground = null;
+        }
+
         private void ConfigureTable()
         {
             table.Accessible.Name = "Scan decisions and planned moves";
@@ -290,6 +317,8 @@ namespace AnimeOrganizer
             table.EnableSearch = false;
             table.TooltipColumn = 11;
             table.EnableGridLines = TreeViewGridLines.Horizontal;
+            table.Drawn += BeginTableDraw;
+            table.Drawn += delegate { scanStripe = null; };
             var toggle = new CellRendererToggle();
             toggle.Toggled += (_, e) => {
                 if (store.GetIterFromString(out var iter, e.Path)) ToggleMove(iter);
@@ -297,7 +326,16 @@ namespace AnimeOrganizer
             allMoves.Accessible.Name = allMoves.TooltipText = "Check or clear all moves, including hidden rows";
             allMoves.Clicked += delegate { if (!settingChecks) CheckMoves(allMoves.Active); };
             allMoves.Show();
-            table.AppendColumn(new TreeViewColumn("", toggle, "active", 1, "visible", 2) { Widget = allMoves });
+            var checks = new TreeViewColumn("", toggle, "active", 1, "visible", 2) { Widget = allMoves };
+            checks.SetCellDataFunc(toggle, PaintCell);
+            // Hidden checkboxes do not paint a background. Keep the stripe continuous on those rows.
+            var blank = new CellRendererText { Text = " ", Ypad = 0 };
+            checks.PackStart(blank, true);
+            checks.SetCellDataFunc(blank, (TreeViewColumn column, CellRenderer renderer, ITreeModel model, TreeIter iter) => {
+                blank.Visible = !(bool)model.GetValue(iter, 2);
+                PaintCell(column, renderer, model, iter);
+            });
+            table.AppendColumn(checks);
             string[] columns = { "Show folder", "Current", "Destination", "Episodes", "Gigas", "High", "Low", "Decision" };
             for (int i = 0; i < columns.Length; i++)
             {
@@ -312,9 +350,11 @@ namespace AnimeOrganizer
                     var folderIcon = new CellRendererPixbuf { IconName = "folder-symbolic", Xpad = 3 };
                     col.PackStart(folderIcon, false);
                     col.Reorder(folderIcon, 0);
+                    col.SetCellDataFunc(folderIcon, PaintCell);
                     var badge = new CellRendererText { Xpad = 4, Scale = .87 };
                     col.PackEnd(badge, false);
                     col.SetCellDataFunc(badge, (TreeViewColumn column, CellRenderer renderer, ITreeModel model, TreeIter iter) => {
+                        PaintCell(column, renderer, model, iter);
                         var row = rows[(int)model.GetValue(iter, 0)];
                         badge.Text = row.IsEmptyFolder ? row.HasDuplicateFolder ? "Empty · Duplicate" : "Empty" :
                             row.HasDuplicateFolder ? "Duplicate" : "";
@@ -325,6 +365,7 @@ namespace AnimeOrganizer
                 }
                 if (field is >= 6 and <= 9) cell.Xalign = col.Alignment = .5f;
                 col.SetCellDataFunc(cell, (TreeViewColumn column, CellRenderer renderer, ITreeModel model, TreeIter iter) => {
+                    PaintCell(column, renderer, model, iter);
                     var row = rows[(int)model.GetValue(iter, 0)];
                     bool strong = field == 3 || field == 10 && row.Status != "Keep" ||
                         row.ChangesTier && field == 5 || field is >= 7 and <= 9 && (int)model.GetValue(iter, field) > 0;
@@ -345,6 +386,7 @@ namespace AnimeOrganizer
             noteColumn = new TreeViewColumn("Note", note, "text", 12) {
                 SortColumnId = 12, Resizable = true, MinWidth = 190, Expand = true, Visible = false
             };
+            noteColumn.SetCellDataFunc(note, PaintCell);
             table.AppendColumn(noteColumn);
             store.SetSortColumnId(3, SortType.Ascending);
             store.SortColumnChanged += delegate { UpdateQueue(); };

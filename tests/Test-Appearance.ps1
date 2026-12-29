@@ -352,6 +352,7 @@ function CheckGallery([bool]$restore, [int]$toggleIndex = -1) {
                     Assert ($item.Swatches[$j].Color -eq [Windows.Media.Color]$entry.swatches.('s'+($j+1))) 'swatch color'
                 }
                 Assert ($main.Background.Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.appBackground)) 'live surface'
+                Assert ($main.FindResource('ScanAlternateRow').Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.alternateSurface)) 'live alternate scan row'
                 Assert ($main.FindResource('Selection').Color -eq [Windows.Media.Color]$entry.swatches.($entry.roles.primaryAction)) 'live action'
                 Assert ($gallery.Background.Color -eq $main.Background.Color -and $dialog.Background.Color -eq $main.Background.Color) 'live dialogs'
                 Assert (([IO.File]::ReadAllText($AppearancePath) | ConvertFrom-Json) -ceq ('custom:' + $entry.id)) 'saved ID'
@@ -445,7 +446,12 @@ try {
     $empty = [Activator]::CreateInstance($row.GetType(), $true)
     $empty.Show = 'Empty duplicate'
     $empty.IsEmptyFolder = $empty.HasDuplicateFolder = $true
-    $grid.ItemsSource = @($row, $empty)
+    $ordinary = foreach ($index in 1..3) {
+        $sample = [Activator]::CreateInstance($row.GetType(), $true)
+        $sample.Show = "Ordinary $index"
+        $sample
+    }
+    $grid.ItemsSource = @($row, $empty) + $ordinary
     $grid.SelectedItem = $row
     $grid.UpdateLayout()
     $actual = $system.GetColorValue('Accent')
@@ -481,6 +487,15 @@ try {
         $collision = $grid.ItemContainerGenerator.ContainerFromIndex(1)
         Assert ($duplicate.Background.Color -eq $resources['DuplicateRow'].Color) "$name duplicate highlight"
         Assert ($collision.Background.Color -eq $resources['ConflictRow'].Color) "$name empty duplicate precedence"
+        $base = $grid.ItemContainerGenerator.ContainerFromIndex(2).Background.Color
+        $alternate = $grid.ItemContainerGenerator.ContainerFromIndex(3).Background.Color
+        Assert ($base -eq $resources['Surface'].Color -and $grid.ItemContainerGenerator.ContainerFromIndex(4).Background.Color -eq $base) "$name repeating base rows"
+        Assert ($alternate -eq $resources['ScanAlternateRow'].Color) "$name alternating scan row"
+        if ($contrast) {
+            Assert ($alternate -eq $base) 'Use native high contrast backgrounds'
+        } else {
+            Assert ([Math]::Abs([int]$base.R - $alternate.R) -ge 12) "$name visible scan row contrast"
+        }
         $menu = $duplicate.ContextMenu
         Assert ($menu.Background.Color -eq $resources['PopupSurface'].Color) "$name row context menu"
         $picker = $main.FindName('ModePicker')

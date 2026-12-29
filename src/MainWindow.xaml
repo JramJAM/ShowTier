@@ -668,7 +668,7 @@
           <ListBoxItem Content="Conflicts" ToolTip="Show moves that would combine same-name folders."/>
         </ListBox>
         <Grid Grid.Row="2">
-          <DataGrid x:Name="ResultGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+          <DataGrid x:Name="ResultGrid" AlternationCount="2" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                     UseLayoutRounding="False" SnapsToDevicePixels="True"
                     IsReadOnly="True" SelectionMode="Single" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource RowRuleBrush}"
                     RowHeight="29" ColumnHeaderHeight="29" BorderThickness="0,1,0,0" Background="{DynamicResource Surface}"
@@ -679,7 +679,7 @@
                 <Setter Property="Background" Value="{DynamicResource Surface}"/>
                 <Style.Triggers>
                   <Trigger Property="AlternationIndex" Value="1">
-                    <Setter Property="Background" Value="{DynamicResource AlternateRow}"/>
+                    <Setter Property="Background" Value="{DynamicResource ScanAlternateRow}"/>
                   </Trigger>
                   <DataTrigger Binding="{Binding HasDuplicateFolder}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource DuplicateRow}"/>

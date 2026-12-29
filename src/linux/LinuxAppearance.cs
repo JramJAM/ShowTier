@@ -21,6 +21,36 @@ namespace AnimeOrganizer
 
         internal bool UseTierColors => !contrast && (Selected == null || Selected == ColorTheme.SystemDefault);
 
+        private static double Luminance(Gdk.RGBA color)
+        {
+            double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
+            return .2126 * Linear(color.Red) + .7152 * Linear(color.Green) + .0722 * Linear(color.Blue);
+        }
+
+        internal Gdk.RGBA? ScanStripe(StyleContext style)
+        {
+            if (contrast) return null;
+            using var background = style.GetProperty("background-color", StateFlags.Normal);
+            var surface = (Gdk.RGBA)background.Val;
+            var text = style.GetColor(StateFlags.Normal);
+            var theme = Selected;
+            if (theme != null && theme != ColorTheme.SystemDefault)
+            {
+                var alternate = new Gdk.RGBA();
+                alternate.Parse(theme["AlternateRow"]);
+                double a = Luminance(alternate) + .05, b = Luminance(text) + .05;
+                if (!alternate.Equals(surface) && Math.Max(a, b) / Math.Min(a, b) >= 4.5)
+                    return alternate;
+            }
+            double tint = IsDark() ? .09 : .06;
+            return new Gdk.RGBA {
+                Red = surface.Red + (text.Red - surface.Red) * tint,
+                Green = surface.Green + (text.Green - surface.Green) * tint,
+                Blue = surface.Blue + (text.Blue - surface.Blue) * tint,
+                Alpha = 1
+            };
+        }
+
         internal Gdk.RGBA Ink(int index)
         {
             if (!UseTierColors) return owner.StyleContext.GetColor(StateFlags.Normal);
