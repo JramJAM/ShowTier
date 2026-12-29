@@ -60,7 +60,7 @@ namespace AnimeOrganizer
         }
     }
 
-    internal sealed class MainWindow
+    internal sealed partial class MainWindow
     {
         public readonly Window Window;
         private readonly SystemAppearance appearance;
@@ -68,7 +68,7 @@ namespace AnimeOrganizer
         private readonly ComboBox presetPicker;
         private readonly ComboBox modePicker;
         private readonly ComboBox parallelPicker;
-        private readonly ComboBox filterPicker;
+        private readonly ListBox filterPicker;
         private readonly TextBox[] paths;
         private readonly TextBox[] sizeLimits;
         private readonly TextBlock criteriaError;
@@ -82,7 +82,6 @@ namespace AnimeOrganizer
         private readonly Button clearMoves;
         private readonly Button explainButton;
         private readonly Button compareButton;
-        private readonly Button conflictCount;
         private const int ConflictFilter = Preview.ConflictFilter;
         private readonly DataGrid grid;
         private readonly TextBox details;
@@ -150,12 +149,11 @@ namespace AnimeOrganizer
             // Keep the previous Alt+W shortcut after renaming the label.
             System.Windows.Input.AccessKeyManager.Register("W", Find<Label>("ParallelLabel"));
             parallelPicker.ItemsSource = Enumerable.Range(1, Organizer.MaxParallelShows).ToArray();
-            filterPicker = Find<ComboBox>("FilterPicker");
+            filterPicker = Find<ListBox>("FilterPicker");
             paths = Organizer.SourceNames.Select(name => Find<TextBox>(name + "Path")).ToArray();
             sizeLimits = new[] { Find<TextBox>("GigasOver"), Find<TextBox>("HighMin"),
                 Find<TextBox>("HighMax"), Find<TextBox>("LowUnder") };
             criteriaError = Find<TextBlock>("CriteriaError");
-            ConfigureWorkspace();
             var actions = Find<Button>("PresetActions");
             var menu = actions.ContextMenu;
             menu.Resources = Window.Resources;
@@ -172,11 +170,11 @@ namespace AnimeOrganizer
             clearMoves = Find<Button>("ClearMoves");
             explainButton = Find<Button>("ExplainButton");
             compareButton = Find<Button>("CompareButton");
-            conflictCount = Find<Button>("ConflictCount");
             grid = Find<DataGrid>("ResultGrid");
             details = Find<TextBox>("Details");
             status = Find<TextBlock>("StatusLine");
             summary = Find<TextBlock>("Summary");
+            ConfigureWorkspace();
             var modeButton = Find<Button>("AppearanceButton");
             var followWindows = new MenuItem { Header = "_Follow Windows", IsEnabled = darkMode.HasValue || selected != null };
             modeButton.ContextMenu = new ContextMenu { Resources = Window.Resources };
@@ -195,6 +193,9 @@ namespace AnimeOrganizer
             modeButton.Click += delegate { setMode(appearance.NextMode, null); };
             followWindows.Click += delegate { setMode(null, null); };
             var paletteButton = Find<Button>("ThemesButton");
+            var colors = new MenuItem { Header = "_Color themes…" };
+            colors.Click += delegate { paletteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
+            modeButton.ContextMenu.Items.Add(colors);
             paletteButton.Click += delegate
             {
                 Grid body;
@@ -210,23 +211,16 @@ namespace AnimeOrganizer
                 Action sizeGallery = delegate
                 {
                     double textScale = (double)Window.FindResource("TextScale");
-                    dialog.Width = themes.Count == 1 ? Math.Min(660 * textScale, maxWidth) : maxWidth;
-                    dialog.Height = themes.Count == 1 ? Math.Min(260 * textScale, maxHeight) : maxHeight;
+                    dialog.Width = themes.Count <= 3 ? Math.Min(680 * textScale, maxWidth) : maxWidth;
+                    dialog.Height = themes.Count <= 3 ? Math.Min((themes.Count == 1 ? 260 : 450) * textScale, maxHeight) : maxHeight;
                     if (!dialog.IsVisible) return;
                     dialog.Left = screen.Left * scale.M11 + (screen.Width * scale.M11 - dialog.Width) / 2;
                     dialog.Top = screen.Top * scale.M22 + (screen.Height * scale.M22 - dialog.Height) / 2;
                 };
                 sizeGallery();
-                var footer = (DockPanel)body.FindName("GalleryFooter");
-                var actionsPanel = (WrapPanel)body.FindName("GalleryActions");
-                footer.SizeChanged += delegate
-                {
-                    DockPanel.SetDock(actionsPanel, footer.ActualWidth < 470 ? Dock.Bottom : Dock.Right);
-                };
                 var list = (ListBox)body.FindName("ThemeList");
                 var notice = (TextBlock)body.FindName("Notice");
                 ThemePanel.Configure(list);
-                var hint = (TextBlock)body.FindName("GalleryHint");
                 var manage = (Button)body.FindName("ManageThemesButton");
                 bool refreshing = false;
                 Action refresh = delegate
@@ -234,9 +228,10 @@ namespace AnimeOrganizer
                     refreshing = true;
                     list.ItemsSource = themes;
                     list.SelectedItem = selected ?? (darkMode.HasValue ? null : ColorTheme.SystemDefault);
-                    hint.Text = themeError != null ? "Saved themes could not be read. Choose Add/remove themes for help." : themes.Count == 1
+                    list.Tag = themes.Count - 1;
+                    AutomationProperties.SetHelpText(list, themeError != null ? "Saved themes could not be read. Choose Add/remove themes for help." : themes.Count == 1
                         ? "Use Add/remove themes to import a JSON theme or collection."
-                        : "Choose a theme to apply it immediately.";
+                        : "Select a theme to apply it");
                     notice.Text = darkMode.HasValue ? "A manual light or dark mode is active." :
                         ((ColorTheme)list.SelectedItem).Name + " selected.";
                     refreshing = false;
@@ -258,7 +253,7 @@ namespace AnimeOrganizer
                     }
                     var updated = new ThemeManager(dialog, themes, selected, themePath, PickThemeFiles).Show();
                     if (updated == themes) return;
-                    bool resize = (themes.Count == 1) != (updated.Count == 1);
+                    bool resize = themes.Count != updated.Count;
                     themes = updated;
                     if (resize && dialog.WindowState == WindowState.Normal) sizeGallery();
                     var current = selected == null ? null : themes.Skip(1).FirstOrDefault(t => t.Id == selected.Id);
@@ -289,6 +284,9 @@ namespace AnimeOrganizer
                 startup = "Saved presets could not be read. " + ex.Message;
             }
             ShowPresets(settings.Selected);
+            ShowLibrary(paths.Take(3).Any(box => string.IsNullOrWhiteSpace(box.Text)) || !scanButton.IsEnabled);
+            ShowReviewTab(1);
+            UpdateView();
             SetStatus(startup);
             presetPicker.SelectionChanged += SelectPreset;
             modePicker.SelectionChanged += SelectMode;
@@ -316,7 +314,7 @@ namespace AnimeOrganizer
                 };
             saveButton.Click += delegate { SavePreset(); };
             deleteButton.Click += delegate { DeletePreset(); };
-            grid.SelectionChanged += delegate { ShowDetails(); };
+            grid.SelectionChanged += delegate { if (!updatingRows) ShowDetails(); };
             grid.LoadingRow += AddResultMenu;
             filterPicker.SelectionChanged += delegate { UpdateView(); };
             var search = Find<TextBox>("SearchBox");
@@ -331,14 +329,13 @@ namespace AnimeOrganizer
             applyButton.Click += async delegate { await Apply(); };
             selectMoves.Click += delegate { CheckMoves(true); };
             clearMoves.Click += delegate { CheckMoves(false); };
-            historyButton.Click += delegate { ShowHistory(); };
+            historyButton.Click += delegate { ShowReviewTab(3); };
             explainButton.Click += delegate { ExplainSelection(); };
             compareButton.Click += delegate { CompareSelection(); };
-            conflictCount.Click += delegate
+            Find<Button>("ShowHidden").Click += delegate
             {
                 search.Clear();
-                filterPicker.SelectedIndex = ConflictFilter;
-                if (grid.Items.Count == 1) CompareSelection();
+                filterPicker.SelectedIndex = 0;
             };
             cancelButton.Click += delegate
             {
@@ -350,83 +347,28 @@ namespace AnimeOrganizer
             Window.Closing += OnClosing;
         }
 
-        private void ConfigureWorkspace()
-        {
-            Window.Width = Math.Max(Window.MinWidth, Math.Min(Window.Width, SystemParameters.WorkArea.Width));
-            var sidebar = Find<Border>("LocationsCard");
-            var column = Find<ColumnDefinition>("SidebarColumn");
-            var splitter = Find<GridSplitter>("LocationSplitter");
-            var collapse = Find<Button>("CollapseSidebar");
-            var expand = Find<Button>("ExpandSidebar");
-            var minimum = column.MinWidth;
-            var workspace = (Grid)sidebar.Parent;
-            var previewColumn = workspace.ColumnDefinitions[2];
-            var content = (Grid)workspace.Parent;
-            // Keep the chosen width when possible, leaving room for both panes on small screens.
-            GridLength? preferred = null;
-            var lastWidth = column.Width;
-            Action sizeSidebar = delegate
-            {
-                if (sidebar.Visibility != Visibility.Visible) return;
-                if (column.Width != lastWidth) preferred = column.Width;
-                double available = content.ActualWidth - workspace.Margin.Left -
-                    workspace.Margin.Right - splitter.Width;
-                column.MaxWidth = Math.Max(minimum, available - previewColumn.MinWidth);
-                lastWidth = column.Width = preferred ?? new GridLength(Math.Max(minimum, available * 0.195));
-            };
-            content.SizeChanged += delegate { sizeSidebar(); };
-            collapse.Click += delegate
-            {
-                sizeSidebar();
-                sidebar.Visibility = splitter.Visibility = Visibility.Collapsed;
-                column.MinWidth = 0;
-                column.Width = new GridLength(0);
-                expand.Visibility = Visibility.Visible;
-                expand.Focus();
-            };
-            expand.Click += delegate
-            {
-                column.MinWidth = minimum;
-                column.Width = lastWidth;
-                sidebar.Visibility = splitter.Visibility = Visibility.Visible;
-                sizeSidebar();
-                expand.Visibility = Visibility.Collapsed;
-                collapse.Focus();
-            };
-
-            // Reflow the toolbars independently as the divider or window moves.
-            var options = Find<DockPanel>("ScanOptions");
-            var filters = Find<WrapPanel>("PreviewFilters");
-            var actions = Find<StackPanel>("PreviewActions");
-            Find<Grid>("Preview").SizeChanged += (sender, args) =>
-            {
-                if (!args.WidthChanged) return;
-                double width = args.NewSize.Width;
-                bool narrow = width < 760;
-                Grid.SetRow(options, narrow ? 1 : 0);
-                Grid.SetColumn(options, narrow ? 0 : 1);
-                Grid.SetColumnSpan(options, narrow ? 3 : 1);
-                options.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(0, 0, 12, 0);
-                bool compact = width < 660;
-                Find<Label>("FilterLabel").Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-                Find<Grid>("SearchField").Width = compact ? 114 : 186;
-                Find<TextBlock>("SearchHint").Text = compact ? "Filter…" : "Filter shows…";
-                DockPanel.SetDock(filters, width < 1000 ? Dock.Bottom : Dock.Right);
-                filters.Margin = width < 1000 ? new Thickness(0, 6, 0, 0) : new Thickness(10, 0, 0, 0);
-                DockPanel.SetDock(actions, narrow ? Dock.Bottom : Dock.Right);
-            };
-        }
-
         private T Find<T>(string name) where T : class
         {
             return (T)Window.FindName(name);
         }
 
-        private void OnClosing(object sender, CancelEventArgs args)
+        private async void OnClosing(object sender, CancelEventArgs args)
         {
-            if (operation == null) return;
+            if (operation == null)
+            {
+                CancelReviewDock();
+                var pendingRead = WaitForReviewDockAsync();
+                if (!pendingRead.IsCompleted)
+                {
+                    args.Cancel = true;
+                    Window.IsEnabled = false;
+                    await pendingRead;
+                    if (Window.IsVisible) Window.Close();
+                }
+                return;
+            }
             args.Cancel = true;
-            Window.Dispatcher.BeginInvoke(new Action(delegate
+            await Window.Dispatcher.InvokeAsync(new Action(delegate
             {
                 if (Window.IsVisible && operation != null)
                     ReviewWindows.Prompt(Window, "Use Cancel and wait for the current operation to finish before closing.", Program.Title);
@@ -498,8 +440,8 @@ namespace AnimeOrganizer
             AutomationProperties.SetName(sizeLimits[2], "High maximum in " + unit);
             AutomationProperties.SetName(sizeLimits[3], "Low limit in " + unit);
             Find<TextBlock>("CriteriaHelp").Text = bitrate
-                ? "Bitrate includes audio. A shared cutoff counts toward the higher tier."
-                : "Sizes use decimal GB. A shared cutoff counts toward the higher tier. Episodes in gaps count toward the total without qualifying for a tier.";
+                ? "A tier needs at least half the main episodes. Bitrate includes audio. Shared cutoffs go to the higher tier."
+                : "A tier needs at least half the main episodes. Sizes use decimal GB. Shared cutoffs go to the higher tier. Episodes in gaps count toward the total without qualifying for a tier.";
             for (int i = 0; i < sizeLimits.Length; i++)
                 sizeLimits[i].Text = criteriaDrafts[(int)mode][i];
             UpdateCriteriaControls();
@@ -555,6 +497,7 @@ namespace AnimeOrganizer
             criteriaError.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
             scanButton.IsEnabled = operation == null && error == null;
             saveButton.IsEnabled = error == null;
+            RefreshLimits(error);
         }
 
         private void SavePreset()
@@ -642,21 +585,25 @@ namespace AnimeOrganizer
 
         private async Task Scan()
         {
+            if (operation != null) return;
             var selectedMode = mode;
             int parallelShows = (int)parallelPicker.SelectedItem;
             TierCriteria criteria;
             if (ReadCriteria(selectedMode, out criteria) != null)
             {
+                ShowLibrary(true);
                 UpdateCriteriaControls();
                 return;
             }
             string[] roots;
             try { roots = ReadPaths(); }
-            catch (Exception ex) { ShowError("Check the library locations", ex); return; }
+            catch (Exception ex) { ShowLibrary(true); ShowError("Check the library locations", ex); return; }
             ResetPreview();
             var current = StartOperation("Checking library locations…");
             try
             {
+                await WaitForReviewDockAsync();
+                current.Token.ThrowIfCancellationRequested();
                 var progress = CreateProgress(current);
                 int cached = 0;
                 rows = await Task.Run(() =>
@@ -675,6 +622,8 @@ namespace AnimeOrganizer
                 });
                 foreach (var row in rows) row.PropertyChanged += MoveCheckChanged;
                 scannedRoots = roots;
+                ShowLibrary(false);
+                ShowReviewTab(1);
                 SetStatus(cached == 0 ? "Scan complete." : string.Format(CultureInfo.CurrentCulture,
                     "Scan complete. Reused {0:N0} cached episode durations.", cached));
             }
@@ -686,16 +635,16 @@ namespace AnimeOrganizer
 
         private async Task Apply()
         {
-            if (scannedRoots == null || rows == null) return;
+            if (operation != null || scannedRoots == null || rows == null) return;
             var batch = new MoveBatch(rows);
             if (batch.Count == 0) return;
-            if (!ReviewWindows.Prompt(Window,
-                string.Format(CultureInfo.CurrentCulture, "Move {0:N0} checked show {1}? Checked rows hidden by the result filter are included.",
-                    batch.Count, batch.Count == 1 ? "folder" : "folders") + Environment.NewLine + Environment.NewLine + batch.Breakdown,
-                "Apply planned moves", true)) return;
+            if (!ReviewWindows.Confirm(Window, Preview.Confirmation(batch, grid.Items.Cast<Row>()),
+                "Apply planned moves", batch.Count == 1 ? "_Apply move" : "_Apply moves")) return;
             var current = StartOperation("Checking the move destinations…");
             try
             {
+                await WaitForReviewDockAsync();
+                current.Token.ThrowIfCancellationRequested();
                 await batch.ApplyAsync(scannedRoots, history, current.Token, CreateProgress(current), done =>
                 {
                     Window.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
@@ -706,6 +655,7 @@ namespace AnimeOrganizer
                 if (!batch.Canceled && filterPicker.SelectedIndex == 1 && !rows.Any(row => row.CanSelect))
                     filterPicker.SelectedIndex = batch.Failed > 0 ? 2 : 4;
             }
+            catch (OperationCanceledException) { SetStatus("Moves canceled."); }
             catch (Exception ex)
             {
                 ResetPreview();
@@ -717,13 +667,15 @@ namespace AnimeOrganizer
         private CancellationTokenSource StartOperation(string message)
         {
             operation = new CancellationTokenSource();
+            CancelReviewDock();
             Find<Border>("LocationsCard").IsEnabled = false;
-            Find<Grid>("StagingControls").IsEnabled = false;
+            Find<ComboBox>("QuickPreset").IsEnabled = false;
+            Find<Grid>("ReviewPane").IsEnabled = false;
+            filterPicker.IsEnabled = Find<TextBox>("SearchBox").IsEnabled = false;
             scanButton.IsEnabled = false;
             parallelPicker.IsEnabled = false;
             grid.IsEnabled = false;
             historyButton.IsEnabled = false;
-            conflictCount.IsEnabled = false;
             UpdateMoveControls();
             ShowDetails();
             cancelButton.IsEnabled = true;
@@ -747,7 +699,9 @@ namespace AnimeOrganizer
             operation.Dispose();
             operation = null;
             Find<Border>("LocationsCard").IsEnabled = true;
-            Find<Grid>("StagingControls").IsEnabled = true;
+            Find<ComboBox>("QuickPreset").IsEnabled = true;
+            Find<Grid>("ReviewPane").IsEnabled = true;
+            filterPicker.IsEnabled = Find<TextBox>("SearchBox").IsEnabled = true;
             grid.IsEnabled = true;
             historyButton.IsEnabled = true;
             parallelPicker.IsEnabled = true;
@@ -760,6 +714,7 @@ namespace AnimeOrganizer
 
         private void ResetPreview()
         {
+            CancelReviewDock();
             if (rows != null)
                 foreach (var row in rows) row.PropertyChanged -= MoveCheckChanged;
             rows = null;
@@ -775,26 +730,35 @@ namespace AnimeOrganizer
             var current = rows ?? new List<Row>();
             string query = Find<TextBox>("SearchBox").Text.Trim();
             var view = Preview.Filter(current, query, filterPicker.SelectedIndex);
-            grid.ItemsSource = view;
-            if (selected != null && view.Contains(selected)) grid.SelectedItem = selected;
-            else if (filterPicker.SelectedIndex == ConflictFilter && view.Count > 0) grid.SelectedItem = view[0];
+            var sort = grid.Items.SortDescriptions.ToArray();
+            updatingRows = true;
+            try
+            {
+                grid.ItemsSource = view;
+                if (sort.Length != 0)
+                {
+                    grid.Items.SortDescriptions.Clear();
+                    foreach (var order in sort) grid.Items.SortDescriptions.Add(order);
+                }
+                foreach (var column in grid.Columns)
+                    foreach (var order in sort)
+                        if (column.SortMemberPath == order.PropertyName) column.SortDirection = order.Direction;
+                grid.SelectedItem = selected != null && view.Contains(selected) ? selected : grid.Items.Cast<Row>().FirstOrDefault();
+            }
+            finally { updatingRows = false; }
             Find<Border>("EmptyOverlay").Visibility = view.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             Find<TextBlock>("EmptyText").Text = rows == null ? "Scan your library to see where each show belongs."
                 : current.Count == 0 ? "No show folders were found in these locations."
                 : query.Length > 0 ? "No matches in these results. Press Esc in the search box to clear it."
                 : "No shows match this filter.";
-            int moves = current.Count(row => row.Status == "Move");
-            int kept = current.Count(row => row.Status == "Keep");
-            int review = current.Count(row => row.Status == "Review" || row.Status == "Failed");
-            int moved = current.Count(row => row.Status == "Moved");
-            int conflicts = current.Count(row => row.HasDuplicateMergeConflict);
-            conflictCount.Content = string.Format(CultureInfo.CurrentCulture, "Merge conflicts ({0:N0})", conflicts);
-            conflictCount.Visibility = conflicts == 0 ? Visibility.Collapsed : Visibility.Visible;
-            conflictCount.IsEnabled = conflicts > 0 && operation == null;
-            summary.Text = rows == null ? "Ready to scan" : string.Format(CultureInfo.CurrentCulture,
-                "{0:N0} {1}  ·  {2:N0} proposed  ·  {3:N0} kept  ·  {4:N0} to review{5}",
-                current.Count, current.Count == 1 ? "show" : "shows", moves, kept, review,
-                moved == 0 ? "" : string.Format(CultureInfo.CurrentCulture, "  ·  {0:N0} moved", moved));
+            var counts = Preview.FilterCounts(current, query);
+            var labels = new[] { "All folders", "Moves", "Review", "Kept", "Moved", "Conflicts" };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                var tab = (ListBoxItem)filterPicker.Items[i];
+                tab.Content = labels[i] + "  " + counts[i].ToString("N0");
+                tab.Visibility = i == 4 && counts[i] == 0 && !tab.IsSelected ? Visibility.Collapsed : Visibility.Visible;
+            }
             UpdateMoveControls();
             ShowDetails();
         }
@@ -803,8 +767,17 @@ namespace AnimeOrganizer
         {
             var moves = rows == null ? new List<Row>() : rows.Where(row => row.CanSelect).ToList();
             int checkedCount = moves.Count(row => row.SelectedForMove);
-            applyButton.Content = checkedCount == 0 ? "Apply _moves" : string.Format(CultureInfo.CurrentCulture, "Apply {0:N0} _move{1}",
+            var allChecks = (CheckBox)grid.Columns[0].Header;
+            allChecks.IsEnabled = moves.Count > 0 && operation == null;
+            allChecks.IsChecked = checkedCount == 0 ? false : checkedCount == moves.Count ? true : (bool?)null;
+            int hidden = checkedCount - grid.Items.Cast<Row>().Count(r => r.CanSelect && r.SelectedForMove);
+            var showHidden = Find<Button>("ShowHidden");
+            showHidden.Visibility = hidden > 0 && operation == null ? Visibility.Visible : Visibility.Collapsed;
+            showHidden.Content = hidden.ToString("N0") + " hidden";
+            summary.Text = checkedCount.ToString("N0") + " checked";
+            Find<AccessText>("ApplyLabel").Text = checkedCount == 0 ? "Apply _moves" : string.Format(CultureInfo.CurrentCulture, "Apply {0:N0} _move{1}",
                 checkedCount, checkedCount == 1 ? "" : "s");
+            AutomationProperties.SetName(applyButton, Find<AccessText>("ApplyLabel").Text.Replace("_", ""));
             applyButton.IsEnabled = checkedCount > 0 && operation == null;
             selectMoves.IsEnabled = checkedCount < moves.Count && operation == null;
             clearMoves.IsEnabled = checkedCount > 0 && operation == null;
@@ -836,17 +809,7 @@ namespace AnimeOrganizer
             if (operation == null && !changingChecks && args.PropertyName == "SelectedForMove") UpdateMoveControls();
         }
 
-        private void ShowDetails()
-        {
-            var row = grid.SelectedItem as Row;
-            details.Text = row == null ? "Select a show to see the reason for its decision."
-                : row.Show + "  ·  " + row.Detail;
-            explainButton.IsEnabled = row != null && operation == null;
-            compareButton.IsEnabled = row != null && rows != null && rows.Count > 1 && operation == null;
-            compareButton.Content = row != null && row.HasDuplicateMergeConflict ? "_Preview merge" : "_Compare folders";
-        }
-
-        private void ShowHistory()
+        private void ShowFullHistory()
         {
             if (operation != null) return;
             try
@@ -870,19 +833,7 @@ namespace AnimeOrganizer
 
         private void CompareSelection()
         {
-            var row = grid.SelectedItem as Row;
-            if (row == null || rows == null || operation != null) return;
-            if (row.HasDuplicateMergeConflict)
-            {
-                var peers = MergePreview.Peers(row, rows);
-                if (peers.Count == 0)
-                {
-                    SetStatus("The conflicting folder is unavailable in these results. Scan again to refresh the preview.");
-                    return;
-                }
-                new ComparisonWindow(Window, row, peers, mediaCache, true).Show();
-            }
-            else if (rows.Count > 1) new ComparisonWindow(Window, row, rows, mediaCache).Show();
+            ShowReviewTab(2);
         }
 
         private void AddResultMenu(object sender, DataGridRowEventArgs args)
@@ -890,70 +841,7 @@ namespace AnimeOrganizer
             var container = args.Row;
             container.MouseDoubleClick -= PreviewConflict;
             container.MouseDoubleClick += PreviewConflict;
-            var item = new MenuItem { Header = "_Open folder in Explorer" };
-            var menu = new ContextMenu { Resources = Window.Resources };
-            menu.SetResourceReference(Control.BackgroundProperty, "PopupSurface");
-            menu.SetResourceReference(Control.ForegroundProperty, "Text");
-            var overrideMenu = new MenuItem { Header = "_Override decision" };
-            var undoOverride = new MenuItem { Header = "_Restore Review decision" };
-            var destinations = Organizer.Tiers.Select(tier => new MenuItem { Header = "Move to " + tier }).ToArray();
-            for (int index = 0; index < destinations.Length; index++)
-            {
-                int tier = index;
-                var destination = destinations[index];
-                destination.Click += delegate
-                {
-                    var row = container.Item as Row;
-                    if (row == null || operation != null || scannedRoots == null || rows == null || !rows.Contains(row)) return;
-                    try
-                    {
-                        Organizer.QueueReviewMove(row, tier, scannedRoots, rows);
-                        grid.SelectedItem = row;
-                        UpdateView();
-                        SetStatus("“" + row.Show + "” is checked to move to " + row.Destination + ".");
-                    }
-                    catch (Exception ex) { ShowError("Could not override the review decision", ex); }
-                };
-                overrideMenu.Items.Add(destination);
-            }
-            undoOverride.Click += delegate
-            {
-                var row = container.Item as Row;
-                if (row == null || operation != null || rows == null || !rows.Contains(row)) return;
-                Organizer.ClearReviewOverride(row);
-                grid.SelectedItem = row;
-                UpdateView();
-                SetStatus("Restored the Review decision for “" + row.Show + "”.");
-            };
-            menu.Items.Add(item);
-            menu.Items.Add(overrideMenu);
-            menu.Items.Add(undoOverride);
-            menu.Opened += delegate
-            {
-                var row = container.Item as Row;
-                item.IsEnabled = row != null && operation == null;
-                bool canOverride = row != null && row.CanOverride && operation == null && scannedRoots != null;
-                overrideMenu.Visibility = canOverride ? Visibility.Visible : Visibility.Collapsed;
-                undoOverride.Visibility = canOverride && row.IsManualMove ? Visibility.Visible : Visibility.Collapsed;
-                for (int index = 0; index < destinations.Length; index++)
-                    destinations[index].Visibility = canOverride && Organizer.Tiers[index] != row.Current
-                        ? Visibility.Visible : Visibility.Collapsed;
-            };
-            item.Click += delegate
-            {
-                var row = container.Item as Row;
-                if (row == null || operation != null) return;
-                try
-                {
-                    string path = row.FolderPath;
-                    if (!Directory.Exists(path))
-                        throw new DirectoryNotFoundException("The show folder is unavailable." + Environment.NewLine + path);
-                    var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-                    using (Process.Start(new ProcessStartInfo(explorer, "\"" + path + "\"") { UseShellExecute = true })) { }
-                }
-                catch (Exception ex) { ShowError("Could not open the show folder", ex); }
-            };
-            container.ContextMenu = menu;
+            container.ContextMenu = FolderMenu(() => container.Item as Row);
         }
 
         private void PreviewConflict(object sender, System.Windows.Input.MouseButtonEventArgs args)

@@ -32,7 +32,30 @@ namespace AnimeOrganizer
                     DuplicateComparison.EpisodeKey(entry.Relative), Organizer.PathComparer);
         }
 
+        internal MergePreview(Row left, Row right, bool readMetadata, CancellationToken token, IProgress<string> progress)
+            : this(left.FolderPath, right.FolderPath, readMetadata, token, progress,
+                left.EpisodeResults.ToDictionary(item => item.File, StringComparer.Ordinal),
+                right.EpisodeResults.ToDictionary(item => item.File, StringComparer.Ordinal))
+        {
+        }
+
+        // A merge preview reads a new inventory. Never label a changed or ambiguous file with a scan value.
+        private static EpisodeResult MatchEpisode(List<Entry> files, Dictionary<string, EpisodeResult> scanned)
+        {
+            EpisodeResult item;
+            if (files.Count != 1 || scanned == null || !scanned.TryGetValue(files[0].Relative, out item)) return null;
+            var file = files[0];
+            return item.Entry.Length == file.Length && item.Entry.Written == file.Written &&
+                item.Entry.Created == file.Created ? item : null;
+        }
+
         internal MergePreview(string left, string right, bool readMetadata, CancellationToken token, IProgress<string> progress)
+            : this(left, right, readMetadata, token, progress, null, null)
+        {
+        }
+
+        private MergePreview(string left, string right, bool readMetadata, CancellationToken token, IProgress<string> progress,
+            Dictionary<string, EpisodeResult> leftScan, Dictionary<string, EpisodeResult> rightScan)
         {
             var a = Videos(left, token);
             var b = Videos(right, token);
@@ -47,7 +70,8 @@ namespace AnimeOrganizer
                 var line = new CoverageLine
                 {
                     Episode = key.StartsWith("~") ? "Filename · " + key.Substring(1) : key,
-                    Left = Describe(first), Right = Describe(second)
+                    Left = Describe(first), Right = Describe(second),
+                    LeftEpisode = MatchEpisode(first, leftScan), RightEpisode = MatchEpisode(second, rightScan)
                 };
                 if (first.Count == 0) line.Result = "Only on right";
                 else if (second.Count == 0) line.Result = "Only on left";

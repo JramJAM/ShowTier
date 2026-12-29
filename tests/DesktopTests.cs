@@ -84,6 +84,10 @@ namespace AnimeOrganizer
                     case "x11": Require(backend == "GdkX11Display", "Expected X11"); break;
                 }
                 CheckLicense();
+                // Exercise GtkSharp cleanup while the main window is still active.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                await Task.Delay(120);
                 appearance.Test();
                 for (int i = 0; i < paths.Length; i++)
                     paths[i].Text = Directory.CreateDirectory(Path.Combine(test, "Synthetic é", Organizer.SourceNames[i])).FullName;
@@ -110,9 +114,23 @@ namespace AnimeOrganizer
                 save.Click();
                 var preset = Settings.Load().Presets.Single(p => p.Name == "Synthetic");
                 Require(preset.BitrateCriteria.GigasOver == 45000000 && preset.Paths.Length == 4, "Saved preset");
+                panel.Active = false;
                 await Scan();
-                Require(rows.Count == 5 && store.IterNChildren() == 5 && conflicts.Visible && apply.Sensitive, "Initial scan");
-                await Task.Delay(100);
+                Require(rows.Count == 5 && store.IterNChildren() == 5 && filters[5].Label.Contains("2") && apply.Sensitive, "Initial scan");
+                Require(!noteColumn.Visible && noteColumn.SortColumnId == 12, "Optional sortable notes");
+                Require(dock.Visible && decision.Visible && !settingsPane.Visible && previous.Sensitive, "Decision dock");
+                var emptyRow = rows.Single(r => r.IsEmptyFolder);
+                store.SetSortColumnId(3, SortType.Descending);
+                Require(Shortcut(Gdk.Key.F8, 0) && Selected.HasDuplicateMergeConflict, "Next review in display order");
+                Require(Shortcut(Gdk.Key.F8, Gdk.ModifierType.ShiftMask) && Selected == emptyRow, "Previous review wraps");
+                store.SetSortColumnId(3, SortType.Ascending);
+                destinations[1].Click();
+                Require(emptyRow.IsManualMove && emptyRow.SelectedForMove && restoreOverride.Visible, "Manual review override");
+                restoreOverride.Click();
+                Require(!emptyRow.IsManualMove && !emptyRow.SelectedForMove && emptyRow.Status == "Review", "Restore decision");
+                Navigate(1);
+                Require(Selected.HasDuplicateFolder && plotted.Length == 1 && merge.Visible, "Episode chart and duplicate details");
+                await Task.Delay(250);
                 if (Environment.GetEnvironmentVariable("SHOWTIER_TEST_CAPTURE") == "1")
                 {
                     using var image = new Cairo.ImageSurface(Cairo.Format.Argb32, Window.AllocatedWidth, Window.AllocatedHeight);
@@ -120,13 +138,25 @@ namespace AnimeOrganizer
                     Window.Draw(context);
                     image.WriteToPng(Path.Combine(test, "preview.png"));
                 }
-                filter.Active = Preview.ConflictFilter;
+                filters[Preview.ConflictFilter].Click();
                 Require(store.IterNChildren() == 2 && Selected.HasDuplicateMergeConflict, "Merge conflicts");
+                merge.Click();
+                Require(activePage == 1 && comparison.Visible, "Open merge preview");
+                while (comparing != null) await Task.Delay(20);
+                Require(paired.Model.IterNChildren() == 1 && comparisonInfo.Text.Contains("Identical"), "Read-only merge preview");
                 Respond("Preview duplicate merge", ResponseType.Close);
                 Compare();
-                filter.Active = 0;
+                filters[0].Click();
                 search.Text = "Plan A";
                 Require(store.IterNChildren() == 1 && Selected.Show == "Plan A", "Search");
+                while (comparing != null) await Task.Delay(20);
+                Require(comparison.Visible && !paired.Columns[3].Visible && paired.Model.IterNChildren() == 1,
+                    "Side by side comparisons");
+                Require(Shortcut(Gdk.Key.Key_1, 0) && decision.Visible, "Decision shortcut");
+                SetDockVisible(false);
+                Require(!dock.Visible && showDock.Visible, "Hide dock");
+                showDock.Click();
+                Require(dock.Visible && !showDock.Visible, "Show dock");
                 Respond("Scan decision", ResponseType.Close);
                 Explain();
                 Respond("Compare show folders", ResponseType.Close);
@@ -134,7 +164,7 @@ namespace AnimeOrganizer
                 clear.Click();
                 Require(!apply.Sensitive, "Clear all moves");
                 selectAll.Click();
-                Require(rows.Count(r => r.SelectedForMove) == 2, "Select hidden moves");
+                Require(rows.Count(r => r.SelectedForMove) == 2 && hidden.Visible && hidden.Label == "1 hidden", "Select hidden moves");
                 Respond("Apply planned moves", ResponseType.No);
                 await Apply();
                 Require(history.Load().Count == 0, "Declined move");
@@ -142,9 +172,14 @@ namespace AnimeOrganizer
                 await Apply();
                 Require(history.Load().Count == 2 && rows.Count(r => r.Status == "Moved") == 2 &&
                     status.Text.Contains("2 moved") && !apply.Sensitive, "Apply checked moves");
-                Respond("Move history", ResponseType.Apply);
-                Respond("Undo moves", ResponseType.Yes);
+                OpenDock(2);
+                while (recordInfo.Text == "Reading move history…") await Task.Delay(20);
+                Require(recordsPage.Visible && undo.Sensitive && undoBatch.Sensitive && SelectedBatch().Length == 2, "History dock");
+                Respond("Move history", ResponseType.Close);
                 await History();
+                Respond("Undo moves", ResponseType.Yes);
+                undoBatch.Click();
+                while (operation != null || recordInfo.Text == "Reading move history…") await Task.Delay(20);
                 Require(history.Load().All(r => r.State == MoveState.Undone) && roots == null &&
                     Directory.GetDirectories(paths[3].Text).Length == 2, "Undo batch");
                 var scanning = Scan();

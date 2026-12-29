@@ -19,6 +19,12 @@ namespace AnimeOrganizer
     {
         internal static bool Prompt(Window owner, string message, string title, bool confirmation = false)
         {
+            return Confirm(owner, message, title, confirmation ? "_Yes" : null);
+        }
+
+        internal static bool Confirm(Window owner, string message, string title, string action)
+        {
+            bool confirmation = action != null;
             var body = new StackPanel { Margin = new Thickness(20) };
             var dialog = Dialog(owner, title, body, 470, 180);
             dialog.MinWidth = 300;
@@ -31,18 +37,19 @@ namespace AnimeOrganizer
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 16, 0, 0) };
             body.Children.Add(buttons);
-            if (confirmation)
-            {
-                var yes = Action(owner, "_Yes");
-                yes.Margin = new Thickness(0, 0, 8, 0);
-                yes.Click += delegate { dialog.DialogResult = true; };
-                buttons.Children.Add(yes);
-            }
-            var dismiss = Action(owner, confirmation ? "_No" : "_OK");
+            var dismiss = Action(owner, confirmation ? action == "_Yes" ? "_No" : "_Cancel" : "_OK");
             dismiss.IsDefault = true;
             dismiss.IsCancel = true;
             dismiss.Click += delegate { dialog.DialogResult = false; };
             buttons.Children.Add(dismiss);
+            if (confirmation)
+            {
+                var yes = Action(owner, action);
+                yes.Style = (Style)owner.FindResource("Primary");
+                yes.Margin = new Thickness(8, 0, 0, 0);
+                yes.Click += delegate { dialog.DialogResult = true; };
+                buttons.Children.Add(yes);
+            }
             dialog.Loaded += delegate { dismiss.Focus(); };
             return dialog.ShowDialog() == true;
         }
@@ -144,6 +151,44 @@ namespace AnimeOrganizer
         }
     }
 
+    // Both views show the same read-only comparison. Expanding a finished preview
+    // reuses its report instead of hashing both libraries a second time.
+    internal sealed class ComparisonReport
+    {
+        internal string LeftSummary;
+        internal string RightSummary;
+        internal string Summary;
+        internal List<CoverageLine> Lines;
+
+        internal static ComparisonReport Read(Row left, Row right, bool merge, Lazy<MediaCache> cache,
+            CancellationToken token, IProgress<string> progress)
+        {
+            token.ThrowIfCancellationRequested();
+            bool hasMetadata = true;
+            try { MediaMetadata.ValidateAvailability(); }
+            catch (System.IO.IOException) { hasMetadata = false; }
+            token.ThrowIfCancellationRequested();
+            if (merge)
+            {
+                var preview = new MergePreview(left, right, hasMetadata, token, progress);
+                return new ComparisonReport { Summary = preview.Summary, Lines = preview.Lines };
+            }
+            var available = hasMetadata ? cache.Value : null;
+            try
+            {
+                var result = new DuplicateComparison(left, right, available, token);
+                return new ComparisonReport
+                {
+                    LeftSummary = result.LeftSummary, RightSummary = result.RightSummary,
+                    Summary = result.CoverageSummary + Environment.NewLine +
+                        "Coverage matches recognized season and episode numbers, or filenames when numbering is unavailable.",
+                    Lines = result.Lines
+                };
+            }
+            finally { if (available != null) available.Save(); }
+        }
+    }
+
     internal sealed class ComparisonWindow
     {
         private readonly Window window;
@@ -158,6 +203,7 @@ namespace AnimeOrganizer
         private readonly TextBlock status;
         private CancellationTokenSource operation;
         private bool closeAfterWork;
+        private ComparisonReport initialReport;
 
         public ComparisonWindow(Window owner, Row row, IEnumerable<Row> rows, Lazy<MediaCache> cache, bool mergePreview = false)
         {
@@ -172,12 +218,7 @@ namespace AnimeOrganizer
             if (mergePreview) controls.Children.Add(ReviewWindows.Text("Proposed destination: " + row.ScanTargetPath));
             var label = ReviewWindows.Text("Compare with");
             controls.Children.Add(label);
-            var choices = mergePreview ? rows.Select(peer => new ComparisonChoice
-            {
-                Show = peer, IsSuggested = true, Label = peer.Library + " · " + peer.Show +
-                    (string.Equals(peer.FolderPath, row.ScanTargetPath, StringComparison.OrdinalIgnoreCase)
-                        ? " · existing destination" : " · same proposed destination")
-            }).ToList() : DuplicateComparison.Choices(left, rows);
+            var choices = Choices(left, rows, mergePreview);
             picker = new ComboBox
             {
                 Height = 34, Margin = new Thickness(0, 5, 0, 5),
@@ -229,6 +270,23 @@ namespace AnimeOrganizer
 
         public void Show() { window.ShowDialog(); }
 
+        internal static List<ComparisonChoice> Choices(Row left, IEnumerable<Row> rows, bool merge)
+        {
+            return merge ? rows.Select(peer => new ComparisonChoice
+            {
+                Show = peer, IsSuggested = true, Label = peer.Show + " · " + peer.Library +
+                    (string.Equals(peer.FolderPath, left.ScanTargetPath, Organizer.PathComparison)
+                        ? " · existing destination" : " · same proposed destination")
+            }).ToList() : DuplicateComparison.Choices(left, rows);
+        }
+
+        internal void Expand(Row right, ComparisonReport report)
+        {
+            picker.SelectedItem = picker.Items.Cast<ComparisonChoice>().First(choice => choice.Show == right);
+            initialReport = report;
+            Show();
+        }
+
         private static StackPanel Side(string title, string path, out TextBlock summary)
         {
             var side = new StackPanel();
@@ -252,39 +310,16 @@ namespace AnimeOrganizer
             status.Text = mergePreview ? "Reading both video folders…" : "Reading episode coverage and bitrate…";
             try
             {
-                if (mergePreview)
+                IProgress<string> progress = new Progress<string>(message =>
                 {
-                    IProgress<string> progress = new Progress<string>(message =>
-                    {
-                        if (operation != null && operation.Token == token) status.Text = message;
-                    });
-                    var preview = await Task.Run(() =>
-                    {
-                        bool hasMetadata = true;
-                        try { MediaMetadata.ValidateAvailability(); }
-                        catch (System.IO.IOException) { hasMetadata = false; }
-                        return new MergePreview(left.FolderPath, choice.Show.FolderPath, hasMetadata, token, progress);
-                    });
-                    status.Text = preview.Summary;
-                    coverage.ItemsSource = preview.Lines;
-                    return;
-                }
-                var result = await Task.Run(() =>
-                {
-                    MediaCache available = null;
-                    try
-                    {
-                        MediaMetadata.ValidateAvailability();
-                        available = cache.Value;
-                    }
-                    catch (System.IO.IOException) { }
-                    try { return new DuplicateComparison(left, choice.Show, available, token); }
-                    finally { if (available != null) available.Save(); }
+                    if (operation != null && operation.Token == token) status.Text = message;
                 });
+                var result = initialReport ?? await Task.Run(() =>
+                    ComparisonReport.Read(left, choice.Show, mergePreview, cache, token, progress));
+                initialReport = null;
                 leftSummary.Text = result.LeftSummary;
                 rightSummary.Text = result.RightSummary;
-                status.Text = result.CoverageSummary + Environment.NewLine +
-                    "Coverage matches recognized season and episode numbers, or filenames when numbering is unavailable.";
+                status.Text = result.Summary;
                 coverage.ItemsSource = result.Lines;
             }
             catch (OperationCanceledException) { status.Text = "Comparison canceled."; }

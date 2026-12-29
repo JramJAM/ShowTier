@@ -117,7 +117,7 @@ namespace AnimeOrganizer
             }
             finally
             {
-                dialog.Destroy();
+                Widgets.CloseDialog(dialog);
                 showingLicense = false;
             }
         }

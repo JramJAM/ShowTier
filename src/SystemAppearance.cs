@@ -26,7 +26,7 @@ namespace AnimeOrganizer
 
         private static void SetModeButton(ResourceDictionary resources, bool dark, bool contrast)
         {
-            resources["ModeIcon"] = dark ? Moon : Sun;
+            resources["ModeIcon"] = dark ? Sun : Moon;
             resources["ModeAction"] = contrast ? "Use system default" :
                 (dark ? "Switch to light mode" : "Switch to dark mode");
         }
@@ -136,6 +136,8 @@ namespace AnimeOrganizer
             var resources = CreateResources(invert ? foreground : background, invert ? background : foreground,
                 accent, dark ? lightAccent : darkAccent, contrast);
             if (!contrast && selectedTheme != null) selectedTheme.Apply(resources);
+            resources["DesktopMode"] = windowsDark ? "Dark mode" : "Light mode";
+            SetWorkspaceColors(resources, dark, contrast, selectedTheme != null && !contrast);
             SetModeButton(resources, dark, contrast);
             resources["SwatchVisibility"] = contrast ? Visibility.Collapsed : Visibility.Visible;
             resources["ContrastNoticeVisibility"] = contrast ? Visibility.Visible : Visibility.Collapsed;
@@ -241,6 +243,42 @@ namespace AnimeOrganizer
             r["ControlBorder"] = r["InputBorder"];
             r["SelectedBorder"] = r["AccentEdge"];
             return r;
+        }
+
+        private static Color Legible(Color color, Color background, Color text)
+        {
+            double surface = Luminance(background) + .05;
+            for (int i = 0; i < 12; i++)
+            {
+                double ink = Luminance(color) + .05;
+                if (Math.Max(ink, surface) / Math.Min(ink, surface) >= 4.5) return color;
+                color = Blend(color, text, .18);
+            }
+            return text;
+        }
+
+        // Derive the workspace from the active palette after applying any imported roles.
+        private static void SetWorkspaceColors(ResourceDictionary r, bool dark, bool contrast, bool custom)
+        {
+            Func<string, Color> color = key => ((SolidColorBrush)r[key]).Color;
+            Color text = color("Text"), surface = color("Surface");
+            Color panel = contrast || custom ? surface : Blend(surface, text, dark ? .045 : .018);
+            Color accent = color(custom ? "Selection" : "AccentEdge");
+            Color link = contrast ? text : Legible(accent, panel, text);
+            Brush(r, panel, "PanelBrush");
+            Brush(r, contrast ? text : Blend(surface, text, .12), "RuleBrush");
+            Brush(r, contrast ? text : Blend(surface, text, .072), "RowRuleBrush");
+            Brush(r, link, "LinkBrush", "HighBrush");
+            Brush(r, contrast ? text : Legible(custom ? color("InfoText") :
+                (dark ? Colors.LightSteelBlue : Colors.SlateBlue), panel, text), "GigasBrush");
+            Brush(r, contrast ? text : Legible(custom ? color("SuccessText") :
+                (dark ? Colors.MediumAquamarine : Colors.SeaGreen), panel, text), "LowBrush");
+            Brush(r, contrast ? text : Legible(custom ? color("WarningText") :
+                (dark ? Colors.NavajoWhite : Colors.SaddleBrown), panel, text), "WarningBrush");
+            Brush(r, contrast ? SystemColors.HighlightColor :
+                (custom ? color("OptionSelection") : Blend(surface, accent, .28)), "RowSelection");
+            Brush(r, contrast ? SystemColors.HighlightTextColor :
+                (custom ? color("OptionText") : text), "RowSelectionText");
         }
 
         // Duplicate and empty-folder rows keep their organizer-specific green and red cues.

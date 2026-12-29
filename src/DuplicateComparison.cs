@@ -17,6 +17,8 @@ namespace AnimeOrganizer
         public string Result { get; set; }
         public string Left { get; set; }
         public string Right { get; set; }
+        internal EpisodeResult LeftEpisode;
+        internal EpisodeResult RightEpisode;
     }
 
     internal sealed class ComparisonChoice
@@ -72,15 +74,17 @@ namespace AnimeOrganizer
             Lines = new List<CoverageLine>();
             foreach (var key in keys)
             {
-                List<string> leftFiles;
-                List<string> rightFiles;
+                List<EpisodeResult> leftFiles;
+                List<EpisodeResult> rightFiles;
                 leftEpisodes.TryGetValue(key, out leftFiles);
                 rightEpisodes.TryGetValue(key, out rightFiles);
                 Lines.Add(new CoverageLine
                 {
                     Episode = key.StartsWith("~", StringComparison.Ordinal) ? "Name match only" : key,
-                    Left = leftFiles == null ? "—" : string.Join(Environment.NewLine, leftFiles),
-                    Right = rightFiles == null ? "—" : string.Join(Environment.NewLine, rightFiles)
+                    Left = leftFiles == null ? "—" : string.Join(Environment.NewLine, leftFiles.Select(file => file.File)),
+                    Right = rightFiles == null ? "—" : string.Join(Environment.NewLine, rightFiles.Select(file => file.File)),
+                    LeftEpisode = leftFiles != null && leftFiles.Count == 1 ? leftFiles[0] : null,
+                    RightEpisode = rightFiles != null && rightFiles.Count == 1 ? rightFiles[0] : null
                 });
             }
             string[] leftSeasons = Seasons(leftEpisodes.Keys);
@@ -95,19 +99,19 @@ namespace AnimeOrganizer
             RightSummary = Summarize(right, rightSeasons, cache, token);
         }
 
-        private static Dictionary<string, List<string>> Coverage(Row row)
+        private static Dictionary<string, List<EpisodeResult>> Coverage(Row row)
         {
-            var coverage = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var coverage = new Dictionary<string, List<EpisodeResult>>(StringComparer.Ordinal);
             foreach (var episode in row.EpisodeResults.Where(item => item.Counts))
             {
                 string key = EpisodeKey(episode.File);
-                List<string> files;
+                List<EpisodeResult> files;
                 if (!coverage.TryGetValue(key, out files))
                 {
-                    files = new List<string>();
+                    files = new List<EpisodeResult>();
                     coverage.Add(key, files);
                 }
-                files.Add(episode.File);
+                files.Add(episode);
             }
             return coverage;
         }

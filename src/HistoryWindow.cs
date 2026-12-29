@@ -93,7 +93,7 @@ namespace AnimeOrganizer
             return attemptedUndo;
         }
 
-        private static bool CanUndo(MoveRecord record)
+        internal static bool CanUndo(MoveRecord record)
         {
             return record.State == MoveState.Moved || record.State == MoveState.Moving || record.State == MoveState.Undoing;
         }
@@ -125,16 +125,18 @@ namespace AnimeOrganizer
                 details.Text += string.Format(CultureInfo.CurrentCulture, " {0:N0} history records could not be read.", history.UnreadableCount);
         }
 
-        private async Task Restore(MoveRecord[] selected)
+        internal static bool ConfirmUndo(Window owner, MoveRecord[] selected)
         {
-            if (operation != null || selected.Length == 0) return;
             string message = selected.Length == 1 ? "Restore “" + selected[0].Show + "” to its original folder?"
                 : string.Format(CultureInfo.CurrentCulture, "Restore {0:N0} show folders from this batch?", selected.Length);
-            if (!ReviewWindows.Prompt(window, message, "Undo moves", true)) return;
+            return ReviewWindows.Confirm(owner, message, "Undo moves", selected.Length == 1 ? "_Undo move" : "_Undo batch");
+        }
+
+        private async Task Restore(MoveRecord[] selected)
+        {
+            if (operation != null || selected.Length == 0 || !ConfirmUndo(window, selected)) return;
 
             attemptedUndo = true;
-            int undone = 0;
-            var issues = new List<string>();
             var current = new CancellationTokenSource();
             operation = current;
             var token = current.Token;
@@ -146,6 +148,24 @@ namespace AnimeOrganizer
             close.Content = "Cancel undo";
             status.Text = "Checking recorded folders…";
             UpdateActions();
+            try { status.Text = await UndoAsync(history, selected, token, progress); }
+            finally
+            {
+                operation.Dispose();
+                operation = null;
+                grid.IsEnabled = true;
+                close.Content = "Close";
+                try { Reload(); }
+                catch (Exception ex) { status.Text += Environment.NewLine + "Could not reload move history. " + ex.Message; }
+                if (closeAfterWork) window.Close();
+            }
+        }
+
+        internal static async Task<string> UndoAsync(MoveHistory history, MoveRecord[] selected,
+            CancellationToken token, IProgress<string> progress)
+        {
+            int undone = 0;
+            var issues = new List<string>();
             try
             {
                 await Task.Run(() =>
@@ -168,18 +188,8 @@ namespace AnimeOrganizer
             }
             catch (OperationCanceledException) { issues.Add("Undo was canceled."); }
             catch (Exception ex) { issues.Add(ex.Message); }
-            finally
-            {
-                operation.Dispose();
-                operation = null;
-                grid.IsEnabled = true;
-                close.Content = "Close";
-                try { Reload(); }
-                catch (Exception ex) { issues.Add("Could not reload move history. " + ex.Message); }
-                status.Text = string.Format(CultureInfo.CurrentCulture, "{0:N0} restored.", undone) +
-                    (issues.Count == 0 ? "" : Environment.NewLine + string.Join(Environment.NewLine, issues));
-                if (closeAfterWork) window.Close();
-            }
+            return string.Format(CultureInfo.CurrentCulture, "{0:N0} restored.", undone) +
+                (issues.Count == 0 ? "" : Environment.NewLine + string.Join(Environment.NewLine, issues));
         }
     }
 }

@@ -26,14 +26,20 @@ namespace AnimeOrganizer
             if (operation != null) return;
             using var current = new CancellationTokenSource();
             operation = current;
-            sidebar.Sensitive = results.Sensitive = historyButton.Sensitive = scan.Sensitive = false;
+            sidebar.Sensitive = presets.Sensitive = results.Sensitive = dock.Sensitive = panel.Sensitive = false;
+            UpdateButtons();
             cancel.Sensitive = cancel.Visible = true;
             spinner.Start();
             status.Text = start;
             var progress = new Progress<string>(message => {
                 if (operation == current && !current.IsCancellationRequested) status.Text = message;
             });
-            try { status.Text = await job(current.Token, progress); }
+            try
+            {
+                await FinishReads();
+                current.Token.ThrowIfCancellationRequested();
+                status.Text = await job(current.Token, progress);
+            }
             catch (OperationCanceledException) { status.Text = "Canceled. Check the preview and move history for completed moves."; }
             catch (Exception ex)
             {
@@ -46,9 +52,10 @@ namespace AnimeOrganizer
                 operation = null;
                 spinner.Stop();
                 cancel.Visible = false;
-                sidebar.Sensitive = results.Sensitive = historyButton.Sensitive = true;
+                sidebar.Sensitive = presets.Sensitive = results.Sensitive = dock.Sensitive = panel.Sensitive = true;
                 status.TooltipText = status.Text;
                 Refresh();
+                if (dock.Visible && activePage == 2) TrackRead(LoadHistory());
             }
         }
 
@@ -74,6 +81,7 @@ namespace AnimeOrganizer
                     }
                 });
                 roots = locations;
+                OpenDock(0);
                 return hits == 0 ? "Scan complete." : $"Scan complete. Reused {hits:N0} cached durations.";
             });
         }
@@ -83,12 +91,12 @@ namespace AnimeOrganizer
             if (operation != null || roots == null) return;
             var batch = new MoveBatch(rows);
             if (batch.Count == 0) return;
-            if (!Confirm(Window, "Apply planned moves", $"Move {batch.Count:N0} checked show folder(s)?\n\n" + batch.Breakdown +
-                "\n\nThis includes checked rows hidden by the current filter. Each move includes the entire folder.")) return;
+            if (!Confirm(Window, "Apply planned moves", Preview.Confirmation(batch, visibleRows) +
+                "\n\nEach move includes the entire folder.")) return;
             await Run("Checking destinations…", async (token, progress) => {
                 await batch.ApplyAsync(roots, history, token, progress);
-                if (!batch.Canceled && filter.Active == 1 && !rows.Any(r => r.CanSelect))
-                    filter.Active = batch.Failed > 0 ? 2 : 4;
+                if (!batch.Canceled && activeFilter == 1 && !rows.Any(r => r.CanSelect))
+                    activeFilter = batch.Failed > 0 ? 2 : 4;
                 return batch.Summary;
             });
         }
@@ -96,55 +104,9 @@ namespace AnimeOrganizer
         private static bool CanUndo(MoveRecord record) =>
             record.State == MoveState.Moved || record.State == MoveState.Moving || record.State == MoveState.Undoing;
 
-        private async Task History()
+        private async Task Restore(MoveRecord[] restore)
         {
-            List<MoveRecord> records = null;
-            await Run("Reading move history…", async (token, progress) => {
-                var loaded = await Task.Run(history.Load);
-                token.ThrowIfCancellationRequested();
-                records = loaded;
-                return "Move history loaded.";
-            });
-            if (records == null || operation != null) return;
-            var dialog = Sheet(Window, "Move history", 980, 560);
-            var table = Table("Recorded moves", true, "Started", "Show folder", "Original location", "Destination", "Status");
-            var model = (ListStore)table.Model;
-            var detail = Text("", true);
-            detail.Selectable = true;
-            dialog.ContentArea.PackStart(Scroll(table), true, true, 0);
-            dialog.ContentArea.PackStart(detail, false, false, 0);
-            var actions = Line();
-            MoveRecord[] selected = null;
-            var undo = Command("_Undo selected move", () => dialog.Respond(ResponseType.Accept));
-            var batch = Command("Undo _batch", () => dialog.Respond(ResponseType.Apply));
-            actions.PackStart(undo, false, false, 0);
-            actions.PackStart(batch, false, false, 0);
-            dialog.ContentArea.PackStart(actions, false, false, 0);
-            // Keep the row identity attached through changes of sort order.
-            for (int i = 0; i < records.Count; i++)
-            {
-                var item = records[i];
-                model.AppendValues(item.Time, item.Show, item.Original, item.Destination, item.Status, i);
-            }
-            void Update()
-            {
-                var current = table.Selection.GetSelected(out TreeIter iter) ? records[(int)model.GetValue(iter, 5)] : null;
-                selected = current == null ? Array.Empty<MoveRecord>() : records.Where(r => r.Batch == current.Batch && CanUndo(r)).ToArray();
-                undo.Sensitive = current != null && CanUndo(current);
-                batch.Sensitive = selected.Length > 0;
-                detail.Text = (current == null ? "No move selected." : $"{selected.Length} undoable in this batch. {current.Note}") +
-                    (history.UnreadableCount == 0 ? "" : $" {history.UnreadableCount} records could not be read.");
-            }
-            table.Selection.Changed += delegate { Update(); };
-            if (model.GetIterFirst(out var first)) table.Selection.SelectIter(first);
-            Update();
-            dialog.ShowAll();
-            var response = (ResponseType)dialog.Run();
-            if (response == ResponseType.Accept && table.Selection.GetSelected(out TreeIter iter))
-                selected = new[] { records[(int)model.GetValue(iter, 5)] };
-            var restore = selected;
-            dialog.Destroy();
-            if ((response != ResponseType.Accept && response != ResponseType.Apply) || restore.Length == 0) return;
+            if (operation != null || restore.Length == 0 || !restore.All(CanUndo)) return;
             string message = restore.Length == 1 ? $"Restore “{restore[0].Show}” to its original folder?"
                 : $"Restore {restore.Length:N0} folders from this batch?";
             if (!Confirm(Window, "Undo moves", message)) return;

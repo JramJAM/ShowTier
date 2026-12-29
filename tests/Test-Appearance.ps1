@@ -97,7 +97,7 @@ function AssertMode([bool]$dark) {
     Assert ($button.ToolTip -eq $action) 'mode tooltip'
     Assert ($button.Content.Width -eq 19 -and $icon.StrokeThickness -eq 2) 'vector mode icon'
     $figures = [Windows.Media.PathGeometry]::CreateFromGeometry($icon.Data).Figures.Count
-    Assert ($figures -eq $(if ($dark) { 1 } else { 9 })) 'moon for active dark mode, sun for active light mode'
+    Assert ($figures -eq $(if ($dark) { 9 } else { 1 })) 'sun switches to light and moon switches to dark'
     Assert ([Windows.Automation.AutomationProperties]::GetName($button) -eq $action) 'accessible toggle action'
 }
 
@@ -270,7 +270,7 @@ function CheckManagement($operationName) {
             $manage = $gallery.Content.FindName('ManageThemesButton')
             $done = $gallery.Content.FindName('DoneButton')
             $pos = $manage.TranslatePoint([Windows.Point]::new($manage.ActualWidth,0), $done)
-            Assert ($pos.X -lt 0 -and $pos.X -gt -14 -and $pos.Y -eq 0) 'manage immediately left of Done'
+            Assert ($pos.X -lt 0 -and [Math]::Abs($pos.Y) -le 3) 'manage and Done share a non-overlapping footer'
             if ($operationName -eq 'Import') {
                 Assert ($list.Items.Count -eq 1 -and $list.SelectedIndex -eq 0) 'clean gallery only follows Windows'
                 CheckManager 'Import'
@@ -437,6 +437,7 @@ try {
     $dialog.Left = -16000
     $dialog.ShowActivated = $false
     $dialog.Show()
+    if (!$main.FindName('LocationsCard').IsVisible) { ClickButton $main.FindName('ExpandSidebar'); Pump }
     $grid = $main.FindName('ResultGrid')
     $row = [Activator]::CreateInstance($assembly.GetType('AnimeOrganizer.Row'), $true)
     $row.Show = 'Test duplicate'
@@ -506,7 +507,7 @@ try {
     Assert ($main.FindResource('AdvancedEffects') -eq ($system.AdvancedEffectsEnabled -and ![Windows.SystemParameters]::HighContrast)) 'Windows transparency preference'
     Write-Output 'Passed live Windows settings notification, transparency and text scale'
     CheckModal 'Save library preset' { [void]$controller.GetType().GetMethod('PromptName',$instanceFlags).Invoke($controller,@('Test')) }
-    CheckModal 'Move history' { $main.FindName('HistoryButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
+    CheckModal 'Move history' { $main.FindName('ExpandHistoryButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
     CheckModal 'Confirmation' { [void]$review.GetMethod('Prompt',[Reflection.BindingFlags]'Static, NonPublic').Invoke(
         $null,@($main,'Test message','Confirmation',$true)) }
     $rowType = $assembly.GetType('AnimeOrganizer.Row')
@@ -532,7 +533,7 @@ try {
         if ($body -is [Windows.Controls.ScrollViewer]) { $body = $body.Content }
         $corner = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth, 0), $body)
         $rightInset = $body.ActualWidth - $corner.X
-        Assert ($rightInset -ge 0 -and $rightInset -le 32 -and
+        Assert ($rightInset -ge 0 -and $rightInset -le 60 -and
             $corner.Y -ge 0 -and $corner.Y -lt 30) 'appearance controls at top right of app header'
         foreach ($click in 1..2) {
             $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))

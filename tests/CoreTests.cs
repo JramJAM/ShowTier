@@ -61,6 +61,29 @@ namespace AnimeOrganizer
             Check(!click.End(4, 4, true), "Lost focus or capture");
         }
 
+        private static void ReviewWorkspace()
+        {
+            var first = new Row { Show = "First", Status = "Review", ScanHasDuplicateMergeConflict = true };
+            var second = new Row { Show = "Second", Status = "Failed" };
+            var move = new Row { Show = "Last", Status = "Move", SelectedForMove = true, Destination = "Low" };
+            var visible = new[] { first, move, second };
+            Check(Preview.FilterCounts(visible, "").SequenceEqual(new[] { 3, 1, 2, 0, 0, 1 }), "Review filter counts.");
+            Check(Preview.FilterCounts(visible, "fIr").SequenceEqual(new[] { 1, 0, 1, 0, 0, 1 }), "Counts follow search.");
+            Check(Preview.NextReview(visible, second, 1) == first && Preview.NextReview(visible, first, -1) == second &&
+                Preview.NextReview(visible, null, -1) == second && Preview.NextReview(new[] { move }, move, 1) == null,
+                "Review navigation must wrap in display order, skipping planned moves.");
+            var batch = new MoveBatch(visible);
+            Check(Preview.Confirmation(batch, new[] { first }).Contains("1 checked folder is hidden") &&
+                !Preview.Confirmation(batch, visible).Contains("hidden"), "Hidden checks in confirmation.");
+            var item = new EpisodeResult { Entry = new Entry { Length = 1250000000 }, Counts = true, Duration = 500000 };
+            Check(Preview.Measure(item, SortingMode.FileSize) == 1.25m &&
+                Preview.Measure(item, SortingMode.Bitrate) == 20m, "Chart must display scan units.");
+            item.Duration = null;
+            Check(!Preview.Measure(item, SortingMode.Bitrate).HasValue, "Never invent a missing duration.");
+            item.Counts = false;
+            Check(!Preview.Measure(item, SortingMode.FileSize).HasValue, "Do not chart excluded files.");
+        }
+
         public static int Main()
         {
             string root = Path.Combine(Path.GetTempPath(), "showtier-tests-" + Guid.NewGuid().ToString("N"));
@@ -73,6 +96,7 @@ namespace AnimeOrganizer
             {
                 LocalData.Root = Path.Combine(root, "profile");
                 CheckClicks();
+                ReviewWorkspace();
                 Classification(Libraries(root, "tiers"));
                 Duplicates(Libraries(root, "duplicates"));
                 Bitrate(Libraries(root, "media"));

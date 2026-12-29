@@ -32,7 +32,7 @@ namespace AnimeOrganizer
                 using var instance = new FileStream(Path.Combine(LocalData.Root, "instance.lock"),
                     FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
                 var app = new ShowTierWindow();
-                app.Window.ShowAll();
+                app.Window.Show();
                 app.UpdateButtons();
 #if DESKTOP_TESTS
                 GLib.Idle.Add(delegate { app.RunChecks(); return false; });
@@ -54,7 +54,7 @@ namespace AnimeOrganizer
                 var error = new MessageDialog(null, DialogFlags.Modal, MessageType.Error, ButtonsType.Close, false, "{0}", message);
                 error.Title = title;
                 error.Run();
-                error.Destroy();
+                Widgets.CloseDialog(error);
                 return 1;
             }
         }
@@ -62,6 +62,18 @@ namespace AnimeOrganizer
 
     internal static class Widgets
     {
+        [System.Runtime.InteropServices.DllImport("libgobject-2.0.so.0")]
+        private static extern IntPtr g_object_ref(IntPtr instance);
+
+        internal static void CloseDialog(Dialog dialog)
+        {
+            // GTK 3 drops the native top-level reference on Destroy. Keep the object
+            // alive until GtkSharp detaches its toggle reference, then release it now.
+            g_object_ref(dialog.Handle);
+            dialog.Destroy();
+            dialog.Dispose();
+        }
+
         internal static Box Stack(int gap = 8) => new Box(Orientation.Vertical, gap);
         internal static Box Line(int gap = 6) => new Box(Orientation.Horizontal, gap);
 
@@ -102,7 +114,7 @@ namespace AnimeOrganizer
             var dialog = new MessageDialog(owner, DialogFlags.Modal, MessageType.Question,
                 ButtonsType.YesNo, false, "{0}", text) { Title = title, DefaultResponse = ResponseType.No };
             var result = (ResponseType)dialog.Run();
-            dialog.Destroy();
+            Widgets.CloseDialog(dialog);
             return result == ResponseType.Yes;
         }
 
@@ -111,7 +123,7 @@ namespace AnimeOrganizer
             var dialog = new MessageDialog(owner, DialogFlags.Modal, MessageType.Error,
                 ButtonsType.Close, false, "{0}", error.Message) { Title = title };
             dialog.Run();
-            dialog.Destroy();
+            Widgets.CloseDialog(dialog);
         }
 
         internal static Dialog Sheet(Window owner, string title, int width, int height)

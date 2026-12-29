@@ -40,7 +40,8 @@ namespace AnimeOrganizer
             Grid body;
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ThemeManager.xaml"))
                 body = (Grid)XamlReader.Load(stream);
-            dialog = ReviewWindows.Dialog(owner, "Add/remove themes", body, 620, 530);
+            double scale = (double)owner.FindResource("TextScale");
+            dialog = ReviewWindows.Dialog(owner, "Add/remove themes", body, (int)(540 * scale), (int)(410 * scale));
             dialog.MinWidth = 430;
             dialog.MinHeight = 400;
             list = (ListBox)body.FindName("CustomThemes");
@@ -90,7 +91,7 @@ namespace AnimeOrganizer
             empty.Visibility = draft.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             save.IsEnabled = !draft.SequenceEqual(original.Skip(1));
             changes.Text = message + (active != null && !draft.Any(t => t.Id == active.Id)
-                ? "Saving will switch to System Default." : "Custom themes: " + draft.Count);
+                ? "Saving will switch to System Default." : draft.Count + (draft.Count == 1 ? " imported theme" : " imported themes"));
         }
 
         private async Task Import(string[] paths)

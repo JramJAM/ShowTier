@@ -22,12 +22,22 @@ namespace AnimeOrganizer
         private Settings settings;
         private Button save, delete;
         private bool loading, damaged;
+        private readonly ComboBoxText libraryPreset = Options("Library preset");
+        private readonly Label[] units = { Text(""), Text(""), Text("") };
 
         private void ConfigureSettings()
         {
             sidebar.BorderWidth = 12;
-            sidebar.PackStart(Heading("Library preset"), false, false, 0);
-            sidebar.PackStart(presets, false, false, 0);
+            var heading = Line();
+            heading.PackStart(Heading("Library settings"), true, true, 0);
+            heading.PackEnd(Icon("sidebar-show-symbolic", "Hide library settings", () => panel.Active = false), false, false, 0);
+            sidebar.PackStart(heading, false, false, 0);
+            var choose = Line();
+            choose.PackStart(Text("Preset"), false, false, 0);
+            LimitCombo(libraryPreset, 14);
+            choose.PackStart(libraryPreset, true, true, 0);
+            sidebar.PackStart(choose, false, false, 0);
+            libraryPreset.Changed += delegate { if (!loading) presets.Active = libraryPreset.Active; };
             var presetActions = Line();
             save = Command("Save preset…", SavePreset);
             delete = Command("_Delete…", DeletePreset);
@@ -41,13 +51,16 @@ namespace AnimeOrganizer
                 var box = paths[i] = new Gtk.Entry { WidthChars = 12, PlaceholderText = i == 3 ? "Optional source" : "Choose a folder" };
                 box.Accessible.Name = name + " folder";
                 box.Changed += delegate { box.TooltipText = box.Text; Edited(); };
-                var browse = Command("…", () => Browse(name, box));
-                browse.TooltipText = browse.Accessible.Name = "Choose " + name + " folder";
+                var browse = Icon("folder-open-symbolic", "Choose " + name + " folder", () => Browse(name, box));
                 var line = Line();
                 line.PackStart(box, true, true, 0);
                 line.PackEnd(browse, false, false, 0);
                 var pair = Stack(3);
-                pair.PackStart(Heading(i == 3 ? "Staging · optional" : name), false, false, 0);
+                var location = Line();
+                location.PackStart(Image.NewFromIconName(i == 3 ? "mail-inbox-symbolic" : "folder-symbolic", IconSize.Menu), false, false, 0);
+                location.PackStart(Heading(name), false, false, 0);
+                if (i == 3) location.PackEnd(Text("Optional"), false, false, 0);
+                pair.PackStart(location, false, false, 0);
                 pair.PackStart(line, false, false, 0);
                 sidebar.PackStart(pair, false, false, 0);
             }
@@ -57,25 +70,34 @@ namespace AnimeOrganizer
             controls.PackStart(Heading("Sort by"), false, false, 0);
             controls.PackEnd(mode, true, true, 0);
             sidebar.PackStart(controls, false, false, 0);
-            var grid = new Grid { ColumnSpacing = 8, RowSpacing = 4 };
+            var grid = new Grid { ColumnSpacing = 5, RowSpacing = 4 };
             string[] labels = { "Gigas at least", "High minimum", "High maximum", "Low under" };
             for (int i = 0; i < limits.Length; i++)
             {
-                var entry = limits[i] = new Gtk.Entry { WidthChars = 9, Hexpand = true };
+                var entry = limits[i] = new Gtk.Entry { WidthChars = 4, Hexpand = true, Alignment = 1 };
                 entry.Accessible.Name = labels[i];
-                grid.Attach(Text(labels[i]), 0, i, 1, 1);
-                grid.Attach(entry, 1, i, 1, 1);
-                entry.Changed += delegate { Edited(); };
+                entry.Changed += delegate { entry.TooltipText = entry.Text; Edited(); };
             }
+            for (int i = 0; i < 3; i++)
+            {
+                grid.Attach(Text(Organizer.Tiers[i]), 0, i, 1, 1);
+                grid.Attach(Text(i == 0 ? "≥" : i == 1 ? "–" : "<"), 2, i, 1, 1);
+                grid.Attach(limits[i == 0 ? 0 : i + 1], 3, i, 1, 1);
+                grid.Attach(units[i], 4, i, 1, 1);
+            }
+            grid.Attach(limits[1], 1, 1, 1, 1);
             sidebar.PackStart(grid, false, false, 0);
             sidebar.PackStart(validation, false, false, 0);
             validation.NoShowAll = true;
-            sidebar.PackStart(Text("Shared cutoffs count toward the higher tier. Bitrate includes audio.", true), false, false, 0);
             var parallel = Line();
             workers.Accessible.Name = "Shows scanned at once";
             parallel.PackStart(Text("Shows at once"), false, false, 0);
             parallel.PackEnd(workers, false, false, 0);
             sidebar.PackStart(parallel, false, false, 0);
+            workers.ValueChanged += delegate { if (!loading) UpdateRules(); };
+            sidebar.PackStart(new Separator(Orientation.Horizontal), false, false, 1);
+            sidebar.PackStart(Text("A tier needs at least half the main episodes. Shared cutoffs go to the higher tier. Bitrate includes audio.", true),
+                false, false, 0);
             mode.Changed += delegate {
                 if (loading || mode.Active == -1) return;
                 drafts[(int)selectedMode] = limits.Select(e => e.Text).ToArray();
@@ -108,15 +130,20 @@ namespace AnimeOrganizer
                 "_Cancel", ResponseType.Cancel, "_Select", ResponseType.Accept) { LocalOnly = true };
             if (Directory.Exists(entry.Text)) picker.SetCurrentFolder(entry.Text);
             if (picker.Run() == (int)ResponseType.Accept) entry.Text = picker.Filename;
-            picker.Destroy();
+            Widgets.CloseDialog(picker);
         }
 
         private void ShowPresets()
         {
             loading = true;
             presets.RemoveAll();
+            libraryPreset.RemoveAll();
             var ordered = settings.Presets.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-            foreach (var preset in ordered) presets.AppendText(preset.Name);
+            foreach (var preset in ordered)
+            {
+                presets.AppendText(preset.Name);
+                libraryPreset.AppendText(preset.Name);
+            }
             presets.Active = ordered.Count == 0 ? -1 : Math.Max(0, ordered.FindIndex(p => p.Name == settings.Selected));
             LoadPreset(CurrentPreset);
         }
@@ -124,6 +151,8 @@ namespace AnimeOrganizer
         private void LoadPreset(Preset preset)
         {
             loading = true;
+            libraryPreset.Active = presets.Active;
+            libraryPreset.TooltipText = presets.TooltipText = preset?.Name ?? "No saved presets";
             for (int i = 0; i < paths.Length; i++) paths[i].Text = preset?.Paths.ElementAtOrDefault(i) ?? "";
             workers.Value = preset?.ParallelShows > 0 ? Math.Min(preset.ParallelShows, Organizer.MaxParallelShows) : Organizer.DefaultParallelShows;
             drafts[0] = Preview.FormatCriteria(preset?.Criteria ?? TierCriteria.DefaultSize, SortingMode.FileSize);
@@ -158,7 +187,24 @@ namespace AnimeOrganizer
                 ResetPreview();
                 status.Text = "Settings changed. Scan again to refresh the preview.";
             }
+            UpdateRules();
             UpdateButtons();
+        }
+
+        private void UpdateRules()
+        {
+            bool bitrate = selectedMode == SortingMode.Bitrate;
+            string unit = bitrate ? "Mbps" : "GB", label = bitrate ? "Bitrate" : "File size";
+            foreach (var item in units) item.Text = unit;
+            modeInfo.Text = $"{label}  ·  {workers.ValueAsInt} at once";
+            if (ReadLimits(selectedMode, out var criteria) != null)
+            {
+                rules.Text = rules.TooltipText = "Check library settings";
+                return;
+            }
+            var values = Preview.FormatCriteria(criteria, selectedMode);
+            string bound = criteria.HighMax == criteria.GigasOver ? "<" : "≤";
+            rules.Text = rules.TooltipText = $"{label}    ·    Gigas ≥ {values[0]}    ·    High {values[1]} to {bound}{values[2]}    ·    Low < {values[3]}  {unit}";
         }
 
         private void ResetPreview()
@@ -167,7 +213,7 @@ namespace AnimeOrganizer
             roots = null;
             rows.Clear();
             search.Text = "";
-            filter.Active = 0;
+            activeFilter = 0;
             Refresh();
         }
 
@@ -204,7 +250,7 @@ namespace AnimeOrganizer
                 field.GrabFocus();
                 field.SelectRegion(0, -1);
                 var name = dialog.Run() == (int)ResponseType.Ok ? field.Text.Trim() : "";
-                dialog.Destroy();
+                Widgets.CloseDialog(dialog);
                 if (name.Length == 0) return;
                 var old = settings.Presets.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
                 if (old != null && !Confirm(Window, "Replace preset", "Replace the settings saved for “" + old.Name + "”?")) return;

@@ -41,7 +41,7 @@ function Assert-PreviewWeights($item, $tierWeight) {
     $note = [Windows.Media.VisualTreeHelper]::GetChild($noteCell, 0)
     Assert ($note.Text -eq $item.Note -and $note.FontWeight -eq $tierWeight) "Note should match tier weight for $($item.Status)."
     $decisionCell = ($grid.Columns | Where-Object Header -eq 'Decision').GetCellContent($item)
-    $decision = [Windows.Media.VisualTreeHelper]::GetChild($decisionCell, 0).Child
+    $decision = [Windows.Media.VisualTreeHelper]::GetChild($decisionCell, 0).Children[1]
     $weight = if ($item.Decision -eq 'Keep') { [Windows.FontWeights]::Normal } else { [Windows.FontWeights]::Bold }
     Assert ($decision.Text -eq $item.Decision -and $decision.FontWeight -eq $weight) "Expected $weight decision for $($item.Decision)."
 }
@@ -50,6 +50,40 @@ function Invoke-WindowButton($name) {
     Assert ($button.IsVisible -and $button.IsEnabled) "Unavailable button: $name"
     $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $window.UpdateLayout()
+}
+function Wait-ForDock {
+    $pending = $controllerType.GetMethod('WaitForReviewDockAsync',$instance).Invoke($controller,$null)
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    while (!$pending.IsCompleted -and [DateTime]::UtcNow -lt $deadline) {
+        $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::ApplicationIdle)
+        Start-Sleep -Milliseconds 10
+    }
+    Assert $pending.IsCompleted 'The review panel did not settle.'
+    [void]$pending.GetAwaiter().GetResult()
+    $window.UpdateLayout()
+}
+function Wait-ForOperation {
+    $field = $controllerType.GetField('operation',$instance)
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    while ($field.GetValue($controller) -and [DateTime]::UtcNow -lt $deadline) {
+        $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::ApplicationIdle)
+        Start-Sleep -Milliseconds 10
+    }
+    Assert (!$field.GetValue($controller)) 'The operation did not complete.'
+    Wait-ForDock
+}
+function Confirm-FixtureOperation($name, $title) {
+    $response = @{ Shown = $false }
+    [void]$window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+        $dialog = $window.OwnedWindows | Where-Object IsVisible | Select-Object -Last 1
+        if ($dialog) {
+            $response.Shown = $dialog.Title -eq $title
+            $dialog.DialogResult = $response.Shown
+        }
+    })
+    Invoke-WindowButton $name
+    Assert $response.Shown "Expected confirmation for $name."
+    Wait-ForOperation
 }
 
 try {
@@ -112,6 +146,8 @@ try {
     $legacy = @{Selected='Legacy'; Presets=@(@{Name='Legacy'; Paths=$libraries})}
     [IO.File]::WriteAllText($presetFile, ($legacy | ConvertTo-Json -Depth 5))
     $app = New-Object Windows.Application
+    [Threading.SynchronizationContext]::SetSynchronizationContext(
+        [Windows.Threading.DispatcherSynchronizationContext]::new($app.Dispatcher))
     $controllerType = $assembly.GetType('AnimeOrganizer.MainWindow')
     $instance = [Reflection.BindingFlags]'NonPublic, Instance'
     $constructor = $controllerType.GetConstructor($instance, $null, [type[]]@([string]), $null)
@@ -129,13 +165,14 @@ try {
     $sidebar = $window.FindName('LocationsCard')
     $splitter = $window.FindName('LocationSplitter')
     $grid = $window.FindName('ResultGrid')
+    if (!$sidebar.IsVisible) { Invoke-WindowButton 'ExpandSidebar' }
     $parallel = $window.FindName('ParallelPicker')
     $label = $window.FindName('ParallelLabel')
     Assert ($label.IsVisible -and $label.Content -ceq 'Parallel Scan' -and $label.Target -eq $parallel) 'Expected visible Parallel Scan label.'
     Assert ([Windows.Automation.AutomationProperties]::GetName($parallel) -ceq 'Parallel Scan') 'Expected accessible Parallel Scan name.'
     $stagePoint = $stageBox.TranslatePoint($origin,$window)
     $workers = $parallel.TranslatePoint($origin,$window)
-    Assert ($workers.X + $parallel.ActualWidth -lt $stagePoint.X -and [Math]::Abs($stagePoint.Y - $workers.Y) -lt 6) 'Staging should follow Parallel Scan.'
+    Assert ($workers.Y -gt $stagePoint.Y -and $stagePoint.X -lt $sidebar.ActualWidth) 'Staging belongs with the library paths above the limits and Parallel Scan.'
     foreach ($tier in 'Gigas','High','Low','Staging') {
         $field = $window.FindName($tier + 'Path')
         $picker = $window.FindName('Browse' + $tier)
@@ -148,7 +185,7 @@ try {
     $previewWidth = $grid.ActualWidth
     Assert ($splitter -is [Windows.Controls.GridSplitter] -and $previewWidth -gt $sidebar.ActualWidth * 2) 'Expected a wide preview and adjustable sidebar.'
     Invoke-WindowButton 'CollapseSidebar'
-    Assert (!$sidebar.IsVisible -and !$splitter.IsVisible -and $grid.ActualWidth -gt $previewWidth -and $stageBox.IsVisible) 'Collapse should widen the preview and keep Staging visible.'
+    Assert (!$sidebar.IsVisible -and !$splitter.IsVisible -and $grid.ActualWidth -gt $previewWidth -and !$stageBox.IsVisible) 'Collapse should hide all four paths and widen the preview.'
     Invoke-WindowButton 'ExpandSidebar'
     Assert ($sidebar.IsVisible -and $splitter.IsVisible -and [Math]::Abs($grid.ActualWidth - $previewWidth) -lt 2) 'Expand should restore the split.'
     $window.Width = $window.MinWidth
@@ -173,7 +210,7 @@ try {
     Assert (($saved.Presets | Where-Object Name -eq 'With staging').Paths[3] -eq $staging) 'Preset should save Staging.'
     $presets.SelectedItem = $presets.Items | Where-Object Name -eq 'Legacy'
     Assert ($stageBox.Text -eq '') 'Switching to a legacy preset should clear Staging.'
-    $presets.SelectedItem = $presets.Items | Where-Object Name -eq 'With staging'
+    $window.FindName('QuickPreset').SelectedItem = $presets.Items | Where-Object Name -eq 'With staging'
     Assert ($stageBox.Text -eq $staging) 'Switching back should restore Staging.'
     Write-Output 'Passed window layout, loading a legacy preset, saving Staging and switching presets.'
 
@@ -182,10 +219,40 @@ try {
     try {
         Assert (!$stageBox.IsEnabled -and !$window.FindName('BrowseStaging').IsEnabled) 'Staging must be locked during scans and moves.'
         $controllerType.GetField('rows',$instance).SetValue($controller,$rows)
+        $controllerType.GetField('scannedRoots',$instance).SetValue($controller,$roots)
     } finally {
         $controllerType.GetMethod('FinishOperation',$instance).Invoke($controller,$null)
     }
     Assert ($stageBox.IsEnabled -and $window.FindName('BrowseStaging').IsEnabled) 'Staging should unlock after scanning.'
+    $window.Width = 1296
+    Invoke-WindowButton 'CollapseSidebar'
+    $grid.SelectedItem = $duplicate
+    Invoke-WindowButton 'NextReview'
+    Assert ($grid.SelectedItem -eq $tie -and $window.FindName('EpisodeChart').Children.Count -gt 0) 'Navigate to a review with an episode chart.'
+    Invoke-WindowButton 'AssignHigh'
+    Assert ($tie.Decision -eq 'Manual move' -and $tie.SelectedForMove) 'The dock should queue an override only.'
+    Invoke-WindowButton 'RestoreReview'
+    Assert ($tie.Status -eq 'Review' -and !$tie.SelectedForMove) 'Restore the original review.'
+    Invoke-WindowButton 'PreviousReview'
+    Assert ($grid.SelectedItem -eq $duplicate) 'Back to the original conflict.'
+    Invoke-WindowButton 'PreviewMerge'
+    Wait-ForDock
+    Assert ($window.FindName('CompareHost').IsVisible -and $window.FindName('ComparisonGrid').Items.Count -gt 0) 'Show read-only merge coverage in place.'
+    $grid.SelectedItem = $tie
+    Invoke-WindowButton 'HistoryButton'
+    Wait-ForDock
+    Assert ($window.FindName('HistoryHost').IsVisible -and !$window.FindName('UndoSelectedButton').IsEnabled) 'Empty history disables undo.'
+    Assert (!$window.FindName('ComparisonGrid').Items.Count) 'A canceled comparison must not repopulate the hidden panel.'
+    Invoke-WindowButton 'CloseReview'
+    Assert (!$window.FindName('ReviewPane').IsVisible) 'Hide review tools.'
+    Invoke-WindowButton 'OpenReview'
+    Invoke-WindowButton 'DecisionButton'
+    Assert ($grid.SelectedItem -eq $tie -and $window.FindName('DecisionHost').IsVisible) 'Reopen review tools without losing selection.'
+    Write-Output 'Passed docked decision, override, review navigation, comparison, cancellation and history.'
+    $noteColumn = $grid.Columns | Where-Object Header -eq 'Note'
+    Assert ($noteColumn.Visibility -eq 'Collapsed') 'Notes should start in Decision.'
+    $noteColumn.Visibility = 'Visible'
+    $window.UpdateLayout()
     Assert ('Note' -in $grid.Columns.Header -and $tie.Note -and $duplicate.Note) 'Expected a Note column with review reasons.'
     $keep = $rows | Where-Object Status -eq 'Keep'
     $move = $rows | Where-Object Show -eq 'Library show'
@@ -207,6 +274,7 @@ try {
     Assert ($grid.Items.Count -eq 2) 'Search should find both Large folders by partial name, ignoring case.'
     $filter.SelectedIndex = 2
     Assert ($grid.Items.Count -eq 1 -and $grid.Items[0] -eq $duplicate) 'Search should combine with the review filter.'
+    Assert ($window.FindName('ShowHidden').IsVisible) 'Checked moves outside this view need a visible warning.'
     $search.Text = 'edium'
     Assert ($grid.Items.Count -eq 0 -and $window.FindName('EmptyOverlay').IsVisible) 'Expected no matches.'
     $filter.SelectedIndex = 0
@@ -220,6 +288,30 @@ try {
     $stageBox.Clear()
     Assert ($grid.Items.Count -eq 0 -and !$search.Text) 'Editing Staging should clear the scan and search.'
     Write-Output 'Passed busy-state protection, decision notes, combined search and filters, check selection and preview reset.'
+
+    # Run the real window commands against the disposable library. A search
+    # leaves one move out of sight while the confirmation covers both.
+    $stageBox.Text = $staging
+    foreach ($field in 'GigasOver','HighMax') { $window.FindName($field).Text = '0.00000004' }
+    foreach ($field in 'HighMin','LowUnder') { $window.FindName($field).Text = '0.00000002' }
+    Invoke-WindowButton 'ScanButton'
+    Wait-ForOperation
+    $search.Text = 'Medium'
+    Assert ($grid.Items.Count -eq 1 -and $window.FindName('ShowHidden').Content -eq '1 hidden') 'Count hidden checks after scan.'
+    Confirm-FixtureOperation 'ApplyButton' 'Apply planned moves'
+    Assert (Test-Path -LiteralPath (Join-Path $roots[1] 'Medium\Trailer.mkv')) 'Move checked folder from search.'
+    Assert (Test-Path -LiteralPath (Join-Path $roots[2] 'Library show\Episode.mkv')) 'Move hidden checked folder.'
+    Invoke-WindowButton 'HistoryButton'
+    Wait-ForDock
+    $page = $window.FindName('HistoryGrid')
+    Assert ($page.Items.Count -eq 2 -and $window.FindName('UndoSelectedButton').IsEnabled) 'Show both moves in history.'
+    Confirm-FixtureOperation 'UndoSelectedButton' 'Undo moves'
+    Assert (!$grid.Items.Count -and $window.FindName('UndoBatchButton').IsEnabled) 'Refresh after undo and keep the remaining batch available.'
+    Confirm-FixtureOperation 'UndoBatchButton' 'Undo moves'
+    Assert (Test-Path -LiteralPath (Join-Path $staging 'Medium\Trailer.mkv')) 'Undo restores the entire staged folder.'
+    Assert (Test-Path -LiteralPath (Join-Path $roots[1] 'Library show\Episode.mkv')) 'Undo restores the other library folder.'
+    Assert (!$window.FindName('UndoBatchButton').IsEnabled) 'Cannot undo a completed batch twice.'
+    Write-Output 'Passed native scan, hidden checked moves, history and both undo commands.'
 } finally {
     if ($window) { $window.Close() }
     $resolved = [IO.Path]::GetFullPath($fixture)

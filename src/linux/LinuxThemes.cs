@@ -17,7 +17,7 @@ namespace AnimeOrganizer
             var alert = new MessageDialog(parent, DialogFlags.Modal, MessageType.Warning,
                 ButtonsType.Close, false, "{0}", message);
             alert.Run();
-            alert.Destroy();
+            Widgets.CloseDialog(alert);
         }
 
         private static string[] PickFiles(Window parent)
@@ -29,26 +29,40 @@ namespace AnimeOrganizer
             filter.AddPattern("*.[jJ][sS][oO][nN]");
             picker.AddFilter(filter);
             var files = picker.Run() == (int)ResponseType.Accept ? picker.Filenames : Array.Empty<string>();
-            picker.Destroy();
+            Widgets.CloseDialog(picker);
             return files;
         }
 
-        private static Widget Preview(ColorTheme theme)
+        private Widget Preview(ColorTheme theme, bool artwork)
         {
             var box = new Box(Orientation.Vertical, 4) { Margin = 8 };
             var title = new Label(theme.Name + " · " + theme.Mode) {
-                Xalign = 0, Ellipsize = Pango.EllipsizeMode.End, MaxWidthChars = 50
+                Xalign = 0, Ellipsize = Pango.EllipsizeMode.End, MaxWidthChars = artwork ? 26 : 50
             };
+            box.TooltipText = string.IsNullOrEmpty(theme.Description) ? theme.Name : theme.Description;
+            if (artwork && theme != ColorTheme.SystemDefault && !contrast)
+            {
+                // Only the validated six-digit swatches are interpolated into markup.
+                void Sample(string background, string foreground, string text)
+                {
+                    var row = new Label { Xalign = 0 };
+                    row.Markup = $"<span background='{theme[background]}' foreground='{theme[foreground]}' " +
+                        $"font_family='monospace' size='small'> {text} </span>";
+                    box.PackStart(row, false, false, 0);
+                }
+                Sample("HeaderSurface", "HeaderText", "JAM ShowTier               ");
+                Sample("OptionSelection", "OptionText", "Alder Creek    High  → Move");
+                Sample("Surface", "Text", "Atlas Station  Gigas = Keep");
+            }
             box.PackStart(title, false, false, 0);
-            if (theme.Swatches != null)
+            if (theme.Swatches != null && !contrast)
             {
                 // Only validated #RRGGBB strings can reach Pango markup.
                 var sample = new Label { Xalign = 0 };
-                sample.Markup = string.Concat(theme.Swatches.Select(x => $"<span background='{x}'>       </span>")) +
-                    $"  <span background='{theme["Selection"]}' foreground='{theme["SelectionText"]}'> Apply </span>";
+                sample.Markup = string.Concat(theme.Swatches.Select(x => $"<span background='{x}'>     </span>"));
                 box.PackStart(sample, false, false, 0);
             }
-            if (!string.IsNullOrWhiteSpace(theme.Description))
+            if ((!artwork || theme == ColorTheme.SystemDefault) && !string.IsNullOrWhiteSpace(theme.Description))
                 box.PackStart(new Label(theme.Description) {
                     Xalign = 0, Ellipsize = Pango.EllipsizeMode.End, MaxWidthChars = 50, TooltipText = theme.Description
                 }, false, false, 0);
@@ -82,6 +96,7 @@ namespace AnimeOrganizer
 
 #if DESKTOP_TESTS
         private Action<Dialog, ListBox, Button> inspectGallery;
+        private Action<Dialog, Button, List<ToggleButton>> inspectPalette;
 
         internal void Test()
         {
@@ -117,12 +132,20 @@ namespace AnimeOrganizer
             bool galleryReady = false;
             inspectGallery = (dialog, list, remove) =>
             {
-                galleryReady = list.SelectedRow?.Index == 1 && remove.Sensitive && list.GetRowAtIndex(1).CanFocus;
+                galleryReady &= list.SelectedRow?.Index == 1 && remove.Sensitive && list.GetRowAtIndex(1).CanFocus;
                 remove.Click();
                 galleryReady &= list.SelectedRow?.Index == 0 && !remove.Sensitive;
                 dialog.Respond(ResponseType.Cancel);
             };
+            inspectPalette = (dialog, manager, cards) =>
+            {
+                galleryReady = cards.Count == 2 && cards[1].Active && !cards[0].Active;
+                manager.Click();
+                galleryReady &= cards.Count == 2 && cards[1].Active;
+                dialog.Respond(ResponseType.Close);
+            };
             ShowGallery();
+            inspectPalette = null;
             inspectGallery = null;
             if (!galleryReady || ColorTheme.Read(collection).Length != 1)
                 throw new InvalidOperationException("Gallery selection or cancellation failed.");
@@ -145,9 +168,97 @@ namespace AnimeOrganizer
         private void ShowGallery()
         {
             if (error != null) { Warn(owner, error); return; }
-            var dialog = new Dialog("Color themes", owner, DialogFlags.Modal,
-                "_Cancel", ResponseType.Cancel, "_Apply", ResponseType.Apply);
-            dialog.SetDefaultSize(540, 450);
+            var dialog = new Dialog("Color themes", owner, DialogFlags.Modal, "_Done", ResponseType.Close);
+            dialog.SetDefaultSize(656, themes.Count == 1 ? 255 : 470);
+            var body = dialog.ContentArea;
+            body.Margin = 12;
+            body.Spacing = 10;
+            var table = new Grid { ColumnSpacing = 10, RowSpacing = 10, ColumnHomogeneous = true };
+            var viewport = new ScrolledWindow();
+            viewport.Add(table);
+            body.PackStart(viewport, true, true, 0);
+            var notice = new Label { Xalign = 0, Wrap = true };
+            body.PackStart(notice, false, false, 0);
+            var manage = new Button("_Add/remove themes") { UseUnderline = true, Halign = Align.Start };
+            body.PackStart(manage, false, false, 0);
+            var buttons = new List<ToggleButton>();
+            bool updating = false;
+            void UpdateSelection()
+            {
+                updating = true;
+                for (int i = 0; i < buttons.Count; i++) buttons[i].Active = themes[i] == Selected;
+                notice.Text = contrast ? "Desktop high contrast takes priority." : Selected == null ?
+                    "Manual light or dark mode is active." : Selected.Name + " selected.";
+                updating = false;
+            }
+            void Refresh()
+            {
+                updating = true;
+                foreach (var widget in table.Children) widget.Destroy();
+                buttons.Clear();
+                table.Attach(new Label($"Imported themes   {themes.Count - 1}") { Xalign = 0 }, 0, 1, 1, 1);
+                table.Attach(new Label("Select a theme to apply it") { Xalign = 1 }, 1, 1, 1, 1);
+                for (int i = 0; i < themes.Count; i++)
+                {
+                    var theme = themes[i];
+                    var card = new ToggleButton { Hexpand = true };
+                    card.Accessible.Name = theme.Name + " · " + theme.Mode;
+                    card.Add(Preview(theme, true));
+                    card.Clicked += delegate {
+                        if (updating) return;
+                        try { Select(Key(theme)); }
+                        catch (Exception ex) { Warn(dialog, ex.Message); }
+                        UpdateSelection();
+                    };
+                    buttons.Add(card);
+                    if (i == 0) table.Attach(card, 0, 0, 2, 1);
+                    else table.Attach(card, (i - 1) % 2, 2 + (i - 1) / 2, 1, 1);
+                }
+                table.ShowAll();
+                UpdateSelection();
+            }
+            manage.Clicked += delegate {
+                if (ManageThemes(dialog))
+                {
+                    Refresh();
+                    if (themes.Count > 1 && dialog.AllocatedHeight < 450) dialog.Resize(dialog.AllocatedWidth, 470);
+                }
+                manage.GrabFocus();
+            };
+            [GLib.ConnectBefore]
+            void Navigate(object sender, KeyPressEventArgs e)
+            {
+                int index = buttons.FindIndex(button => button.HasFocus);
+                if (index < 0) return;
+                int next = e.Event.Key switch {
+                    Gdk.Key.Home => 0, Gdk.Key.End => buttons.Count - 1,
+                    Gdk.Key.Left => index - 1, Gdk.Key.Right => index + 1,
+                    Gdk.Key.Up => Math.Max(0, index - 2),
+                    Gdk.Key.Down => index == 0 ? 1 : index + 2,
+                    _ => -1
+                };
+                if (next < 0 || next >= buttons.Count) return;
+                buttons[next].GrabFocus();
+                buttons[next].Click();
+                e.RetVal = true;
+            }
+            dialog.KeyPressEvent += Navigate;
+            Refresh();
+            dialog.ShowAll();
+            buttons[Math.Max(0, themes.IndexOf(Selected))].GrabFocus();
+#if DESKTOP_TESTS
+            if (inspectPalette != null)
+                GLib.Timeout.Add(100, delegate { inspectPalette(dialog, manage, buttons); return false; });
+#endif
+            dialog.Run();
+            Widgets.CloseDialog(dialog);
+        }
+
+        private bool ManageThemes(Window parent)
+        {
+            var dialog = new Dialog("Add/remove themes", parent, DialogFlags.Modal,
+                "_Cancel", ResponseType.Cancel, "_Save changes", ResponseType.Apply);
+            dialog.SetDefaultSize(520, 410);
             var draft = new List<ColorTheme>(themes);
             var list = new ListBox { SelectionMode = SelectionMode.Single };
             var scroll = new ScrolledWindow();
@@ -157,10 +268,9 @@ namespace AnimeOrganizer
             body.Spacing = 8;
             body.PackStart(scroll, true, true, 0);
             var actions = new Box(Orientation.Horizontal, 6);
-            var add = new Button("_Import…") { UseUnderline = true };
-            var remove = new Button("_Remove") { UseUnderline = true };
-            var notice = new Label(Selected == null ? "Manual light or dark mode is active." :
-                "Choose a theme and select Apply to save changes.") { Xalign = 0, Wrap = true };
+            var add = new Button("_Add from JSON…") { UseUnderline = true };
+            var remove = new Button("_Remove selected") { UseUnderline = true };
+            var notice = new Label("Add a theme or collection. Removing a theme leaves its original file unchanged.") { Xalign = 0, Wrap = true };
             actions.PackStart(add, false, false, 0);
             actions.PackStart(remove, false, false, 0);
             body.PackStart(actions, false, false, 0);
@@ -169,7 +279,7 @@ namespace AnimeOrganizer
             void Refresh(int index)
             {
                 foreach (var row in list.Children) row.Destroy();
-                foreach (var theme in draft) list.Add(Preview(theme));
+                foreach (var theme in draft) list.Add(Preview(theme, false));
                 list.ShowAll();
                 if (index >= 0) list.SelectRow(list.GetRowAtIndex(index));
                 remove.Sensitive = index > 0;
@@ -183,7 +293,8 @@ namespace AnimeOrganizer
                 if (index <= 0) return;
                 draft.RemoveAt(index);
                 Refresh(Selected == null ? -1 : Math.Max(0, draft.IndexOf(Selected)));
-                notice.Text = "Removed from this list. Apply to save, or Cancel to discard.";
+                notice.Text = Selected != null && !draft.Contains(Selected) ? "Saving will switch to System Default." :
+                    "Removed from this list. Save changes to update the gallery.";
             };
             bool reading = false;
             add.Clicked += async delegate
@@ -220,19 +331,23 @@ namespace AnimeOrganizer
             dialog.ShowAll();
 #if DESKTOP_TESTS
             if (inspectGallery != null)
-                GLib.Idle.Add(delegate { inspectGallery(dialog, list, remove); return false; });
+                GLib.Timeout.Add(100, delegate { inspectGallery(dialog, list, remove); return false; });
 #endif
+            bool saved = false;
             while (dialog.Run() == (int)ResponseType.Apply)
             {
                 try
                 {
-                    Save(draft, list.SelectedRow == null ? null : draft[list.SelectedRow.Index]);
+                    var current = Selected;
+                    Save(draft, current != null && !draft.Contains(current) ? ColorTheme.SystemDefault : null);
+                    saved = true;
                     break;
                 }
                 catch (Exception ex) { Warn(dialog, "Could not save all changes. " + ex.Message); }
             }
             reading = false;
-            dialog.Destroy();
+            Widgets.CloseDialog(dialog);
+            return saved;
         }
     }
 }

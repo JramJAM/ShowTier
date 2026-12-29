@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -37,7 +38,15 @@ namespace AnimeOrganizer
             dialog.ContentArea.PackStart(Scroll(list), true, true, 0);
             dialog.ShowAll();
             dialog.Run();
-            dialog.Destroy();
+            Widgets.CloseDialog(dialog);
+        }
+
+        private List<ComparisonChoice> ComparisonChoices(Row left)
+        {
+            return left.HasDuplicateMergeConflict ? MergePreview.Peers(left, rows).Select(peer => new ComparisonChoice {
+                Show = peer, IsSuggested = true, Label = peer.Show + " · " + peer.Library +
+                    (peer.FolderPath == left.ScanTargetPath ? " · existing destination" : " · same proposed destination")
+            }).ToList() : DuplicateComparison.Choices(left, rows);
         }
 
         private void Compare()
@@ -45,17 +54,15 @@ namespace AnimeOrganizer
             var left = Selected;
             if (left == null || operation != null) return;
             bool merge = left.HasDuplicateMergeConflict;
-            var choices = merge ? MergePreview.Peers(left, rows).Select(peer => new ComparisonChoice {
-                Show = peer, IsSuggested = true, Label = peer.Show + " · " + peer.Library +
-                    (peer.FolderPath == left.ScanTargetPath ? " · existing destination" : " · same proposed destination")
-            }).ToList() : DuplicateComparison.Choices(left, rows);
+            var choices = ComparisonChoices(left);
             if (choices.Count == 0) { status.Text = "No second folder available. Scan again to refresh."; return; }
 
             var dialog = Sheet(Window, merge ? "Preview duplicate merge" : "Compare show folders", 1000, 650);
             if (merge)
                 dialog.ContentArea.PackStart(Text("Proposed destination · " + left.ScanTargetPath, true), false, false, 0);
             var picker = Options("Compare with", choices.Select(c => c.Label).ToArray());
-            picker.Active = choices[0].IsSuggested ? 0 : -1;
+            int index = choices.FindIndex(c => c.Show == partner);
+            picker.Active = index >= 0 ? index : choices[0].IsSuggested ? 0 : -1;
             dialog.ContentArea.PackStart(Text("Compare with"), false, false, 0);
             dialog.ContentArea.PackStart(picker, false, false, 0);
             var sides = Line(12);
@@ -137,7 +144,7 @@ namespace AnimeOrganizer
                 comparing.Cancel();
                 note.Text = "Canceling safely…";
             }
-            dialog.Destroy();
+            Widgets.CloseDialog(dialog);
         }
     }
 }
