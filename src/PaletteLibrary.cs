@@ -63,15 +63,23 @@ namespace AnimeOrganizer
     internal sealed class PaletteLibrary
     {
         private static readonly StringComparer Ids = StringComparer.OrdinalIgnoreCase;
-        private readonly string file, preference;
-        private byte[] original;
-        private Dictionary<string, object> metadata = new Dictionary<string, object>();
-        private Dictionary<string, ColorTheme> byId = new Dictionary<string, ColorTheme>(Ids);
-        private string unavailable, preferenceWarning, defaultsWarning;
+        private readonly string preference;
+        private readonly Collection defaults, personal;
+        private Dictionary<string, ColorTheme> byId;
+        private HashSet<ColorTheme> personalThemes;
+        private string preferenceWarning;
         internal ColorTheme[] Themes { get; private set; }
         internal ColorTheme Selected { get; private set; }
         internal bool? DarkMode { get; private set; }
-        internal string Warning { get { return unavailable ?? preferenceWarning ?? defaultsWarning; } }
+        internal string Warning
+        {
+            get
+            {
+                var messages = new[] { personal.Error, defaults.Error, preferenceWarning }.Where(m => m != null);
+                string warning = string.Join(" ", messages);
+                return warning.Length == 0 ? null : warning;
+            }
+        }
         internal event Action Changed;
 
         internal string SelectionLabel
@@ -96,40 +104,85 @@ namespace AnimeOrganizer
             }
         }
 
-        internal PaletteLibrary(string appearancePath)
+        // A missing file is an empty source. A failed read must never authorize
+        // replacing that file with a new collection.
+        private sealed class Collection
         {
-            // The versioned paths are the migration boundary. Never read, rename or
-            // overwrite the previous imported library, even for matching default IDs.
-            string folder = Path.GetDirectoryName(appearancePath);
-            file = Path.Combine(folder, "color-themes-v1.local.json");
-            preference = Path.Combine(folder, "appearance-v1.local.json");
-            Themes = new ColorTheme[0];
-            try
+            internal readonly string FilePath;
+            internal Dictionary<string, object> Metadata;
+            internal ColorTheme[] Items;
+            internal string Error;
+            private byte[] original;
+
+            internal Collection(string path)
             {
-                RejectLink(folder);
-                RejectLink(file);
-                if (File.Exists(file))
-                {
-                    original = ReadBytes(file);
-                    Install(ColorTheme.ReadDocument(ThemeJson.Utf8.GetString(original), false, out metadata));
-                }
-            }
-            catch (Exception ex)
-            {
-                if (!FileError(ex)) throw;
-                unavailable = "Cannot read saved color themes. Check color-themes-v1.local.json in the settings folder and restart.";
+                FilePath = Path.GetFullPath(path);
+                Load();
             }
 
-            if (unavailable == null)
+            private byte[] ReadCurrent()
             {
-                try { LoadDefaults(); }
+                RejectLink(Path.GetDirectoryName(FilePath));
+                try { return ReadBytes(FilePath); }
+                catch (FileNotFoundException) { return null; }
+                catch (DirectoryNotFoundException) { return null; }
+            }
+
+            internal void Load()
+            {
+                Error = null;
+                Items = new ColorTheme[0];
+                Metadata = new Dictionary<string, object>();
+                original = null;
+                try
+                {
+                    original = ReadCurrent();
+                    if (original == null) return;
+                    Dictionary<string, object> metadata;
+                    Items = ColorTheme.ReadDocument(ThemeJson.Utf8.GetString(original), false, out metadata);
+                    Metadata = metadata;
+                }
                 catch (Exception ex)
                 {
                     if (!FileError(ex)) throw;
-                    defaultsWarning = "Cannot load JAM Themes.json. Check the app's assets folder.";
+                    Error = "Cannot read " + Path.GetFileName(FilePath) + ". Repair it and reopen Color themes.";
                 }
             }
 
+            internal void CheckCurrent()
+            {
+                byte[] current;
+                try { current = ReadCurrent(); }
+                catch (Exception ex)
+                {
+                    // A still-unreadable sibling does not own any visible themes.
+                    if (Error != null && FileError(ex)) return;
+                    throw;
+                }
+                if (original == null ? current != null : current == null || !original.SequenceEqual(current))
+                    throw new IOException(Path.GetFileName(FilePath) + " changed. Reopen Color themes before editing.");
+            }
+
+            internal void Save(ColorTheme[] items)
+            {
+                if (Error != null) throw new IOException(Error);
+                var bytes = Document(items, Metadata);
+                if (original == null) Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                Write(FilePath, bytes, original);
+                original = bytes;
+                Items = items;
+            }
+        }
+
+        internal PaletteLibrary(string appearancePath) : this(appearancePath, DefaultPath) { }
+
+        internal PaletteLibrary(string appearancePath, string defaultPath)
+        {
+            string folder = Path.GetDirectoryName(appearancePath);
+            defaults = new Collection(defaultPath);
+            personal = new Collection(Path.Combine(folder, "User Themes.json"));
+            preference = Path.Combine(folder, "appearance-v1.local.json");
+            Merge();
             try
             {
                 RejectLink(preference);
@@ -152,37 +205,33 @@ namespace AnimeOrganizer
             }
         }
 
-        private void LoadDefaults()
+        internal void Reload()
         {
-            Dictionary<string, object> bundled;
-            var defaults = ColorTheme.ReadDocument(ThemeJson.Utf8.GetString(ReadBytes(DefaultPath)), false, out bundled);
-            if (original == null) metadata = bundled;
-            var seen = new HashSet<string>(Ids);
-            object offered;
-            if (metadata.TryGetValue("jamDefaultThemes", out offered) && offered is object[])
-                seen.UnionWith(((object[])offered).OfType<string>());
-            var next = new List<ColorTheme>(Themes);
-            foreach (var theme in defaults)
-                if (seen.Add(theme.Id) && !byId.ContainsKey(theme.Id)) next.Add(theme);
-            metadata["jamDefaultThemes"] = seen.OrderBy(id => id, Ids).ToArray();
-            Install(next.ToArray());
-            // Materialize an independent, writable copy once. A later empty library
-            // is deliberate. Only newly shipped IDs are offered in future upgrades.
-            if (original == null)
-            {
-                try { Save(Themes); }
-                catch (Exception ex)
-                {
-                    if (!FileError(ex)) throw;
-                    defaultsWarning = "Could not save the default themes. Check the settings folder and restart.";
-                }
-            }
+            defaults.Load();
+            personal.Load();
+            Merge();
+            Notify();
         }
 
-        private void Install(ColorTheme[] items)
+        private void Merge()
         {
-            Themes = items;
-            byId = items.ToDictionary(t => t.Id, Ids);
+            byId = defaults.Items.ToDictionary(t => t.Id, Ids);
+            personalThemes = new HashSet<ColorTheme>(personal.Items);
+            foreach (var theme in personal.Items) byId[theme.Id] = theme;
+            Themes = byId.Values.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            if (Selected == null) return;
+            Selected = Find(Selected.Id);
+            if (Selected == null) preferenceWarning = "The selected color theme is unavailable. Using System Default.";
+        }
+
+        private Collection Owner(ColorTheme item)
+        {
+            return personalThemes.Contains(item) ? personal : defaults;
+        }
+
+        internal string OwnerName(ColorTheme item)
+        {
+            return Path.GetFileName(Owner(item).FilePath);
         }
 
         private ColorTheme Find(string id)
@@ -262,17 +311,20 @@ namespace AnimeOrganizer
 
         internal async Task<string> ImportAsync(string path)
         {
-            if (unavailable != null) return unavailable;
+            if (personal.Error != null) return personal.Error;
             int added, skipped;
             try
             {
                 var incoming = await Task.Run(() => ColorTheme.Parse(ThemeJson.Utf8.GetString(ReadBytes(path))));
                 if (incoming.Length == 0) return "This collection has no themes.";
-                var additions = incoming.Where(t => !byId.ContainsKey(t.Id)).ToArray();
+                var additions = incoming.Where(t => {
+                    var existing = Find(t.Id);
+                    return existing == null || (Owner(existing) == defaults && !SameValue(t.Definition, existing.Definition));
+                }).ToArray();
                 added = additions.Length;
                 skipped = incoming.Length - added;
                 if (added == 0) return "Skipped " + skipped + ". All theme IDs are already in your library.";
-                Save(Themes.Concat(additions).ToArray());
+                Edit(personal, personal.Items.Concat(additions).ToArray());
             }
             catch (Exception ex)
             {
@@ -286,11 +338,11 @@ namespace AnimeOrganizer
 
         internal string Remove(string id)
         {
-            if (unavailable != null) return unavailable;
             var item = Find(id);
             if (item == null) return "Choose a theme in your library.";
             bool active = item == Selected;
-            try { Save(Themes.Where(t => t != item).ToArray()); }
+            var owner = Owner(item);
+            try { Edit(owner, owner.Items.Where(t => t != item).ToArray()); }
             catch (Exception ex)
             {
                 if (!FileError(ex)) throw;
@@ -338,7 +390,23 @@ namespace AnimeOrganizer
             return bytes;
         }
 
-        private byte[] Document(IEnumerable<ColorTheme> items)
+        // JSON object order is irrelevant when skipping unchanged default imports.
+        private static bool SameValue(object left, object right)
+        {
+            if (Equals(left, right)) return true;
+            var obj = left as Dictionary<string, object>;
+            var other = right as Dictionary<string, object>;
+            if (obj != null && other != null)
+                return obj.Count == other.Count && obj.All(p => other.ContainsKey(p.Key) && SameValue(p.Value, other[p.Key]));
+            var array = left as object[];
+            var values = right as object[];
+            if (array != null && values != null)
+                return array.Length == values.Length && array.Zip(values, SameValue).All(equal => equal);
+            return left is ThemeJson.Number && right is ThemeJson.Number &&
+                ((ThemeJson.Number)left).Raw == ((ThemeJson.Number)right).Raw;
+        }
+
+        private static byte[] Document(IEnumerable<ColorTheme> items, Dictionary<string, object> metadata)
         {
             var root = new Dictionary<string, object> { { "Source", "https://github.com/JramJAM" } };
             foreach (var pair in metadata) root.Add(pair.Key, pair.Value);
@@ -346,13 +414,26 @@ namespace AnimeOrganizer
             return ThemeJson.Serialize(root);
         }
 
-        private void Save(ColorTheme[] next)
+        private void Edit(Collection owner, ColorTheme[] items)
         {
-            byte[] bytes = Document(next);
-            Directory.CreateDirectory(Path.GetDirectoryName(file));
-            Write(file, bytes, original);
-            original = bytes;
-            Install(next);
+            // Serialize compare-and-replace across ShowTier windows and processes.
+            using (var gate = new System.Threading.Mutex(false, "JAM.ShowTier.ThemeFiles"))
+            {
+                try
+                {
+                    if (!gate.WaitOne(2000)) throw new IOException("Another window is updating themes. Try again.");
+                }
+                catch (System.Threading.AbandonedMutexException) { /* Lock acquired. Recheck the files below. */ }
+                try
+                {
+                    // A new personal override could have taken ownership of a default.
+                    if (owner == defaults) personal.CheckCurrent();
+                    owner.CheckCurrent();
+                    owner.Save(items);
+                    Merge();
+                }
+                finally { gate.ReleaseMutex(); }
+            }
         }
 
         private static string Stage(string target, byte[] bytes)
@@ -392,10 +473,21 @@ namespace AnimeOrganizer
                     RejectLink(target);
                     if ((File.GetAttributes(target) & FileAttributes.ReadOnly) != 0)
                         throw new IOException("This file is read-only.");
-                    using (var current = File.Open(target, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                    // Renaming over a file on Unix only requires directory rights.
+                    // Also require permission to edit the file itself on either platform.
+                    using (var current = File.Open(target, FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete))
                     {
                         if (!expected.SequenceEqual(ReadBytes(current)))
-                            throw new IOException("The library has changed on disk. Restart ShowTier before editing it.");
+                            throw new IOException("The library has changed on disk. Reopen Color themes before editing it.");
+#if LINUX
+                        var mode = File.GetUnixFileMode(target);
+                        if ((mode & (UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) == 0)
+                            throw new IOException("This file is read-only.");
+                        const UnixFileMode permissions = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                            UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+                            UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+                        File.SetUnixFileMode(temp, mode & permissions);
+#endif
                         File.Replace(temp, target, null);
                     }
                 }
@@ -432,10 +524,27 @@ namespace AnimeOrganizer
             return item.Dark ? new[] { other, item } : new[] { item, other };
         }
 
+        private void CheckDestination(string path)
+        {
+            string full = Path.GetFullPath(path);
+            if (Ids.Equals(full, defaults.FilePath) || Ids.Equals(full, personal.FilePath))
+                throw new IOException("Choose a file outside the installed and personal collections.");
+        }
+
+        private Dictionary<string, object> CombinedMetadata()
+        {
+            var result = new Dictionary<string, object>(defaults.Metadata);
+            foreach (var pair in personal.Metadata) result[pair.Key] = pair.Value;
+            return result;
+        }
+
         internal void Export(string path, ColorTheme item = null, bool pair = false)
         {
-            if (unavailable != null) throw new IOException(unavailable);
-            Write(path, Document(item == null ? Themes : pair ? Pair(item) : new[] { item }), null);
+            CheckDestination(path);
+            var items = item == null ? Themes : pair ? Pair(item) : new[] { item };
+            var metadata = item == null || (pair && Owner(items[0]) != Owner(items[1]))
+                ? CombinedMetadata() : Owner(item).Metadata;
+            Write(path, Document(items, metadata), null);
         }
 
         internal void ExportSeparate(string folder, ColorTheme item)
@@ -445,6 +554,7 @@ namespace AnimeOrganizer
                 ? " " + t.Mode : "")).Select(name => {
                     if (!ValidName(name)) throw new IOException("Choose a valid file name by exporting the theme individually.");
                     var path = Path.Combine(folder, name + ".json");
+                    CheckDestination(path);
                     if (File.Exists(path) || Directory.Exists(path)) throw new IOException("A file already exists. Choose a different folder.");
                     return path;
                 }).ToArray();
@@ -452,7 +562,7 @@ namespace AnimeOrganizer
             int written = 0;
             try
             {
-                for (int i = 0; i < 2; i++) staged[i] = Stage(paths[i], Document(new[] { variants[i] }));
+                for (int i = 0; i < 2; i++) staged[i] = Stage(paths[i], Document(new[] { variants[i] }, Owner(variants[i]).Metadata));
                 for (; written < 2; written++) File.Move(staged[written], paths[written]);
             }
             catch (Exception ex)

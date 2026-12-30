@@ -41,6 +41,7 @@ namespace AnimeOrganizer
             Func<Window, string> pickFile, Func<Window, string, bool, string> pickExport)
         {
             library = palettes;
+            library.Reload();
             appearance = current;
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ThemeGallery.xaml"))
                 body = (Grid)XamlReader.Load(stream);

@@ -7,7 +7,7 @@
   <DockPanel Margin="20">
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Text="Your themes" FontSize="22" FontWeight="SemiBold"/>
-      <TextBlock Text="Add a JSON theme or collection. ShowTier skips existing IDs and leaves the original file unchanged."
+      <TextBlock Text="Imports go to User Themes.json. Removing a theme edits the file shown below its name."
                             TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,12"/>
       <WrapPanel>
         <Button x:Name="Add" HorizontalAlignment="Left" Style="{DynamicResource Primary}" Content="Add themes…"

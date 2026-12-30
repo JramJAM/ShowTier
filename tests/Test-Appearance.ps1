@@ -2,8 +2,31 @@
 # SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 
 # Run in 64-bit Windows PowerShell (-STA) after building the executable.
-param([string]$VerifySavedMode, [string]$AppearancePath, [string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\ShowTier'))
+param([string]$VerifySavedMode, [string]$AppearancePath, [string]$AppFolder = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\windows\ShowTier'),
+    [switch]$Isolated)
 $ErrorActionPreference = 'Stop'
+# The manager now edits the file beside the executable. Run against a disposable
+# installation in a child process so the executable is unlocked before cleanup.
+$fixturePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'assets\JAM Themes.json'
+if (!$Isolated -and !$VerifySavedMode) {
+    $sandbox = Join-Path ([IO.Path]::GetTempPath()) ("organizer-install-{0}" -f [Guid]::NewGuid())
+    if (Test-Path -LiteralPath $sandbox) { throw 'Test installation already exists.' }
+    try {
+        [void][IO.Directory]::CreateDirectory((Join-Path $sandbox 'app\assets'))
+        foreach ($file in 'JAM ShowTier.exe','app\LICENSE') {
+            [IO.File]::Copy((Join-Path $AppFolder $file), (Join-Path $sandbox $file))
+        }
+        [IO.File]::Copy($fixturePath, (Join-Path $sandbox 'app\assets\JAM Themes.json'))
+        & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -STA -File $PSCommandPath -AppFolder $sandbox -Isolated
+        if ($LASTEXITCODE -ne 0) { throw 'Isolated appearance tests failed.' }
+    } finally {
+        if (Test-Path -LiteralPath $sandbox) { Remove-Item -LiteralPath $sandbox -Recurse -Force }
+        if (Test-Path -LiteralPath $sandbox) { throw 'Test installation remains.' }
+    }
+    return
+}
+if ((Split-Path -Parent $AppFolder) -ne [IO.Path]::GetTempPath().TrimEnd([char]92) -or
+    (Split-Path -Leaf $AppFolder) -notmatch '^organizer-install-[a-f0-9-]{36}$') { throw 'Expected an isolated test installation.' }
 Add-Type -AssemblyName PresentationFramework
 Add-Type @'
 using System;
@@ -17,7 +40,7 @@ $path = Join-Path $AppFolder 'JAM ShowTier.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($path)
 if ($assembly.GetManifestResourceNames() -like '*.json') { throw 'Unexpected bundled theme data.' }
 $catalogPath = Join-Path $AppFolder 'app\assets\JAM Themes.json'
-$catalog = [IO.File]::ReadAllText($catalogPath) | ConvertFrom-Json
+$catalog = [IO.File]::ReadAllText($fixturePath) | ConvertFrom-Json
 if ($catalog.themes.Count -ne 26) { throw 'Expected all thirteen bundled pairs.' }
 $theme = $assembly.GetType('AnimeOrganizer.SystemAppearance')
 $instanceFlags = [Reflection.BindingFlags]'Instance, NonPublic'
@@ -174,23 +197,28 @@ function CheckManager([bool]$remove) {
             $changes = $body.FindName('Status')
             if (!$remove) {
                 Assert ($rows.Count -eq 26) 'manager lists both variants and excludes System Default'
-                foreach ($case in @(@($invalid,26,'Could not add*'),@($single,27,'Added 1*'),
+                foreach ($case in @(@($invalid,26,'Could not add*'),@($catalogPath,26,'Skipped 26*'),@($single,27,'Added 1*'),
                     @($multiple,28,'Added 1*Skipped 1*'),@($multiple,28,'Skipped 2*'))) {
                     $testChooser.Path = $case[0]
                     ClickButton $add
                     $timer = [Diagnostics.Stopwatch]::StartNew()
                     while (!$add.IsEnabled -and $timer.Elapsed.TotalSeconds -lt 10) { Pump }
                     Assert ($add.IsEnabled -and $rows.Count -eq $case[1] -and $changes.Text -like $case[2]) "import result $($changes.Text)"
+                    if ($case[1] -eq 26) { Assert (!(Test-Path -LiteralPath $themePath)) 'no personal file before successful import' }
                 }
+                CheckExport $themePath 2
+                Assert ([IO.File]::ReadAllText($catalogPath) -ceq [IO.File]::ReadAllText($fixturePath)) 'imports leave defaults untouched'
                 $testChooser.Export = Join-Path $work 'export.json'
                 ClickButton $body.FindName('ExportAll')
                 CheckExport $testChooser.Export 28
                 $saved = [IO.File]::ReadAllText($testChooser.Export)
-                Assert (($saved | ConvertFrom-Json).themes[26].extension -ceq 'preserve') 'theme metadata round trip'
+                Assert ((($saved | ConvertFrom-Json).themes | Where-Object id -eq 'sample-palette').extension -ceq 'preserve') 'theme metadata round trip'
                 ClickButton $body.FindName('ExportAll')
                 Assert ($changes.Text -like 'Could not export*' -and [IO.File]::ReadAllText($testChooser.Export) -ceq $saved) 'existing export preserved'
-                $menu = $rows[0].FindName('Export').ContextMenu
-                Assert ($menu.Items.Count -eq 3 -and !$rows[26].FindName('Export').ContextMenu) 'export actions match links'
+                $paired = $rows | Where-Object { $_.DataContext.Id -like "*$($catalog.themes[0].id)*" }
+                $sample = $rows | Where-Object { $_.DataContext.Id -like '*sample-palette*' }
+                $menu = $paired.FindName('Export').ContextMenu
+                Assert ($menu.Items.Count -eq 3 -and !$sample.FindName('Export').ContextMenu) 'export actions match links'
                 foreach ($index in 0,1,2) {
                     $testChooser.Export = Join-Path $work "variant-$index.json"
                     if ($index -eq 2) {
@@ -207,20 +235,24 @@ function CheckManager([bool]$remove) {
                 }
             } else {
                 Assert ($rows.Count -eq 28) 'imports retained'
-                ClickButton $rows[26].FindName('Request')
+                $sample = $rows | Where-Object { $_.DataContext.Id -like '*sample-palette*' }
+                ClickButton $sample.FindName('Request')
                 Assert ($body.FindName('Prompt').Text -like '*System Default*' -and !$add.IsEnabled) 'removing active theme warns'
                 InvokeKey $body.FindName('Cancel') Escape
                 Assert ($rows.Count -eq 28 -and $add.IsEnabled -and $follow.IsEnabled) 'Escape cancels removal'
                 $lock = [IO.File]::OpenRead($themePath)
                 try {
-                    ClickButton $rows[26].FindName('Request')
+                    ClickButton $sample.FindName('Request')
                     ClickButton $body.FindName('Remove')
                     Assert ($rows.Count -eq 28 -and $changes.Text -like 'Could not remove*') 'failed save preserves library'
                 } finally { $lock.Dispose() }
-                foreach ($index in 26,0) {
-                    ClickButton $rows[$index].FindName('Request')
+                foreach ($id in 'sample-palette',$catalog.themes[0].id) {
+                    $row = $rows | Where-Object { $_.DataContext.Id -like "*$id*" }
+                    ClickButton $row.FindName('Request')
                     ClickButton $body.FindName('Remove')
                 }
+                CheckExport $themePath 1
+                CheckExport $catalogPath 25
                 Assert ($rows.Count -eq 26 -and !$follow.IsEnabled) 'active removal restores System Default'
             }
             InvokeKey $add Escape
@@ -304,6 +336,11 @@ function CheckGallery($action) {
                 ClickButton $item.FindName('Option')
                 Assert ($selection.Text -ceq 'Unlinked sample selected.') 'unlinked selection label'
                 ClickButton $gallery.Content.FindName('Done')
+            } elseif ($action -eq 'PersonalOnly') {
+                $item = $cards | Where-Object { $_.DataContext.Name -eq 'Unlinked sample' }
+                Assert ($cards.Count -eq 3 -and $item.FindName('Option').IsChecked -and
+                    !(Test-Path -LiteralPath $catalogPath)) 'reopen keeps personal selection without recreating defaults'
+                ClickButton $gallery.Content.FindName('Done')
             } else {
                 CheckManager $true
                 Assert ($cards.Count -eq 15 -and $cards[0].FindName('Option').IsChecked) 'removed default leaves its partner'
@@ -322,7 +359,8 @@ try {
         [void][IO.Directory]::CreateDirectory($work)
         $AppearancePath = Join-Path $work 'appearance.json'
         $preference = Join-Path $work 'appearance-v1.local.json'
-        $themePath = Join-Path $work 'color-themes-v1.local.json'
+        $themePath = Join-Path $work 'User Themes.json'
+        $combined = Join-Path $work 'color-themes-v1.local.json'
         $legacy = Join-Path $work 'themes.local.json'
         $single = Join-Path $work 'single.json'
         $multiple = Join-Path $work 'multiple.json'
@@ -343,6 +381,7 @@ try {
         [IO.File]::WriteAllText($invalid, '{')
         $legacyContent = @{ schemaVersion=2; themes=@($first) } | ConvertTo-Json -Depth 8
         [IO.File]::WriteAllText($legacy, $legacyContent)
+        [IO.File]::WriteAllText($combined, $legacyContent)
         [IO.File]::WriteAllText($AppearancePath, '"custom:sample-palette"')
     }
     $assembly.GetType('AnimeOrganizer.Settings').GetField('FilePath').SetValue($null, (Join-Path "$AppearancePath.data" 'presets.json'))
@@ -553,9 +592,13 @@ try {
         AssertMode $true
         Assert ($button.ToolTip -like '*Dark (Manual)*') 'unpaired switch goes to standard mode'
         CheckGallery 'Unlinked'
+        Remove-Item -LiteralPath $catalogPath
+        CheckGallery 'PersonalOnly'
+        [IO.File]::Copy($fixturePath, $catalogPath)
         CheckGallery 'Remove'
         CheckRestart 'Edited'
         Assert ([IO.File]::ReadAllText($legacy) -ceq $legacyContent -and
+            [IO.File]::ReadAllText($combined) -ceq $legacyContent -and
             [IO.File]::ReadAllText($AppearancePath) -ceq '"custom:sample-palette"') 'legacy imports and preferences untouched'
         Write-Output 'Passed upgrade, cards, keyboard, preview, contrast, management, export, removal and restart'
         [IO.File]::WriteAllText($preference, '"theme:missing"')

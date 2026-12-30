@@ -20,6 +20,11 @@ namespace AnimeOrganizer
         internal async Task Test()
         {
             string preference = Path.Combine(LocalData.Root, "appearance.json");
+            string personal = Path.Combine(LocalData.Root, "User Themes.json");
+            string defaults = Path.Combine(AppContext.BaseDirectory, "assets", "JAM Themes.json");
+            string work = Path.GetDirectoryName(Environment.GetEnvironmentVariable("SHOWTIER_TEST_HOME"));
+            Require(defaults.StartsWith(Path.Combine(work, "gui", "bin") + "/", StringComparison.Ordinal) &&
+                !File.Exists(personal), "disposable test build and fresh personal library");
             var original = library.Themes;
             Require(original.Length == 26 && original.All(t => library.Partner(t) != null) &&
                 library.Warning == null && library.Selected == null && library.DarkMode == null, "defaults");
@@ -113,7 +118,7 @@ namespace AnimeOrganizer
             Switch(true);
             Require(library.DarkMode == null && library.Selected == null, "reset");
 
-            var item = original[0];
+            var item = library.Themes[0];
             string copy = Path.Combine(LocalData.Root, "test-theme.json");
             library.Export(copy, item);
             var exported = File.ReadAllBytes(copy);
@@ -122,6 +127,9 @@ namespace AnimeOrganizer
             try
             {
                 manager.Dialog.ShowAll();
+                await manager.Import(copy);
+                Require(!File.Exists(personal) && manager.Status.Text.Contains("Skipped"),
+                    "importing an identical default does not create a personal file");
                 var row = (Box)manager.Rows.Children[0];
                 var remove = row.Children.OfType<Button>().Single(b => b.Label == "Remove…");
                 var export = row.Children.OfType<MenuButton>().Single();
@@ -130,13 +138,15 @@ namespace AnimeOrganizer
                     "separate variants, accessible remove and export commands");
                 ShowTierWindow.Respond("Remove theme", ResponseType.Cancel);
                 remove.Click();
-                Require(library.Selected == item && library.Themes.Length == 26, "cancel removal");
+                Require(library.Selected?.Id == item.Id && library.Themes.Length == 26, "cancel removal");
                 ShowTierWindow.Respond("Remove theme", ResponseType.Accept);
                 remove.Click();
                 var reopened = new PaletteLibrary(preference);
                 Require(library.Selected == null && reopened.Selected == null && reopened.DarkMode == null &&
-                    reopened.Themes.Length == 25 && reopened.CreatePreviews(false).Count(c => c.Alternate == null) == 1,
+                    reopened.Themes.Length == 25 && !File.Exists(personal) &&
+                    reopened.CreatePreviews(false).Count(c => c.Alternate == null) == 1,
                     "selected removal restores System Default and leaves unpaired partner");
+                var edited = File.ReadAllBytes(defaults);
                 var remaining = library.Themes.Single(t => t.Id == item.PairedThemeId);
                 library.Select(remaining.Id);
                 toggle.Click();
@@ -144,12 +154,35 @@ namespace AnimeOrganizer
                 Switch(true);
                 await manager.Import(copy);
                 Require(manager.Rows.Children.Length == 26 && new PaletteLibrary(preference).Themes.Length == 26 &&
-                    library.Partner(remaining)?.Id == item.Id, "add and reopen");
+                    library.Partner(remaining)?.Id == item.Id && File.Exists(personal) &&
+                    File.ReadAllBytes(defaults).SequenceEqual(edited), "reimport creates a cross-file pair without editing defaults");
                 await manager.Import(copy);
                 Require(library.Themes.Length == 26 && manager.Status.Text.Contains("Skipped") &&
                     File.ReadAllBytes(copy).SequenceEqual(exported), "duplicate import and unchanged source");
             }
             finally { Widgets.CloseDialog(manager.Dialog); }
+            library.Select(item.Id);
+            File.Move(defaults, defaults + ".disabled");
+            try
+            {
+                var personalPicker = new Picker(this);
+                try
+                {
+                    Require(personalPicker.Cards.Count == 2 && library.Selected?.Id == item.Id &&
+                        personalPicker.Cards[1].Button.Active && !File.Exists(defaults),
+                        "picker reload keeps active personal theme with defaults missing");
+                }
+                finally { Widgets.CloseDialog(personalPicker.Dialog); }
+            }
+            finally { File.Move(defaults + ".disabled", defaults); }
+            var restored = new Picker(this);
+            try
+            {
+                Require(restored.Cards.Count == 14 && library.Selected?.Id == item.Id &&
+                    library.Partner(library.Selected)?.Id == item.PairedThemeId, "picker reload restores cross-file pair");
+            }
+            finally { Widgets.CloseDialog(restored.Dialog); }
+            Switch(true);
             await Task.Delay(280);
             Require(fade == null, "transition cleanup");
         }

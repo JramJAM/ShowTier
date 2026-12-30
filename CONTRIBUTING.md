@@ -60,13 +60,19 @@ works with individual variants. See the [user manual](README.md#change-the-color
 
 The reviewed `assets/JAM Themes.json` matches JAM Theme Builder at `afa2c52`.
 Both builds copy it to `app/assets/`. Both scanners pin its public Git blob
-and path so a private collection cannot replace it. The core tests check its
-SHA-256 and exercise migration, validation, previews and all export formats.
+and path so a private collection cannot replace it in the repository.
 
-ShowTier keeps its own `color-themes-v1.local.json` and
-`appearance-v1.local.json` alongside the existing settings. Versioned names
-keep older imports and selections separate. Only standard modes carry over.
-The saved list of offered IDs prevents removed defaults from returning.
+At startup and each time the picker opens, ShowTier reads the installed
+`app/assets/JAM Themes.json` and the profile's `User Themes.json` independently.
+Imports create or update only the personal file. A personal ID overrides
+a matching installed ID regardless of case. Removal edits the owning file,
+so replacing the installed file also replaces any edits to its contents.
+The appearance preference stays in `appearance-v1.local.json`. Older
+combined libraries stay inactive. There is no default ID history.
+
+Run tests with disposable app folders as well as isolated settings.
+The core and desktop tests exercise replacement, missing and damaged files,
+previews, cross-file pairs, stale edits and all four export formats.
 Use synthetic files for tests and keep profile data out of Git and packages.
 
 ## Test

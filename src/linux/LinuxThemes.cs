@@ -100,6 +100,7 @@ namespace AnimeOrganizer
             internal Picker(LinuxAppearance app)
             {
                 this.app = app;
+                Library.Reload();
                 var body = Stack(14);
                 Dialog = ThemeDialog(app.owner, "Color themes", body, shade);
                 Size(Library.Themes.Length == 0);

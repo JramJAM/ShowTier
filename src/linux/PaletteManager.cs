@@ -27,7 +27,7 @@ namespace AnimeOrganizer
                 Dialog = ThemeDialog(parent, "Add/remove themes", body, shade);
                 Dialog.SetDefaultSize(545, 520);
                 body.PackStart(Caption("Your themes", "palette-title"), false, false, 0);
-                var hint = Text("Add a JSON theme or collection. ShowTier skips existing IDs and leaves the original file unchanged.", true);
+                var hint = Text("Imports go to User Themes.json. Removing a theme edits the file shown below its name.", true);
                 body.PackStart(hint, false, false, 0);
                 var commands = Line();
                 Add = Command("_Add themes…", async () => {
@@ -42,7 +42,7 @@ namespace AnimeOrganizer
                 Rows.Valign = Align.Start;
                 Rows.MarginEnd = 8;
                 var scroll = new ScrolledWindow { HscrollbarPolicy = PolicyType.Never, MinContentHeight = 70 };
-                scroll.Accessible.Name = "Imported themes";
+                scroll.Accessible.Name = "Color themes";
                 scroll.Add(Rows);
                 body.PackStart(scroll, true, true, 0);
                 Status.Accessible.Role = Atk.Role.Statusbar;
@@ -86,7 +86,7 @@ namespace AnimeOrganizer
                     title.MarginStart = 11;
                     title.MarginTop = title.MarginBottom = 8;
                     title.PackStart(Caption(theme.Name, "palette-name"), false, false, 0);
-                    title.PackStart(Caption($"{theme.Mode} · {theme.Id}"), false, false, 0);
+                    title.PackStart(Caption($"{theme.Mode} · {library.OwnerName(theme)} · {theme.Id}"), false, false, 0);
                     string description = $"{theme.Name}, {theme.Mode} ({theme.Id})";
                     title.TooltipText = description;
                     row.PackStart(title, true, true, 0);
@@ -168,7 +168,7 @@ namespace AnimeOrganizer
                 var confirm = new MessageDialog(Dialog, DialogFlags.Modal, MessageType.Question,
                     ButtonsType.None, false, "{0}", $"Remove {theme.Name} ({theme.Mode})?") {
                     Title = "Remove theme",
-                    SecondaryText = theme.Id + "\nThe original file stays unchanged." +
+                    SecondaryText = theme.Id + "\nThis edits " + library.OwnerName(theme) + "." +
                         (theme == library.Selected ? " ShowTier will use System Default." : "")
                 };
                 confirm.AddButton("_Cancel", ResponseType.Cancel);

@@ -109,12 +109,12 @@ namespace AnimeOrganizer
             {
                 var row = (FrameworkElement)template.LoadContent();
                 var label = item.Name + ", " + item.Mode + " (" + item.Id + ")";
-                row.DataContext = new { item.Name, Id = item.Mode + " · " + item.Id,
+                row.DataContext = new { item.Name, Id = item.Mode + " · " + library.OwnerName(item) + " · " + item.Id,
                     Action = "Remove " + label, ExportAction = "Export " + label };
                 ((Button)row.FindName("Request")).Click += delegate
                 {
                     pending = item;
-                    prompt.Text = "Remove “" + item.Name + "” (" + item.Mode + ") from your color themes?" +
+                    prompt.Text = "Remove “" + item.Name + "” (" + item.Mode + ") from " + library.OwnerName(item) + "?" +
                         (library.Selected == item ? " This will restore System Default." : "");
                     prompt.ToolTip = prompt.Text;
                     confirm.Visibility = Visibility.Visible;
