@@ -5,56 +5,49 @@
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Name="ThemeGallery" Background="{DynamicResource WindowSurface}">
   <Grid.Resources>
-    <!-- Only color resources enter the miniature. No account, file or editor data. -->
+    <!-- Synthetic rows use the same brushes as the organizer, even for unselected themes. -->
     <DataTemplate x:Key="Sample">
-      <Viewbox Stretch="Uniform" IsHitTestVisible="False" TextElement.FontSize="10" TextOptions.TextFormattingMode="Ideal">
-        <Border Width="288" Height="116" CornerRadius="6" Background="{DynamicResource appBackground}"
-                        BorderBrush="{DynamicResource controlBorder}" BorderThickness="1">
-          <DockPanel>
-            <Border DockPanel.Dock="Left" Background="{DynamicResource navigationBackground}" CornerRadius="5,0,0,5" Width="73">
-              <StackPanel Margin="5,7" TextElement.Foreground="{DynamicResource navigationText}">
-                <TextBlock Text="Gallery" FontWeight="Bold" FontSize="13" Margin="4,0,0,9"/>
-                <TextBlock Text="Library" Margin="5,0,0,6"/>
-                <Border Background="{DynamicResource selectedBackground}" CornerRadius="3" Padding="5,3">
-                  <TextBlock Text="Albums" Foreground="{DynamicResource selectedForeground}" FontWeight="SemiBold"/>
-                </Border>
-                <TextBlock Text="Favorites" Margin="5,6,0,0"/>
-              </StackPanel>
-            </Border>
-            <DockPanel Margin="7,5">
-              <DockPanel DockPanel.Dock="Top" Margin="1,0,0,5">
-                <Border DockPanel.Dock="Right" Background="{DynamicResource successBackground}" CornerRadius="8" Padding="6,1">
-                  <TextBlock Text="✓  Synced" Foreground="{DynamicResource successForeground}" FontSize="9"/>
-                </Border>
-                <TextBlock Text="Edit album" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource primaryText}"/>
-              </DockPanel>
-              <Border Background="{DynamicResource surface}" BorderThickness="1" BorderBrush="{DynamicResource decorativeBorder}"
-                              CornerRadius="4" Padding="4">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Border x:Name="Landscape" Margin="0,0,6,0"/>
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Album name" Foreground="{DynamicResource secondaryText}" FontWeight="SemiBold"/>
-                    <Border Background="{DynamicResource inputBackground}" BorderBrush="{DynamicResource inputBorder}"
-                                    BorderThickness="1" CornerRadius="3" Padding="4,2" Margin="0,3,0,7">
-                      <TextBlock Text="Weekend away" Foreground="{DynamicResource inputText}"/>
-                    </Border>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                      <Border Background="{DynamicResource secondaryAction}" BorderBrush="{DynamicResource controlBorder}"
-                                      BorderThickness="1" CornerRadius="3" Padding="5,2">
-                        <TextBlock Text="Cancel" Foreground="{DynamicResource onSecondaryAction}"/>
-                      </Border>
-                      <Border Background="{DynamicResource primaryAction}" CornerRadius="3" Padding="7,3" Margin="4,0,0,0">
-                        <TextBlock Text="Save" FontWeight="Bold" Foreground="{DynamicResource onPrimaryAction}"/>
-                      </Border>
-                    </StackPanel>
-                  </StackPanel>
-                </Grid>
-              </Border>
+      <Viewbox Stretch="Uniform" IsHitTestVisible="False" TextOptions.TextFormattingMode="Ideal">
+        <Grid Width="288" Height="116" Background="{Binding [Surface]}" TextElement.FontSize="11" TextElement.Foreground="{Binding [Text]}">
+          <Grid.Resources>
+            <Style TargetType="TextBlock">
+              <Setter Property="VerticalAlignment" Value="Center"/>
+              <Setter Property="Margin" Value="9,0,0,0"/>
+            </Style>
+          </Grid.Resources>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="126"/><ColumnDefinition Width="65"/><ColumnDefinition/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="30"/><RowDefinition/><RowDefinition/><RowDefinition/>
+          </Grid.RowDefinitions>
+          <Border Grid.ColumnSpan="3" Background="{Binding [HeaderSurface]}" CornerRadius="3,3,0,0" Padding="9,0">
+            <DockPanel TextElement.Foreground="{Binding [HeaderText]}">
+              <Path Stroke="{Binding [HeaderText]}" VerticalAlignment="Center" StrokeLineJoin="Round"
+                    Data="M0,3 L6,0 12,3 6,6 Z M0,6 L6,9 12,6 M0,9 L6,12 12,9"/>
+              <Path x:Name="AppearanceIcon" DockPanel.Dock="Right" Stroke="{Binding [HeaderText]}" VerticalAlignment="Center"
+                    Data="M7,0 A5,5 0 1 0 11,7 A5,5 0 0 1 7,0 Z"/>
+              <TextBlock Text="JAM ShowTier" FontWeight="SemiBold"/>
             </DockPanel>
-          </DockPanel>
-        </Border>
+          </Border>
+          <TextBlock Grid.Row="1" Text="Show folder" Foreground="{Binding [Muted]}"/>
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="To" Foreground="{Binding [Muted]}"/>
+          <TextBlock Grid.Row="1" Grid.Column="2" Text="Decision" Foreground="{Binding [Muted]}"/>
+          <Border Grid.Row="2" Grid.ColumnSpan="3" Background="{Binding [OptionSelection]}"
+                  BorderThickness="3,0,0,0" BorderBrush="{Binding [SelectedBorder]}"/>
+          <TextBlock Grid.Row="2" Text="Alder Creek" Foreground="{Binding [OptionText]}" FontWeight="SemiBold"/>
+          <TextBlock Grid.Row="2" Grid.Column="1" Text="High" Foreground="{Binding [OptionText]}"/>
+          <TextBlock Grid.Row="2" Grid.Column="2" Text="&#x2192;  Move" Foreground="{Binding [OptionText]}" FontWeight="SemiBold"/>
+          <TextBlock Grid.Row="3" Text="Atlas Station"/>
+          <TextBlock Grid.Row="3" Grid.Column="1" Text="Gigas"/>
+          <TextBlock Grid.Row="3" Grid.Column="2" Text="=  Keep"/>
+        </Grid>
       </Viewbox>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Dark}" Value="True">
+          <Setter TargetName="AppearanceIcon" Property="Data" Value="M6,3 A3,3 0 1 0 6,9 A3,3 0 1 0 6,3 M6,0 V2 M6,10 V12 M0,6 H2 M10,6 H12 M1.5,1.5 L3,3 M9,9 L10.5,10.5 M1.5,10.5 L3,9 M9,3 L10.5,1.5"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
     </DataTemplate>
     <Style x:Key="Choice" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>

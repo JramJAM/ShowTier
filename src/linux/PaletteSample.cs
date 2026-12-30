@@ -76,52 +76,27 @@ namespace AnimeOrganizer
             cr.Save();
             cr.Scale(scale, scale);
             double w = width / scale;
-            Panel("appBackground", 0, 0, w, 116, 6);
+            Panel("surface", 0, 0, w, 116, 5);
+            Panel("navigationBackground", 0, 0, w, 30);
             cr.SelectFontFace("Sans", Cairo.FontSlant.Normal, Cairo.FontWeight.Bold);
-            Text("Live preview", 9, 17, "primaryText", 12);
-            Panel("selectedBackground", w - 65, 5, 58, 16, 8);
-            Text("Normal", w - 55, 16, "selectedForeground");
-            Panel("surface", 6, 26, w - 12, 84);
-            Panel("navigationBackground", 6, 26, 64, 84);
-            Text("Gallery", 14, 43, "navigationText", 11);
-            Text("Library", 14, 61, "navigationText");
-            Panel("selectedBackground", 10, 66, 55, 17);
-            Text("Albums", 14, 78, "selectedForeground");
-            Text("Favorites", 14, 98, "navigationText");
-            Text("Edit album", 75, 43, "primaryText", 11);
-            Text("Album name", w - 103, 59, "secondaryText");
-            Panel("inputBackground", w - 103, 64, 90, 17);
-            Text("Weekend away", w - 98, 76, "inputText");
-            Panel("primaryAction", w - 59, 86, 46, 17);
-            Text("Save", w - 49, 98, "onPrimaryAction", 10);
+            Text("JAM ShowTier", 10, 20, "navigationText", 13);
 
-            // A mountain lake uses every swatch even if multiple roles coincide.
-            cr.Translate(75, 49);
-            cr.Scale((w - 185) / 100, 1);
-            void Ridge(int swatch, params int[] points)
-            {
-                Source(theme.Swatches[swatch]);
-                cr.MoveTo(0, 54);
-                for (int i = 0; i < points.Length; i += 2) cr.LineTo(points[i], points[i + 1]);
-                cr.LineTo(100, 54);
-                cr.Fill();
-            }
-            Panel("alternateSurface", 0, 0, 100, 54, 2);
-            Source(theme.Role("graphicAccent"));
-            cr.Arc(70, 14, 6, 0, Math.Tau);
-            cr.Fill();
-            Ridge(3, 0, 26, 12, 18, 43, 28, 56, 14, 70, 26, 94, 9, 100, 15);
-            Ridge(4, 0, 33, 34, 9, 59, 31, 81, 21, 100, 29);
-            Source(theme.Swatches[0]);
-            cr.MoveTo(19, 20);
-            cr.LineTo(34, 9);
-            cr.LineTo(47, 20);
-            cr.LineTo(36, 15);
-            cr.LineTo(33, 19);
-            cr.LineTo(32, 15);
-            cr.Fill();
-            Ridge(2, 0, 35, 100, 35);
-            Ridge(1, 0, 28, 45, 36, 11, 38, 47, 53, 91, 36, 59, 35, 100, 24);
+            double tier = w * .47, decision = w * .70;
+            cr.SelectFontFace("Sans", Cairo.FontSlant.Normal, Cairo.FontWeight.Normal);
+            Text("Show folder", 10, 49, "secondaryText", 11);
+            Text("To", tier, 49, "secondaryText", 11);
+            Text("Decision", decision, 49, "secondaryText", 11);
+
+            Panel("selectedBackground", 0, 58, w, 29, 1);
+            Panel("selectedBorder", 0, 58, 3, 29, 1);
+            cr.SelectFontFace("Sans", Cairo.FontSlant.Normal, Cairo.FontWeight.Bold);
+            Text("Alder Creek", 10, 77, "selectedForeground", 11);
+            Text("High", tier, 77, "selectedForeground", 11);
+            Text("→  Move", decision, 77, "selectedForeground", 11);
+            cr.SelectFontFace("Sans", Cairo.FontSlant.Normal, Cairo.FontWeight.Normal);
+            Text("Atlas Station", 10, 106, "primaryText", 11);
+            Text("Gigas", tier, 106, "primaryText", 11);
+            Text("=  Keep", decision, 106, "primaryText", 11);
             cr.Restore();
 
             double step = (width + 3) / 5d;

@@ -251,9 +251,14 @@ function CheckGallery($action) {
                 $sky = $cards | Where-Object { $_.DataContext.Name -eq 'Sky' }
                 $switch = $sky.FindName('Switch')
                 $before = $main.Background.Color
+                $sample = $sky.FindName('Preview').Content.Children[0].Child
+                Assert ($sample.Children[0].Child.Children[2].Text -ceq 'JAM ShowTier' -and
+                    $sample.Children[4].Background.Color -eq $sample.DataContext['OptionSelection'].Color) 'organizer in candidate colors'
+                $sampleColor = $sample.Background.Color
                 $initial = $sky.DataContext.Mode
                 ClickButton $switch
                 Pump
+                Assert ($sky.FindName('Preview').Content.Children[0].Child.Background.Color -ne $sampleColor) 'preview recolors organizer'
                 Assert ($sky.DataContext.Mode -ne $initial -and $before -eq $main.Background.Color -and
                     !$follow.IsEnabled -and $cards[0].FindName('Option').IsChecked) 'paired preview never applies'
                 Assert ([Windows.Automation.AutomationProperties]::GetName($switch) -like "Preview Sky ($initial)*") 'accessible preview target'
