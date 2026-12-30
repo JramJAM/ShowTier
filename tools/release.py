@@ -69,6 +69,12 @@ def notes(tag, commit, linux, windows):
 - Linux x64 with GTK 3 and .NET 10 Runtime. Extract the tar.gz and run `"./JAM ShowTier"`.
   Install libmediainfo.so.0 for bitrate scans and xdg-open for folder actions.
 
+Open **Color themes** to preview light and dark versions on miniature ShowTier
+results. The installed defaults live in `app/assets/JAM Themes.json`. Imports go
+to a separate `User Themes.json` in your settings folder. Removing a theme edits
+the file shown beside it. A new installation brings its own defaults. Older
+combined libraries are left untouched and can be imported manually.
+
 Keep the lowercase app folder beside the launcher. To upgrade, finish moves, save
 your preset and close ShowTier. Extract into a fresh folder and verify your presets
 and Move History under the same account before removing the earlier installation.

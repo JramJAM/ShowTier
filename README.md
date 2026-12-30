@@ -114,9 +114,9 @@ Deleting a preset leaves your shows in place. ShowTier keeps presets, themes, ca
 
 ### Change the colors
 
-Open the **palette** beside the sun or moon. **Color themes** starts with **System Default** and 13 themes, each with light and dark versions. System Default follows your desktop. High contrast takes priority over your saved choice.
+Open the **palette** beside the sun or moon. **Color themes** lists **System Default** first, then your themes in alphabetical order. The download includes 13 light and dark pairs. Each card shows a miniature ShowTier move preview with sample folders. System Default follows your desktop. High contrast takes priority over your saved choice.
 
-![Blueberry Dark is selected in Color themes while Banana shows a light preview](docs/screenshots/color-themes.png)
+![ShowTier move previews with Blueberry Dark selected and Banana previewing its light version](docs/screenshots/color-themes.png)
 
 - **Preview a version** by clicking the sun or moon on a card. Only that card changes. In the picture, Banana shows its light version while ShowTier still uses Blueberry Dark.
 - **Apply a version** by selecting its card. The check mark and the text at the bottom show the active choice. Other paired cards follow the new light or dark mode. **Done** closes the picker.
@@ -129,12 +129,14 @@ With the keyboard, press **Tab** to reach a preview button and **Space** to swit
 
 Open **Color themes** and choose **Add/remove themes**. This list shows the light and dark versions separately.
 
-- **Add themes…** reads a Theme Builder JSON file up to 16 MiB. ShowTier copies new themes and skips IDs already in your library. The original file stays unchanged.
-- **Remove…** asks you to confirm before removing one version. Removing the active one restores System Default. A remaining version has a fixed mode label until you add its partner again.
+- **Add themes…** reads a Theme Builder JSON file up to 16 MiB. ShowTier saves new themes in `User Themes.json` in your settings folder. It creates this file on the first successful import. It skips unchanged defaults and IDs already in your personal file.
+- **Remove…** asks you to confirm before deleting one version from the file named under it. Removing a built-in version edits `app/assets/JAM Themes.json` in that copy of ShowTier. Removing the active one restores System Default. A remaining version has a fixed mode label until you add its partner again.
 - **Export…** beside a version saves that version alone or, for a linked pair, both versions together or separately. For separate files, choose a folder. Import both files to restore the link.
 - **Export collection…** saves all your versions in one file. Pick new filenames to protect existing files.
 
-ShowTier remembers changes on this computer. To restore a removed built-in theme, add `app/assets/JAM Themes.json` from the extracted app folder. ShowTier skips the versions you still have.
+ShowTier reads both files when it starts and whenever you reopen **Color themes**. Two themes can share a name. If their IDs match, even with different capitalization, your personal version takes priority. Remove that version to reveal the installed one again.
+
+To restore all the built-in themes, copy `app/assets/JAM Themes.json` from a fresh download into the same location in your installation. This replaces any changes you made to the installed collection. Your personal themes stay separate.
 
 ## System Requirements
 
@@ -149,13 +151,13 @@ Open the [latest JAM ShowTier release](https://github.com/JramJAM/ShowTier/relea
 
 ### Windows
 
-1. Download the **JAM ShowTier Windows ZIP**.
+1. Download the **JAM.ShowTier-Windows** file ending in **.zip**.
 2. Right-click the ZIP in File Explorer, choose **Extract All** and select a new location.
 3. Open the extracted **ShowTier** folder and double-click **JAM ShowTier.exe**.
 
 ### Linux
 
-1. Download the **JAM ShowTier Linux TAR.GZ**.
+1. Download the **JAM.ShowTier-Linux** file ending in **.tar.gz**.
 2. Install any missing packages. On Ubuntu 26.04, run the following command in a terminal.
 
    ```sh
@@ -176,9 +178,9 @@ On either system, keep the launcher beside the lowercase **app** folder. The inc
 2. Extract the new download into a separate folder. Open it on the same computer under the same account.
 3. Check your presets and **Move history** before scanning again. Keep the old copy until you’ve checked the new one.
 
-The first upgrade to paired themes starts a new collection with all 13 pairs. ShowTier keeps your previous collection and appearance files separately. An old custom choice returns to System Default. Standard light and dark choices still work. Later upgrades keep the themes you add or remove and the choice you make.
+Each new copy uses the defaults that came with it. Updated defaults can change colors and names, add or remove themes, and bring back built-in themes you deleted. Export any edited defaults you want to keep before switching copies.
 
-To bring an older theme back, use **Add themes…** with the original compatible file or the old `themes.local.json`. Look in `%LOCALAPPDATA%\Intelligent Anime Library Organizer` on Windows or `~/.config/jam-video-library-sorter` on Linux if you use the default settings location.
+Your personal `User Themes.json` stays in your settings folder. ShowTier leaves older libraries such as `color-themes-v1.local.json` and `themes.local.json` untouched and ignores them. To recover older themes, choose **Add themes…** and select a compatible file. You can find your settings in `%LOCALAPPDATA%\Intelligent Anime Library Organizer` on Windows or, by default, `~/.config/jam-video-library-sorter` on Linux.
 
 ## Troubleshooting
 
@@ -188,7 +190,9 @@ Close any running copy and check the [system requirements](#system-requirements)
 
 ### My color themes are missing
 
-Check that the extracted folder contains `app/assets/JAM Themes.json`. If ShowTier reports a problem reading your saved collection, close it and back up `color-themes-v1.local.json` in the settings folder before making repairs. You can still choose System Default or a standard light or dark mode.
+If a file is missing or damaged, ShowTier still reads the other file. You can import personal themes even without the installed collection. If your selected theme is unavailable, ShowTier follows System Default. You can still switch between light and dark.
+
+Back up a damaged file before repairing it. For missing defaults, restore `app/assets/JAM Themes.json` from the download. Reopen **Color themes** to see the changes. If removal fails, check that you can edit the file and its folder. If another window changed the file, reopen the picker before trying again.
 
 ### A show is missing or the preview is empty
 

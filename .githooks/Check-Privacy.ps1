@@ -23,6 +23,7 @@ $vendor = '8d999343dd13cbec73f3fcbc3062d4aac723c5d8'
 $catalog = 'a3e56837eafca7adc385a0f15fba795693cfe481'
 $screenshots = @{
     '8ffda409c7e09e3c74ead4bb40f32ee377cf9a7f' = 'docs/screenshots/organizer.png'
+    'ab82d1f41b33e56372a97c84b102b23f44c52c4a' = 'docs/screenshots/color-themes.png'
     'bce9e1e64eeea2d0a7253b614f7ab3adb626a80b' = 'docs/screenshots/color-themes.png'
     '7e90ea6d05e86073ec2dcd9be0772e3e94a0adcf' = 'docs/screenshots/linux.png'
     'e352f4d40b1e58e04a4370fd2f0eabefa90d4163' = 'docs/screenshots/linux.png'
