@@ -55,7 +55,7 @@ On a new checkout, review the hooks and sync helper before running them. On Wind
 
 The hooks read local presets, Move History and the episode cache in memory. They check the staged snapshot, commit message and full history of the branches and tags being pushed. On Windows run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Test-Privacy.ps1` to verify the hooks using disposable local repositories. On Linux run `python3 -I -B tests/test_linux_privacy.py -v`. See [Linux privacy checks](docs/Linux-Privacy.md) for profile locations and coverage. Never copy another computer's settings to satisfy the checks.
 
-Before each release, build from the reviewed commit with `tools/Build.ps1 -Package`. Check the exact archive and final notes together with `tools/Test-ReleasePrivacy.ps1 -PackagePath $zip -MessageFile $notes`. Recheck after any change. Compare the reported SHA-256 with the upload. Review the extracted package, notes and screenshots privately. Never publish on a failed check or unresolved match. Never use real profiles for screenshots. Inspect the pixels and metadata of each capture before approving its exact Git blob ID and path in both scanners. Keep historical approvals and coordinate the Linux scanner pin with the shared configuration. See [the release checks](CONTRIBUTING.md#privacy-checks).
+Before each release, build from the reviewed commit with `tools/Build.ps1 -Package`. Check the exact archive and final notes together with `tools/Test-ReleasePrivacy.ps1 -PackagePath $zip -MessageFile $notes`. Recheck after any change. Compare the reported SHA-256 with the upload. Review the extracted package, notes and screenshots privately. Never publish on a failed check or unresolved match. Never use real profiles for screenshots. Inspect the pixels and metadata of each capture before approving its exact Git blob ID and path in both scanners. Keep historical approvals and update this repository’s Linux policy and renew independent local approval. See [the release checks](CONTRIBUTING.md#privacy-checks).
 
 On another computer with a copy from before the privacy cleanup, preserve any uncommitted work locally and start with a fresh clone. Review any changes before transferring them. Never merge or push the old history.
 
@@ -81,6 +81,16 @@ On Windows, run the following automatically from the project root on each develo
 
 For the owner's linked Linux checkout, run these steps automatically on authorized development and synchronization tasks. Skip them for read-only requests. Use the existing Windows procedure on Windows.
 
-1. From the project root, check status, current branch, upstream and origin URLs. Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Run `python3 -I -B "$helper"` before editing. It verifies the repository, fetches, fast-forwards when safe and installs or verifies the reviewed local hooks. Preserve custom hooks. Stop on conflicts or an unrecognized scanner.
+Before cloning, check both ~/Projects and ~/Documents/ChatGPT for Smart-Show-Sorter and ShowTier. Preserve both if present. Verify the repository ID and history before migrating an old folder or origin. For a clean master checkout, fetch main, prove origin/main contains the local tip, then switch to main tracking origin/main. Preserve custom fetch rules and unpublished work. Replace only exact previous managed hooks.
+
+Linux privacy policy (one JSON line for the owner helper)
+
+```json
+{"repository":"ShowTier","id":1502554296,"branch":"main","scanner":"tools/linux_privacy.py","sha256":"5d6c3211b664513df1e14d2c34030cc18d8100d37bf5bec9238dfea2d9c959d7","mode":"message","previous":"Smart-Show-Sorter"}
+```
+
+Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Before first use or a policy change, independently verify the destination, scanner, mode and SHA-256 against reviewed history. During migration compare with the previous trusted pin. After review run `python3 -I -B "$helper" --approve-policy DIGEST` with the SHA-256 of the exact JSON line without its newline. Never approve based solely on checkout contents. Keep approvals outside this repository on each computer. Changes to this scanner require an updated policy here and a fresh local review. Preserve existing hooks throughout migration.
+
+1. From the project root, check status, current branch, upstream and origin URLs. Run `python3 -I -B "$helper"` before editing. It verifies the repository, fetches, fast-forwards when safe and installs or verifies the reviewed local hooks. Preserve custom hooks. Stop on conflicts or an unrecognized scanner.
 2. Review staged files and identities, test affected behavior, then commit only the task. Run the helper again. After the privacy checks pass, inspect every outgoing commit, message, file and binary in the reported range. Check for private data known only on other computers. Keep profiles local.
 3. For the exact reviewed range run `python3 -I -B "$helper" --publish BASE TIP` with the two full commit IDs. Verify the shared branch matches GitHub. Never force, skip protection or publish unrelated work. Keep local commits pending if access, validation or review fails.
